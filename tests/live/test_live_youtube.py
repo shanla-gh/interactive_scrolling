@@ -133,6 +133,9 @@ def test_real_youtube_shorts_end_to_end() -> None:
                     "[t.active, (t.url || '').slice(0, 60)])))"
                 ),
             )
+            # The page state just before the command (printed with -s; compared with the state
+            # after a failure to explain the rare first-navigation failure, Brief 010).
+            print(f"BEFORE {action.value}: {page.eval(DIAGNOSTICS)}")
             started = time.perf_counter()
             result = controller.execute(action, uuid.uuid4().hex, 3.0)
             print(

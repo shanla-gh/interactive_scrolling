@@ -95,6 +95,7 @@
   }
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let navigatedSinceLoad = false;
 
   async function waitFor(predicate, timeoutMs, stepMs = 40) {
     const deadline = performance.now() + timeoutMs;
@@ -144,6 +145,17 @@
       return video !== null && video.readyState >= 2;
     }, Math.min(1500, timeoutMs / 2));
     if (!ready) return result("rejected", "the Short is still loading");
+    if (!navigatedSinceLoad) {
+      // Brief 010: right after the Shorts page loads, YouTube ignored a click on the next
+      // button sent while the first Short's playback had not yet advanced (live site: 4 of 5
+      // such attempts failed, 0 of 7 once playback had run 0.2 s). Wait for that, bounded,
+      // before the first navigation only; later swipes are not delayed. No retry is sent, so
+      // a navigation can never happen twice.
+      await waitFor(() => {
+        const video = activeVideo();
+        return video === null || video.paused || video.currentTime >= 0.15;
+      }, Math.min(1000, timeoutMs / 3));
+    }
     const before = videoIdFromLocation();
     const button = navigationButton(direction);
     if (!navigationAvailable(direction)) return result("rejected", boundaryReason(direction));
@@ -153,7 +165,10 @@
       const now = videoIdFromLocation();
       return now && now !== before ? now : null;
     }, timeoutMs);
-    if (changed) return result("succeeded", "", { video_id_before: before, video_id_after: changed });
+    if (changed) {
+      navigatedSinceLoad = true;
+      return result("succeeded", "", { video_id_before: before, video_id_after: changed });
+    }
     return result("failed", "the active Short did not change", { video_id_before: before });
   }
 
