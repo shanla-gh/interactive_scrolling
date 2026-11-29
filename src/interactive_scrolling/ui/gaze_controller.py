@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from interactive_scrolling.gaze import calibration as cal
 from interactive_scrolling.gaze import calibration_store as store
 from interactive_scrolling.gaze.axis_model import AxisModel
-from interactive_scrolling.gaze.engine import GazeEngine, State
+from interactive_scrolling.gaze.engine import POSITION_CHANGED, GazeEngine, State
 from interactive_scrolling.gaze.features import extract
 from interactive_scrolling.gaze.mapping import to_video
 from interactive_scrolling.ui.gaze_accuracy_map import AccuracyMapDialog, point_results
@@ -470,7 +470,8 @@ class GazeController(QObject):
                 else ""
             )
             + f"Screen gaze     {'on' if e.enabled else 'off'}; state {e.last.state}"
-            + (f" ({e.last.reason})" if e.last.reason else ""),
+            + (f" ({e.last.reason})" if e.last.reason else "")
+            + (f"\nViewing         {POSITION_CHANGED}" if e.position_changed else ""),
             f"Updates         {rate:.1f} per second; {e.valid_updates} of {e.updates} valid "
             + (f"({e.valid_updates / e.updates:.0%})" if e.updates else ""),
         ]

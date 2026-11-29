@@ -34,6 +34,15 @@ STALE_S = 0.5
 BLINK_HOLD_S = 0.2
 """After a closed-eye observation, further observations are not used for this long."""
 
+POSITION_SCALE_RATIO = 1.25
+"""The face is this much nearer or further (face-scale ratio) than at calibration ..."""
+POSITION_SHIFT = 0.12
+"""... or moved this far in the camera image (share of the image)."""
+POSITION_TAU_S = 2.0
+"""Both judged on a slow average, so a brief lean does not count."""
+POSITION_CHANGED = (
+    "your viewing position changed since calibration; recalibrate if the point is off"
+)
 OUTSIDE_RANGE = "outside the calibrated range (eyes partly closed, head turned or moved)"
 BLINK_RECOVERY = "blinking or recovering from a blink"
 OFF_SCREEN_LIMIT = 1.0
@@ -72,12 +81,19 @@ class GazeEngine:
     _last_valid_t: float | None = None
     blink_hold_s: float = BLINK_HOLD_S
     _blink_until: float = -1.0
+    position_changed: bool = False
+    """Brief 012 (CP 80.5): the average face scale or position differs clearly from the
+    calibration's. Only a hint; the calibration is never adapted from unlabelled viewing."""
+    _face_avg: tuple[float, float, float] | None = None
+    _face_t: float | None = None
     updates: int = 0
     valid_updates: int = 0
 
     def set_calibration(self, calibration: Calibration | None) -> None:
         self.calibration = calibration
         self.filter.reset()
+        self._face_avg = None
+        self.position_changed = False
 
     def reset(self) -> None:
         self.filter.reset()
@@ -104,6 +120,8 @@ class GazeEngine:
             self.filter.update(t, None)
             self.last = GazeSample(State.LOW_QUALITY, t, reason=BLINK_RECOVERY, features=features)
             return self.last
+        if features is not None and features.valid:
+            self._track_position(t, features)
         if features is None or not features.valid:
             self.filter.update(t, None)
             reason = "no face" if features is None else features.reason
@@ -137,6 +155,30 @@ class GazeEngine:
             uncertainty_px=calibration.evaluation_median_px,
         )
         return self.last
+
+    def _track_position(self, t: float, f: GazeFeatures) -> None:
+        calibration = self.calibration
+        face = calibration.summary.get("face") if calibration is not None else None
+        if not face:
+            self.position_changed = False
+            return
+        now = (f.face_scale, f.face_x, f.face_y)
+        if self._face_avg is None or self._face_t is None or t - self._face_t > 1.0:
+            self._face_avg = now
+        else:
+            a = 1.0 - math.exp(-(t - self._face_t) / POSITION_TAU_S)
+            self._face_avg = tuple(
+                p + a * (c - p) for p, c in zip(self._face_avg, now, strict=True)
+            )  # type: ignore[assignment]
+        self._face_t = t
+        scale, x, y = self._face_avg
+        ratio = scale / max(1e-6, float(face["scale"]))
+        shift = math.hypot(x - float(face["x"]), y - float(face["y"]))
+        self.position_changed = (
+            ratio > POSITION_SCALE_RATIO
+            or ratio < 1 / POSITION_SCALE_RATIO
+            or shift > POSITION_SHIFT
+        )
 
     def tick(self, t: float) -> GazeSample:
         """Called without a new observation: the estimate expires after ``STALE_S``."""

@@ -409,7 +409,7 @@ def filters() -> dict[str, gf._Base]:
         "confirmed One Euro (jump 350)": gf.ConfirmedOneEuroFilter(
             min_cutoff=0.6, beta=0.01, jump_px=350.0
         ),
-        "Engine 2.0 (confirmed One Euro, jump 250)": gf.engine2_filter(),
+        "Engine 2.0 (One Euro 0.6, 0.01 + blink hold-off in the engine)": gf.engine2_filter(),
     }
 
 

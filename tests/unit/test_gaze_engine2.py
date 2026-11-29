@@ -209,3 +209,17 @@ def test_accuracy_map_shows_targets_estimates_and_misses(qtbot) -> None:
     x, y = int(rect.x() + 800 * scale) + 6, int(rect.y() + 400 * scale)
     colour = image.pixelColor(x, y)
     assert colour.green() > colour.red()
+
+
+def test_a_changed_viewing_position_is_reported_but_never_adapted() -> None:
+    rng = np.random.default_rng(9)
+    engine = _engine(fit(calibration_samples(rng)))
+    engine.calibration.summary["face"] = {"scale": 0.088, "x": 0.52, "y": 0.52}  # type: ignore[union-attr]
+    coef = engine.calibration.model.to_dict()  # type: ignore[union-attr]
+    for i in range(30):
+        engine.update_features(i / 15, features(0.5, 0.5, rng))
+    assert not engine.position_changed
+    for i in range(30, 150):  # leaning in: the face 40 % larger for 8 s
+        engine.update_features(i / 15, replace(features(0.5, 0.5, rng), face_scale=0.123))
+    assert engine.position_changed
+    assert engine.calibration.model.to_dict() == coef  # type: ignore[union-attr]
