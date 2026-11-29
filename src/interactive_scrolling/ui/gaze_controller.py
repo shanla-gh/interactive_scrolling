@@ -479,6 +479,12 @@ class GazeController(QObject):
             )
             + f"; sent {self.sent} positions"
         )
+        host = getattr(self.window.services, "_coop_host", None)
+        if host is not None and host.active:
+            dropped = ", ".join(f"{n} {why}" for why, n in sorted(host.gaze.dropped.items()))
+            lines.append(
+                f"Friend's gaze   accepted {host.gaze.accepted}; dropped: {dropped or 'none'}"
+            )
         return "\n".join(lines)
 
 

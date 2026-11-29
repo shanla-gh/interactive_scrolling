@@ -149,3 +149,19 @@ def test_vectorized_colours_match_the_reference_colour() -> None:
     for value, got in zip(values, fast, strict=True):
         expected = np.array(hm.colour(float(value)))
         assert np.abs(got.astype(int) - expected).max() <= 1, (value, got, expected)
+
+
+def test_the_standard_diagnostics_export_contains_no_gaze_data() -> None:
+    """Brief 011 privacy rule: no private gaze telemetry in the standard diagnostic export."""
+    import json
+    from dataclasses import replace
+
+    from interactive_scrolling.services import offline_services
+
+    services = offline_services()
+    services.user_settings = replace(
+        services.user_settings,
+        effects=replace(services.user_settings.effects, gaze_view="point_heatmap", gaze_share=True),
+    )
+    text = json.dumps(services.diagnostics_report()).lower()
+    assert "gaze" not in text and "heat" not in text and "calibration" not in text

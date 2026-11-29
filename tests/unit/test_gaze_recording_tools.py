@@ -95,3 +95,53 @@ def test_evaluator_scores_every_condition_on_a_synthetic_recording() -> None:
     assert physical["transitions"]["reached_share"] > 0
     assert physical["head_moves_eyes_fixed"]["median_px"] is not None
     assert set(report["models"]) == {"physical ray", "affine"}
+
+
+def test_the_recorder_steps_through_the_protocol_and_records_features(qtbot, monkeypatch) -> None:
+    """The recorder loop with a fake camera and a simulated face that looks at each dot (the
+    real webcam is not used: it would record whoever sits at the computer)."""
+    import numpy as np
+
+    sim = Simulator(Setup(), noise=Noise(0.3, 0.4, 0.75, seed=3))
+    state: dict = {"recorder": None}
+
+    class FakeCamera:
+        def __init__(self, *args) -> None:  # type: ignore[no-untyped-def]
+            pass
+
+        def read(self):  # type: ignore[no-untyped-def]
+            return True, np.zeros((720, 1280, 3), dtype=np.uint8)
+
+        def release(self) -> None:
+            pass
+
+    class FakeTracker:
+        def __init__(self, *args) -> None:  # type: ignore[no-untyped-def]
+            pass
+
+        def process(self, image, timestamp_ms):  # type: ignore[no-untyped-def]
+            rec = state["recorder"]
+            _, _, target, _ = rec.steps[rec.index]
+            return sim.observe(target, Pose())
+
+        def close(self) -> None:
+            pass
+
+    real_protocol = record_gaze.protocol
+    monkeypatch.setattr(record_gaze.cv2, "VideoCapture", FakeCamera)
+    monkeypatch.setattr(record_gaze, "MediaPipeFaceTracker", FakeTracker)
+    monkeypatch.setattr(
+        record_gaze,
+        "protocol",
+        lambda w, h, rng: [(s, t, p, 0.08) for s, t, p, _ in real_protocol(w, h, rng)],
+    )
+    recorder = record_gaze.Recorder(0, seed=1)
+    state["recorder"] = recorder
+    qtbot.addWidget(recorder)
+    recorder.start()
+    qtbot.waitUntil(lambda: recorder.index >= len(recorder.steps), timeout=20000)
+    segments = {s["segment"] for s in recorder.samples}
+    assert {"calibration", "evaluation", "look_away", "distance_near"} <= segments
+    assert not recorder.aborted
+    with_face = [s for s in recorder.samples if s["features"] is not None]
+    assert with_face and all("image" not in s and "landmarks" not in s for s in recorder.samples)

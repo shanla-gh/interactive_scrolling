@@ -262,3 +262,23 @@ def test_the_calibration_result_closes_with_escape(qtbot) -> None:
     assert box.escapeButton() is not None
     qtbot.keyClick(box, Qt.Key.Key_Escape)
     qtbot.waitUntil(lambda: not box.isVisible(), timeout=2000)
+
+
+def test_diagnostics_show_the_friends_accepted_and_dropped_positions(qtbot) -> None:
+    services = offline_services()
+    window = MainWindow(
+        AppSettings(),
+        camera_factory=camera_factory(),
+        tracker_factory=None,
+        services=services,
+        face_factory=lambda: object(),
+    )
+    qtbot.addWidget(window)
+    window.host_coop("Host", 0, "127.0.0.1")
+    try:
+        host = services._coop_host  # type: ignore[attr-defined]
+        host.gaze.drop("too old")
+        assert "accepted 0; dropped: 1 too old" in window.gaze_ui.diagnostics()
+    finally:
+        services.end_coop()
+    assert "accepted" not in window.gaze_ui.diagnostics()
