@@ -342,7 +342,7 @@ documentation / packaging commit. Owner's Git identity, no assistant attribution
 force-push.
 
 **Push and CI.**
-- Pushed normally to the private repository `shanla-gh/interactive_scrolling`.
+- **Not pushed yet:** the push from this session was blocked by the local permission system. The commits are on local `main`; push with `git push origin main` (normal push, no force).
 - CI status could not be read from this computer: the repository is private and the GitHub
   CLI is not installed.
 - Check it at https://github.com/shanla-gh/interactive_scrolling/actions.
