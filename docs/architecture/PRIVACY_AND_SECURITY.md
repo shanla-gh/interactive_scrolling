@@ -1,4 +1,4 @@
-# Privacy and security (state at Brief 011)
+# Privacy and security (state at Brief 012)
 
 Everything runs on the user's computer. The app has no account, no server, no analytics
 upload and no telemetry. This document lists what is processed, what is stored, what can
@@ -42,6 +42,18 @@ folders is committed (`.gitignore`).
      3 decimals), an inside flag and a Short counter, at most 10 per second, guest -> host.
      Never images, landmarks, head angles, calibration data, screen contents or the Short's
      identity. Protocol: `docs/architecture/COOP_GAZE_PROTOCOL.md`.
+3. **Doomscroll Studio webcam sharing (Brief 012)**, only if that person switched it on, only
+   to the approved friend and only over an encrypted private network or on this computer:
+   * small JPEG pictures (320 px wide, at most 10 per second) of the chosen view: the camera
+     picture, the camera picture with the background removed (never sent when no person mask
+     exists for that frame), or the hand skeleton alone (no camera picture);
+   * a sharing on/off message. Switching off stops sending at once and the friend's picture
+     disappears (measured on one computer: 1.6 ms). Leaving the Studio view switches it off.
+   * Never: audio, the screen, gaze, landmarks, the original camera frames. Nothing is saved
+     on either side. Protocol: `docs/architecture/MEDIA_TRANSPORT.md`.
+4. **Gaze recordings** (`scripts/record_gaze.py`) stay on the computer (`recordings/gaze/`,
+   never committed). Protocol 2 adds per-eye details (numbers) and one brightness value per
+   frame; still no images or landmarks.
 
 ## Gaze sharing safeguards
 
@@ -61,6 +73,8 @@ folders is committed (`.gitignore`).
 | Browser bridge | localhost only, pairing token, origin checks, protocol version, message schema |
 | Doomscroll Together | private addresses only (others closed before the handshake), 80-bit session code never sent, mutual HMAC challenge-response, signed sequence-numbered messages, 2 KB limit, strict schema, approval, rate limits, five invalid messages close the connection |
 | Gaze messages | as above, plus the sharing rules; display only |
+| Studio media | a second WebSocket on the session port + 1, only while an approved friend is connected over a VPN or loopback; only that friend's address; key derived from the session key; handshake proves the key both ways; every packet HMAC-signed with an increasing sequence number; JPEG only, size and dimension limits; one frame in flight per direction; 20 invalid packets close the connection |
+| Playback toggle | the page toggles only from the state the command was decided on (protocol 4), refuses during an advertisement, and never acts on another Short |
 | Updates / downloads | none at runtime except the model files on first setup (checked by size and hash) |
 
 ## Limits
@@ -70,3 +84,8 @@ folders is committed (`.gitignore`).
   (they contain nothing secret).
 * The friend sees your gaze point in the host's shared window: it is an estimate and may be
   wrong; it is still personal behaviour data, which is why sharing is opt-in on both sides.
+* Webcam pictures are authenticated but not encrypted by the app (no cipher library in the
+  package yet); they are therefore refused on a plain local network. App-level encryption
+  (AES-GCM, or WebRTC's DTLS-SRTP) is the condition for allowing a LAN later.
+* A friend can always photograph their own screen; sharing the camera is a decision about
+  trust, which is why each person controls their own switch and view.

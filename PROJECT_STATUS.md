@@ -4,10 +4,37 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.11.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 011 (gaze intelligence, live heatmap, Doomscroll Together gaze, public beta foundation) implemented; **Director validation pending** |
-| Engineering decision | PARTIALLY READY - SPECIFIC GAZE, MULTIPLAYER OR HARDWARE VERIFICATION REQUIRED |
+| Version | 0.12.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 012 (Gaze Engine 2.0, Doomscroll Studio foundation, playback control) implemented; **Director validation pending** |
+| Engineering decision | PARTIALLY READY - SPECIFIC GAZE OR MEDIA VERIFICATION REQUIRED |
 | Last updated | 2026-11-29 |
+
+## Brief 012 in one paragraph
+
+The Director rejected the Brief 011 gaze in practice, and the real recordings showed why.
+
+**Gaze Engine 2.0 (measured on the Director's three labelled recordings).**
+- Cause: vertical gaze was measured against the eyelids, which follow the eye; the first calibration dot was not looked at; head terms did not generalize.
+- Fix: a per-axis calibrated model (openness and the lid offset for vertical, per-eye offsets for horizontal), a calibrated-range check, a blink hold-off and One Euro filtering.
+- Result: fixation error 202 / 246 / 477 → 164 / 163 / 261 px (−19 / −34 / −45 %, the last on the untouched session).
+- The right vertical third (17–42 %) and right ninth (17–42 %) stay far below the 90 / 85 % targets. A second gaze run with the new eye-detail inputs (recorder protocol 2) is needed.
+
+**Calibration 2.0.** A lead-in, 13 shuffled dots, measured feedback, an accuracy map and a viewing-position hint.
+
+**Open palm.** The Director's resume attempts were cancelled for drift. The palm is now tolerant, holds through dropouts and toggles from the real state (extension 0.6.0, protocol 4).
+
+**Doomscroll Studio.**
+- The approved layout and opt-in mutual webcam sharing (VPN or same computer; verified between two processes).
+- The integrated Shared Feed is **blocked**: retransmitting a Short is not permitted, and the embedded-player route needs checks.
+
+**Other.** A sliding theme toggle, and Watch Studio / Dual Feed rules prepared.
+
+Details: [Brief 012 report](docs/milestones/BRIEF_012_REPORT.md),
+[Audit 014](docs/audits/INTEGRATION_AUDIT_014.md),
+[gaze benchmark](docs/benchmarks/GAZE_BENCHMARK_012.md),
+[calibration benchmark](docs/benchmarks/CALIBRATION_BENCHMARK_012.md),
+[performance](docs/benchmarks/PERFORMANCE_012.md),
+[validation checklist](docs/milestones/BRIEF_012_VALIDATION.md).
 
 ## Brief 011 in one paragraph
 
@@ -233,13 +260,16 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 
 | Severity | Issue |
 |---|---|
-| High (verification) | Gaze accuracy for people unmeasured (synthetic only); final UI not yet accepted by the Director; no independent labelled recordings; Doomscroll Together (and gaze sharing) not tested on two computers |
+| High (gaze) | Real gaze accuracy measured on the Director's recordings: fixation error 164-261 px; right vertical third 17-42 %, right ninth 17-42 % (targets 90 / 85 % not met); vertical gaze limited by the inputs; large head movements hide the point |
+| High (verification) | Final UI and Doomscroll Studio not yet accepted by the Director; no independent labelled gesture recordings; Doomscroll Together, Studio webcam sharing and gaze sharing not tested on two computers |
+| Medium (blocked) | Integrated Shared Feed blocked (platform terms; embedded-player route unverified); bidirectional Studio gaze depends on it |
 | Medium | Real-camera endurance runs B-F not run (Brief 011 requires the Director's authorization; resumable queue ready); gaze on a real face over a long session unmeasured |
-| Medium | Gaze weak with half-closed eyes and low light (simulation); the friend's gaze lags by the screen-sharing delay |
+| Medium | Gaze: low light unrecorded; squinting reads as looking down (now hidden when outside the calibrated range); the friend's gaze lags by the screen-sharing delay |
 | Medium | False positives unchanged (11 / 249 s any shape, 6 finger only); rapid repeats unmeasured; 15 fps wrong-direction events unchanged |
 | Medium | Camera limited to 30 fps; recognition on arrival times (driver times reliable but no labelled comparison yet) |
 | Low | OBS Window Capture (Windows 10 method), Chrome (manual only: branded Chrome ignores command-line extensions), multiple monitors and 2560 x 1440 untested; packaged build unsigned; installer not tested on a clean machine |
-| Low (test environment) | Real-YouTube test 18/21: automated Edge sometimes puts its own tab in front mid-action |
+| Low (test environment) | Real-YouTube test: the off-screen test browser was marked hidden by Chromium's occlusion tracking; fixed in the test (see Brief 012 report); one run in which YouTube never loaded the video |
+| Low | Studio webcam sharing refused on a plain LAN until app-level encryption exists; clown and eye vectors not in the shared picture |
 
 ## Commits for Engineering Brief 011
 

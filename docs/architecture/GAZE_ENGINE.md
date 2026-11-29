@@ -1,4 +1,30 @@
-# Screen-space gaze engine (Brief 011)
+# Screen-space gaze engine (Gaze Engine 2.0, Brief 012; history: Brief 011)
+
+## Gaze Engine 2.0 (Brief 012)
+
+Measured on the Director's three labelled recordings: `docs/benchmarks/GAZE_BENCHMARK_012.md`
+and `CALIBRATION_BENCHMARK_012.md`. **The changes from Brief 011:**
+
+| Stage | Brief 011 | Engine 2.0 | Why (real data) |
+|---|---|---|---|
+| Estimator | physical ray | `gaze/axis_model.py`: one calibrated ridge per screen axis. Horizontal: right and left iris offsets. Vertical: blink-score openness plus the lid-relative offset. Richer sets are used only when every calibration sample has the eye details and the calibration's own leave-one-dot-out error improves by more than 15 % | The vertical offset measured against the lids carried no signal; fixation error −19 / −34 / −45 % |
+| Head terms | in the ray geometry | none (yaw / face position rejected) | Learned head terms made the head-movement session worse |
+| Eye details | – | `EyeDetail`: iris against the eye-corner line, lid aperture from three lid pairs, iris radius, look-direction blendshapes (recorded, used when present) | The corners are fixed to the skull; the lids are not |
+| Range | any point within one screen beyond the edges | inputs more than half their calibrated range outside it give "outside the calibrated range" | Squints and blink recovery read as "looking down" |
+| Blinks | gated frames only | plus a 0.2 s hold-off after a closed-eye frame | The blink score recovers over several frames |
+| Filter | fixation filter (+65–80 ms per jump) | One Euro (min cutoff 0.6 Hz, beta 0.01) | No measurable added delay, similar jitter |
+| Calibration | 9 dots | 13 shuffled dots after a 2 s lead-in; counter in a corner | The first dot was not looked at |
+| Feedback | quality label | measured problems: head movement, lighting, camera placement, insufficient samples | |
+| Viewing position | screen / camera change | plus a hint when the average face scale or position differs from the calibration's (never adapted) | Calibrations did not carry over between sessions |
+
+The recorder (protocol 2) records the eye details, the app's camera format and a Short
+viewport, so the next gaze run can measure the corner and blendshape inputs. Saved Brief 011
+calibrations still load (`kind` `physical`); the result text asks for a recalibration.
+
+The pipeline diagram below is the Brief 011 one. Engine 2.0 changes only its `models.py`
+(now `axis_model.py`) and `filters.py` steps; mapping, heatmap, layer and sharing are unchanged
+except that a Short change now always clears the trail.
+
 
 Passive only. Nothing here can move the cursor, click, change tabs, pause playback, dispatch
 an action or influence a gesture. The gaze point is drawn, optionally shared with a friend in

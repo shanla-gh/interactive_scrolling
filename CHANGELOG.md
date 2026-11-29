@@ -4,6 +4,62 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 012: Gaze Engine 2.0 from the Director's real recordings, a reliable
+open-palm Play / Pause, the Doomscroll Studio workspace with mutual webcam sharing, and the
+sliding theme toggle. Eye tracking stays passive. The motion engine's swipe recognition is
+unchanged (regression gate clean); the open palm's stillness tolerance changed.
+
+### Added
+
+- **Gaze Engine 2.0** (`gaze/axis_model.py`): one calibrated ridge mapping per screen axis
+  (horizontal: per-eye iris offsets; vertical: blink-score openness and the lid offset), richer
+  inputs only when present and shown to help on the user's own calibration; eye details
+  (iris against the eye corners, lid aperture, look-direction scores); a calibrated-range
+  check; a 0.2 s blink hold-off; One Euro filtering. On the Director's recordings fixation
+  error fell 19 / 34 / 45 % (the last on the untouched session); targets for thirds and
+  ninths are not met (GAZE_BENCHMARK_012).
+- **Calibration 2.0:** a 2 s lead-in, 13 shuffled dots, a corner counter instead of an
+  instruction line, measured feedback (head movement, lighting, camera placement, insufficient
+  samples), an accuracy map (target, estimate, spread), left-right / up-down errors and their
+  direction, the right third, jitter and drift; a hint when the viewing position changed since
+  calibration (never adapted silently).
+- **Gaze research and recording tools:** `scripts/gaze_research_012.py` (estimators, filters,
+  calibration strategies, live-engine replay, session-level splits),
+  `scripts/evaluate_gaze_recording.py` (Brief 011 vs Engine 2.0), recorder protocol 2 (app
+  camera format, Short viewport, vertical transitions, eye details, 1280-pixel comparison).
+- **Doomscroll Studio:** the two-person workspace (you, shared Short, friend; activity bar;
+  diagnostics), collapsible panels, one header; opt-in webcam sharing in both directions
+  (camera, background removed, hand skeleton only) over an authenticated second channel, VPN or
+  this computer only, one frame in flight, immediate withdrawal;
+  `scripts/benchmark_studio_media.py`.
+- **Sliding theme toggle** (Black - Gray - White) in the top bar and Settings; a prepared
+  two-position Doomscroll / Watch switch (not shown).
+- **Watch Studio / Dual Feed rules** as tested functions (queue permissions, gesture
+  mappings, one feed per gesture); architecture documents.
+
+### Changed
+
+- **Open palm:** tolerates 0.35 palms of drift (the Director's resume attempts were cancelled at
+  0.26-0.35); the toggle is decided from the newest known playback state and sent with it
+  (extension protocol 4), so duplicates and delayed commands change nothing; refused during
+  advertisements. **Extension 0.6.0: reload it.**
+- Real YouTube test: the off-screen test browser no longer uses Chromium's window occlusion
+  tracking (the cause of "page hidden mid-action").
+- Scripts remove their temporary data folders when they end.
+
+### Fixed
+
+- A palm held through a short tracking loss toggled playback twice.
+- In the recent-viewing heatmap mode a gaze trail continued onto the next Short.
+
+### Not done / blocked
+
+- Integrated Shared Feed: blocked (YouTube's terms do not allow retransmitting a Short; the
+  embedded-player route needs further checks). Bidirectional Studio gaze depends on it.
+- Long endurance runs B-F: not authorized. Two-computer Studio media: not tested.
+
 ## [0.11.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 011: gaze intelligence, live heatmap, Doomscroll Together gaze and public
