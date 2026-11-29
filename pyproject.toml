@@ -29,6 +29,7 @@ dependencies = [
     "PySide6>=6.10.3,<6.11",
     "psutil>=7.2,<8",
     "websockets>=15.0.1,<16",
+    "cryptography>=50.0.2,<51",
 ]
 
 [project.optional-dependencies]

@@ -18,6 +18,8 @@ import logging
 import threading
 from dataclasses import dataclass
 
+from interactive_scrolling.integrations.coop.session import network_kind
+from interactive_scrolling.integrations.studio import media_tls
 from interactive_scrolling.integrations.studio.media import (
     PORT_OFFSET,
     MediaClient,
@@ -34,6 +36,19 @@ INSECURE = (
     "Webcam sharing needs an encrypted private network (for example Tailscale) or both "
     "players on this computer; it is not available over a plain local network."
 )
+NO_TLS = (
+    "Webcam sharing over a local network needs encryption, which is missing from this "
+    "installation; use an encrypted private network (for example Tailscale)."
+)
+
+
+def media_allowed(kind: str, tls: bool) -> bool:
+    """Brief 013: with TLS (media_tls) the picture is encrypted, so a private local network
+    is allowed too; without it only an encrypted VPN or this computer (Brief 012). Public
+    addresses never reach this point (the session refuses them)."""
+    if kind in ("vpn", "loopback"):
+        return True
+    return kind == "local" and tls
 
 
 @dataclass(frozen=True)
@@ -92,9 +107,10 @@ class StudioMedia:
         if creds is None:
             self.stop("waiting for an approved friend")
             return self.status()
-        session_key, guest_ip, secure = creds
-        if not secure:
-            self.stop(INSECURE)
+        session_key, guest_ip, _secure = creds
+        tls = media_tls.available()
+        if not media_allowed(network_kind(guest_ip), tls):
+            self.stop(INSECURE if tls else NO_TLS)
             return self.status()
         key = media_key(session_key)
         if self._server is not None and key == self._key:
@@ -104,7 +120,7 @@ class StudioMedia:
         self.peer = MediaPeer(key)
         self.peer.set_mode(self._mode)
         bind = "127.0.0.1" if guest_ip.startswith("127.") else (host.bind or "0.0.0.0")
-        self._server = MediaServer(self.peer, bind, host.port + PORT_OFFSET, guest_ip)
+        self._server = MediaServer(self.peer, bind, host.port + PORT_OFFSET, guest_ip, tls=tls)
         self._server.start()
         self.reason = ""
         return self.status()
@@ -115,9 +131,10 @@ class StudioMedia:
         if creds is None:
             self.stop("waiting for the host's approval")
             return self.status()
-        session_key, address, port, secure = creds
-        if not secure:
-            self.stop(INSECURE)
+        session_key, address, port, _secure = creds
+        tls = media_tls.available()
+        if not media_allowed(network_kind(address), tls):
+            self.stop(INSECURE if tls else NO_TLS)
             return self.status()
         key = media_key(session_key)
         if (
@@ -133,7 +150,7 @@ class StudioMedia:
         self._key = key
         self.peer = MediaPeer(key)
         self.peer.set_mode(self._mode)
-        client = MediaClient(self.peer, address, port + PORT_OFFSET)
+        client = MediaClient(self.peer, address, port + PORT_OFFSET, tls=tls)
         self._client = client
         self._connecting = True
 

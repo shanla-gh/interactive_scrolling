@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 
 from interactive_scrolling.integrations.studio import media as m
-from interactive_scrolling.integrations.studio.session import INSECURE, StudioMedia
+from interactive_scrolling.integrations.studio import media_tls
+from interactive_scrolling.integrations.studio.session import NO_TLS, StudioMedia, media_allowed
 from tests.helpers import wait_until
 from tests.integration.test_coop import join, pair  # noqa: F401
 
@@ -142,19 +143,94 @@ def test_media_flows_both_ways_and_consent_withdrawal_clears_the_picture(pair) -
         guest_media.stop("test end")
 
 
-def test_plain_local_network_is_refused_for_webcam_media() -> None:
-    class Host:
-        active = True
-        port = 47816
-        bind = "0.0.0.0"
+class _LanHost:
+    active = True
+    port = 0
+    bind = "127.0.0.1"
 
-        def media_credentials(self):  # type: ignore[no-untyped-def]
-            return b"s" * 32, "192.168.1.20", False
+    def media_credentials(self):  # type: ignore[no-untyped-def]
+        return b"s" * 32, "192.168.1.20", False
 
+
+def test_plain_local_network_is_refused_without_encryption(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Brief 012 rule, kept for an installation without TLS (fail closed)."""
+    monkeypatch.setattr(media_tls, "available", lambda: False)
     media = StudioMedia()
-    status = media.reconcile(Host(), None)
-    assert not status.available and status.reason == INSECURE
+    status = media.reconcile(_LanHost(), None)
+    assert not status.available and status.reason == NO_TLS
     assert media.peer is None
+
+
+def test_plain_local_network_is_allowed_only_with_tls() -> None:
+    """Brief 013: with TLS 1.3 the picture is encrypted, so a private LAN is allowed."""
+    assert media_tls.available()
+    assert media_allowed("local", tls=True) and not media_allowed("local", tls=False)
+    assert media_allowed("vpn", tls=False) and media_allowed("loopback", tls=False)
+    assert not media_allowed("public", tls=True)
+    media = StudioMedia()
+    try:
+        status = media.reconcile(_LanHost(), None)
+        assert status.available
+        assert media._server is not None and media._server.tls  # type: ignore[union-attr]
+    finally:
+        media.stop("done")
+
+
+def _tls_pair(fingerprint_override=None):  # type: ignore[no-untyped-def]
+    server_peer, client_peer = m.MediaPeer(KEY), m.MediaPeer(KEY)
+    server = m.MediaServer(server_peer, "127.0.0.1", 0, "127.0.0.1", tls=True)
+    port = server.start()
+    if fingerprint_override is not None:
+        server.fingerprint = fingerprint_override
+    client = m.MediaClient(client_peer, "127.0.0.1", port, tls=True)
+    return server, client, server_peer, client_peer
+
+
+def test_media_over_tls_round_trips_and_is_encrypted() -> None:
+    server, client, server_peer, client_peer = _tls_pair()
+    try:
+        client.connect(timeout_s=5)
+        assert client.cipher is not None and "TLSv1.3" in client.cipher
+        assert wait_until(lambda: server.cipher is not None)
+        server_peer.set_mode(m.ShareMode.CAMERA)
+        client_peer.set_mode(m.ShareMode.CAMERA)
+        assert wait_until(lambda: client_peer.remote.sharing and server_peer.remote.sharing)
+
+        def flows() -> bool:
+            server_peer._last_offer = -1e9
+            client_peer._last_offer = -1e9
+            server_peer.offer(picture())
+            client_peer.offer(picture())
+            return client_peer.remote.image is not None and server_peer.remote.image is not None
+
+        assert wait_until(flows)
+    finally:
+        client.close()
+        server.stop()
+
+
+def test_a_relay_with_another_certificate_is_refused() -> None:
+    """The hello covers the certificate fingerprint: a different certificate (a relay in the
+    middle) never verifies, even with the right session key."""
+    server, client, _sp, _cp = _tls_pair(fingerprint_override="0" * 64)
+    try:
+        with pytest.raises(m.MediaError):
+            client.connect(timeout_s=5)
+        assert wait_until(lambda: server.refused >= 1)
+    finally:
+        client.close()
+        server.stop()
+
+
+def test_a_plain_client_cannot_talk_to_a_tls_server() -> None:
+    server_peer, client_peer = m.MediaPeer(KEY), m.MediaPeer(KEY)
+    server = m.MediaServer(server_peer, "127.0.0.1", 0, "127.0.0.1", tls=True)
+    port = server.start()
+    try:
+        with pytest.raises(m.MediaError):
+            m.MediaClient(client_peer, "127.0.0.1", port, tls=False).connect(timeout_s=3)
+    finally:
+        server.stop()
 
 
 def test_a_media_failure_leaves_the_session_alone() -> None:

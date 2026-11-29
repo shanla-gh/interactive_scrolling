@@ -4,6 +4,7 @@ absl-py==2.5.1
 certifi==2026.11.20
 cffi==2.1.1
 contourpy==1.4.0
+cryptography==50.0.2
 cycler==0.12.1
 flatbuffers==25.12.19
 fonttools==4.69.1

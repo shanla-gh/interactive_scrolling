@@ -7,7 +7,8 @@ the receiver (sender clock to receive clock - the same clock here, so it is the 
 decode delay), encode and decode time, bandwidth, and both processes' CPU. Then the Host
 switches sharing off and the time until the Guest's picture is cleared is measured.
 
-One computer, loopback: not a two-computer or VPN measurement.
+One computer, loopback: not a two-computer or VPN measurement. Brief 013: the connection uses
+TLS 1.3 when available; the negotiated cipher is reported for both sides.
 
 Usage: python scripts/benchmark_studio_media.py [--seconds 20] [--json reports/b12/media.json]
 """
@@ -96,7 +97,13 @@ def child(port: int, code: str, seconds: float) -> int:
             cleared = time.time()
             break
         time.sleep(0.005)
-    out = {"guest": summary(media.peer), "guest_cpu_percent": round(cpu, 2), "cleared_at": cleared}
+    client = media._client
+    out = {
+        "guest": summary(media.peer),
+        "guest_cpu_percent": round(cpu, 2),
+        "guest_cipher": client.cipher if client is not None else None,
+        "cleared_at": cleared,
+    }
     print("RESULT " + json.dumps(out), flush=True)
     media.stop("done")
     guest.disconnect()
@@ -150,6 +157,7 @@ def main() -> int:
         "frames": "synthetic 640 x 360, shared at 320 px width",
         "host": host_side,
         "host_cpu_percent": round(host_cpu, 2),
+        "host_cipher": media._server.cipher if media._server is not None else None,
         **result,
         "sharing_off_to_cleared_ms": round((cleared - off_at) * 1000, 1) if cleared else None,
         "kbit_s_host_to_guest": round(host_side["bytes_sent"] * 8 / 1000 / args.seconds, 1),

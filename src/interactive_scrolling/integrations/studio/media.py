@@ -53,6 +53,8 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidURI
 from websockets.sync.client import ClientConnection, connect
 from websockets.sync.server import Server, ServerConnection, serve
 
+from interactive_scrolling.integrations.studio import media_tls
+
 log = logging.getLogger(__name__)
 
 MAGIC = b"ISM1"
@@ -433,21 +435,31 @@ def _hello_mac(key: bytes, role: str, *nonces: str) -> str:
 class MediaServer:
     """Host side: accepts the one approved Guest's media connection."""
 
-    def __init__(self, peer: MediaPeer, bind: str, port: int, guest_ip: str) -> None:
+    def __init__(
+        self, peer: MediaPeer, bind: str, port: int, guest_ip: str, tls: bool = False
+    ) -> None:
         self.peer = peer
         self.bind = bind
         self.port = port
         self.guest_ip = guest_ip
+        self.tls = tls
+        """Brief 013: TLS 1.3 with the certificate bound to the session key (media_tls)."""
+        self.fingerprint = ""
+        self.cipher: str | None = None
         self._server: Server | None = None
         self._thread: threading.Thread | None = None
         self._conn: ServerConnection | None = None
         self.refused = 0
 
     def start(self) -> int:
+        ssl_context = None
+        if self.tls:
+            ssl_context, self.fingerprint = media_tls.server_context()
         self._server = serve(
             self._handle,
             self.bind,
             self.port,
+            ssl=ssl_context,
             max_size=HEADER.size + MAC_BYTES + MAX_FRAME_BYTES,
             ping_interval=2.0,
             ping_timeout=4.0,
@@ -485,11 +497,16 @@ class MediaServer:
             nonce = hello.get("nonce")
             if not (isinstance(nonce, str) and len(nonce) == 32):
                 raise MediaError("bad hello")
-            if not hmac.compare_digest(str(hello.get("mac", "")), _hello_mac(key, "guest", nonce)):
+            # The fingerprint of this server's certificate is part of both signatures: a hello
+            # made through a relay (another certificate) never verifies (media_tls).
+            fp = self.fingerprint
+            if not hmac.compare_digest(
+                str(hello.get("mac", "")), _hello_mac(key, "guest", nonce, fp)
+            ):
                 raise MediaError("bad hello signature")
             mine = secrets.token_hex(16)
             connection.send(
-                json.dumps({"nonce": mine, "mac": _hello_mac(key, "host", nonce, mine)})
+                json.dumps({"nonce": mine, "mac": _hello_mac(key, "host", nonce, mine, fp)})
             )
         except (MediaError, ValueError, TimeoutError, ConnectionClosed):
             self.refused += 1
@@ -497,6 +514,8 @@ class MediaServer:
                 connection.close(4001, "unauthorized")
             return
         self._conn = connection
+        if self.tls:
+            self.cipher = media_tls.cipher(connection.socket)
         self.peer.attach(connection.send)
         invalid = 0
         try:
@@ -516,10 +535,12 @@ class MediaServer:
 class MediaClient:
     """Guest side: connects to the Host's media endpoint."""
 
-    def __init__(self, peer: MediaPeer, host: str, port: int) -> None:
+    def __init__(self, peer: MediaPeer, host: str, port: int, tls: bool = False) -> None:
         self.peer = peer
         self.host = host
         self.port = port
+        self.tls = tls
+        self.cipher: str | None = None
         self._ws: ClientConnection | None = None
         self._thread: threading.Thread | None = None
         self.error: str | None = None
@@ -527,18 +548,27 @@ class MediaClient:
     def connect(self, timeout_s: float = 5.0) -> None:
         key = self.peer.key
         try:
+            scheme = "wss" if self.tls else "ws"
             ws = connect(
-                f"ws://{self.host}:{self.port}/media",
+                f"{scheme}://{self.host}:{self.port}/media",
+                ssl=media_tls.client_context() if self.tls else None,
                 open_timeout=timeout_s,
                 max_size=HEADER.size + MAC_BYTES + MAX_FRAME_BYTES,
                 ping_interval=2.0,
                 ping_timeout=4.0,
             )
+            fp = ""
+            if self.tls:
+                fp = media_tls.peer_fingerprint(ws.socket) or ""
+                if not fp:
+                    ws.close()
+                    raise MediaError("the media connection is not encrypted")
+                self.cipher = media_tls.cipher(ws.socket)
             nonce = secrets.token_hex(16)
-            ws.send(json.dumps({"nonce": nonce, "mac": _hello_mac(key, "guest", nonce)}))
+            ws.send(json.dumps({"nonce": nonce, "mac": _hello_mac(key, "guest", nonce, fp)}))
             welcome = json.loads(ws.recv(timeout=HANDSHAKE_TIMEOUT_S))
             theirs = welcome.get("nonce")
-            expected = _hello_mac(key, "host", nonce, str(theirs))
+            expected = _hello_mac(key, "host", nonce, str(theirs), fp)
             if not hmac.compare_digest(str(welcome.get("mac", "")), expected):
                 ws.close()
                 raise MediaError("the host could not prove the session key")
