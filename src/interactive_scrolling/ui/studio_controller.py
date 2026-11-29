@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 TICK_MS = 100
+VIEW_MS = 30
+"""Brief 013 (M98): the friend's picture is redrawn on its own fast timer (the 100 ms tick
+showed at most 10 frames per second); a frame is converted only when a new one arrived."""
 SHORT_HOST = "Shared Short: your browser's live preview (your friend watches it via screen sharing)"
 SHORT_GUEST = (
     "Shared Short: watch your host's feed in your screen-sharing app. An integrated feed is not "
@@ -50,6 +53,11 @@ class StudioController(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self.tick)
+        self.view_timer = QTimer(self)
+        self.view_timer.setInterval(VIEW_MS)
+        self.view_timer.timeout.connect(self._show_remote)
+        self._shown: tuple[str, int] | None = None
+        self.remote_frames_shown = 0
         w = self.workspace
         w.leave_studio_requested.connect(self.close)
         w.leave_session_requested.connect(self.leave_session)
@@ -102,6 +110,7 @@ class StudioController(QObject):
         w.body_stack.setCurrentWidget(ws)
         self.is_open = True
         self.timer.start()
+        self.view_timer.start()
         self.tick()
         log.info("Doomscroll Studio opened")
         return True
@@ -120,6 +129,7 @@ class StudioController(QObject):
         self.window.body_stack.setCurrentIndex(0)
         self.is_open = False
         self.timer.stop()
+        self.view_timer.stop()
         self.window._fit_camera()
         log.info("Doomscroll Studio closed")
 
@@ -135,6 +145,7 @@ class StudioController(QObject):
 
     def shutdown(self) -> None:
         self.timer.stop()
+        self.view_timer.stop()
         self.media.stop("application closing")
 
     # ------------------------------------------------------------------ choices
@@ -191,6 +202,19 @@ class StudioController(QObject):
 
     # ------------------------------------------------------------------ periodic update
 
+    def _show_remote(self) -> str:
+        peer = self.media.peer
+        if peer is None or not self.is_open:
+            return "unavailable"
+        state, image = peer.remote_view()
+        key = (state, peer.stats.received)
+        if key != self._shown:
+            self._shown = key
+            self.workspace.remote_view.set_frame(state, image)
+            if image is not None and state == "connected":
+                self.remote_frames_shown += 1
+        return state
+
     def tick(self) -> None:
         w = self.window
         services = w.services
@@ -232,9 +256,7 @@ class StudioController(QObject):
             ws.remote_view.set_frame("unavailable", None)
             ws.friend_camera.setText(media.reason or "not connected")
         else:
-            state, image = peer.remote_view()
-            ws.remote_view.set_frame(state, image)
-            ws.friend_camera.setText(state)
+            ws.friend_camera.setText(self._show_remote())
         ws.friend_gaze.setText(services.gaze_share_state().replace("Sharing: ", ""))
         if hosting:
             ws.shared_control.setVisible(True)

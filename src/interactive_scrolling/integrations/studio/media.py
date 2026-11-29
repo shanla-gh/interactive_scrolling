@@ -66,7 +66,17 @@ MAX_DIMENSION = 640
 FRAME_WIDTH = 320
 """Shared frames are scaled to this width (the aspect ratio is kept)."""
 JPEG_QUALITY = 60
-MAX_FPS = 10.0
+MAX_FPS = 24.0
+"""Brief 013 (M98): target rate (Brief 012: a fixed 10, about 8.6 delivered). The sender
+adapts below it (``MIN_FPS``) when frames are still unsent when the next one is ready - a
+slow link or a busy computer - and climbs back slowly."""
+MIN_FPS = 8.0
+RATE_DOWN = 0.85
+RATE_UP = 0.25
+"""frames per second added per frame sent without a drop."""
+BURST = 2.0
+"""Rate credit cap (frames). Below 2 a 30 fps camera loses credit and sends 22.5 instead of
+24 fps. Never a backlog: each frame only replaces the one unsent slot."""
 STALE_S = 1.5
 """A remote picture older than this is shown as "reconnecting"."""
 HANDSHAKE_TIMEOUT_S = 5.0
@@ -244,6 +254,9 @@ class MediaPeer:
         self._out_seq = 0
         self._in_seq = 0
         self._last_offer = -1e9
+        self._credit = 0.0
+        self.rate = MAX_FPS
+        """Current adaptive send rate (frames per second)."""
         self._invalid = 0
         self._sender: threading.Thread | None = None
         self.on_remote: Callable[[], None] | None = None
@@ -294,13 +307,19 @@ class MediaPeer:
         hands: list[np.ndarray] | None = None,
         mask: np.ndarray | None = None,
     ) -> bool:
-        """A new camera frame (any thread). Rate-limited to ``MAX_FPS``; the newest frame
-        replaces an unsent one. Returns whether a frame was queued."""
+        """A new camera frame (any thread). Rate-limited to the adaptive ``rate`` (at most
+        ``MAX_FPS``; a credit, so a 30 fps camera gives 24 fps, not every other frame); the
+        newest frame replaces an unsent one. Returns whether a frame was queued."""
         mode = self.mode
         if mode is ShareMode.OFF or self._send is None:
             return False
         now = self._clock()
-        if now - self._last_offer < 1.0 / MAX_FPS:
+        gain = max(0.0, now - self._last_offer) * self.rate
+        # After a pause (``BURST`` frame intervals or more) exactly one frame; otherwise the
+        # credit accumulates, so camera timing jitter does not lower the rate.
+        self._credit = 1.0 if gain >= BURST else min(BURST, self._credit + gain)
+        self._last_offer = now
+        if self._credit < 1.0 - 1e-6:
             return False
         picture = compose(image_rgb, mode, hands, mask)
         if picture is None:
@@ -314,8 +333,11 @@ class MediaPeer:
                 return False  # switched off while encoding: never send this frame
             if self._slot is not None:
                 self.stats.dropped_unsent += 1
+                self.rate = max(MIN_FPS, self.rate * RATE_DOWN)
+            else:
+                self.rate = min(MAX_FPS, self.rate + RATE_UP)
             self._slot = data
-        self._last_offer = now
+        self._credit -= 1.0
         self._wake.set()
         return True
 

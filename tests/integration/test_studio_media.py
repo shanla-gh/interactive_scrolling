@@ -167,3 +167,25 @@ def test_a_media_failure_leaves_the_session_alone() -> None:
     media = StudioMedia()
     status = media.reconcile(Broken(), None)
     assert not status.available and "error" in status.reason and media.failures == 1
+
+
+def test_a_30_fps_camera_gives_24_fps_and_a_slow_link_backs_off() -> None:
+    """Brief 013 (M98): the rate credit, and the adaptive rate (synthetic clock)."""
+    clock = [0.0]
+    peer = m.MediaPeer(KEY, clock=lambda: clock[0])
+    peer.set_mode(m.ShareMode.CAMERA)
+    peer._send = lambda b: None  # no sender thread: every queued frame stays "unsent"
+    queued = 0
+    for i in range(300):  # 10 s of a 30 fps camera
+        clock[0] = i / 30
+        if peer.offer(picture()):
+            queued += 1
+            with peer._lock:
+                peer._slot = None  # a fast link: sent before the next frame
+    assert 235 <= queued <= 245  # about 24 per second
+    assert peer.rate == m.MAX_FPS
+    for i in range(300, 330):  # a link that never keeps up: every frame replaces an unsent one
+        clock[0] = i / 30
+        peer.offer(picture())
+    assert peer.rate == m.MIN_FPS
+    assert peer.stats.dropped_unsent > 0

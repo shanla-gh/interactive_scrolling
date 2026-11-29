@@ -5,6 +5,8 @@ synthetic picture. One computer: not a two-computer test."""
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 from interactive_scrolling.config.settings import AppSettings
@@ -80,6 +82,13 @@ def test_studio_layout_moves_the_camera_and_short_and_keeps_the_stop_visible(qtb
 
         assert wait_until(friend_sends, timeout_s=8)
         assert ws.remote_view.image is not None
+        # Brief 013 (M98): the picture is redrawn as frames arrive, not on the 100 ms tick.
+        shown = window.studio.remote_frames_shown
+        start = time.monotonic()
+        while time.monotonic() - start < 1.0:
+            friend_media.peer.offer(picture)  # rate-limited to MAX_FPS by the sender
+            qtbot.wait(15)
+        assert window.studio.remote_frames_shown - shown >= 15  # 10 at most before
         # Collapsing the friend's panel is local: their sharing state is unchanged.
         ws.friend.set_collapsed(True)
         assert not ws.friend.body.isVisible()
