@@ -16,7 +16,9 @@ The video reaches your friend only through the screen sharing you start yourself
 ## Host (your browser plays the feed)
 
 1. Open YouTube Shorts in your connected browser.
-2. In **Doomscroll Together** (right side of the window) press **Host**.
+2. In **Your session** (right side of the window; press **«** if it is collapsed to a strip)
+   press **Host**. Your name and the port are pre-filled from **Settings -> Doomscroll
+   Together**.
 3. Choose your name and where your friend joins from:
    * **Local network** - same Wi-Fi or office network.
    * **Private VPN (e.g. Tailscale)** - different places; both computers must be in the same
@@ -84,3 +86,40 @@ local network others on it could read which actions you take (nothing secret); o
 as Tailscale the VPN encrypts the traffic. The Host never opens a port to the internet and
 refuses public addresses. Windows may ask once whether to allow the app on private networks
 when you host; the app never changes firewall rules itself.
+
+## Hiding the panel during a session (Brief 010)
+
+Collapsing **Your session** (») only hides it: the session, your friend's permission and the
+live preview keep running. The narrow strip shows a dot (green: connected, amber: waiting for
+approval or reconnecting) and the number of people; hover it for the state. **«** brings the
+panel back. Focus view hides the panel too, also without ending anything.
+
+## Two-computer check (about 10 minutes, not yet done)
+
+Doomscroll Together has only been tested on one computer (two app instances over loopback). To
+validate it on two computers on the same Wi-Fi:
+
+1. Both computers: install the same version, start the app and the camera.
+2. Host: **Your session -> Host**, choose *Local network*, **Copy invitation**, send it.
+   Windows may ask once to allow the app on private networks; allow it only for private
+   networks.
+3. Guest: **Join**, paste the invitation, **Join**. Host: **Let them in**. Both panels now
+   show both names.
+4. Host: switch gestures to **Live** and share the browser window (Discord or similar).
+5. Guest: swipe up, down and show the open palm. Check on the Host:
+   * each action happens once;
+   * the panel names the Guest;
+   * a swipe within 1 s of the Host's own swipe is refused (shared cooldown).
+6. Guest: try a half-heart and a sideways swipe. Nothing may happen (only next, previous and
+   pause are allowed).
+7. Host:
+   * untick **My friend can control the feed**: the Guest's swipes stop, then tick it again;
+   * press **Stop gesture control**: the Guest's swipes stop too.
+8. Collapse **Your session** on both computers, swipe again, expand: the session is still
+   running.
+9. Guest: switch Wi-Fi off for 10 s and on again: the panel shows *Reconnecting...* and
+   resumes within 30 s.
+10. Host: **End session**: the Guest sees that the host ended it and is not reconnected.
+
+Note the round trip and confirmation times shown in **Diagnostics -> Browser and Together**
+on the Guest.

@@ -19,10 +19,11 @@ the keyboard focus from the browser, and the camera, models and statistics keep 
    corner of the primary screen.
 6. Optional: open **Broadcast settings** - move the mouse over the overlay and click
    **Settings** (top right; it is visible only while the mouse is over the overlay, so move the
-   mouse away before recording), or right-click the overlay, or use the tray icon, or **More ->
-   Broadcast settings** in the main window. **Transparent background** is the first option.
+   mouse away before recording), or right-click the overlay, or use the tray icon, or
+   **Settings -> Broadcast** in the main window (Brief 010: Broadcast settings are a page of
+   Unified Settings). **Transparent background** is the first option.
 7. In OBS add **Display Capture** of the screen with the browser and the overlay, and record.
-8. Back to the main window: double-click the overlay, right-click -> **Normal Mode**, or the
+8. Back to the main window: double-click the overlay, right-click -> **Studio Mode**, or the
    tray icon.
 
 Clicking or dragging the overlay leaves the browser the active window: you can keep using

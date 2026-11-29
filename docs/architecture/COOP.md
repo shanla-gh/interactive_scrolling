@@ -67,7 +67,7 @@ plain-language refusals (wrong code, name in use, other version, unreachable hos
 limit, reconnection after a dropped connection without new approval, and no reconnection
 after the Host removes the Guest. The UI flows (Host waiting, join request, connected, Guest
 waiting/connected, join dialog, error) are rendered with two real sessions on loopback by
-`scripts/capture_screenshots.py`.
+`scripts/capture_ui_010.py`.
 
 Not verified: two physical computers on a real network (Wi-Fi latency, firewall prompts,
 router client isolation, Tailscale). This is in `docs/milestones/BRIEF_008_VALIDATION.md`.

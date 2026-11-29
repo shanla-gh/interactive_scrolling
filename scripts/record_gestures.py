@@ -248,6 +248,13 @@ def main() -> int:
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--output-dir", type=Path, default=Path("recordings"))
     parser.add_argument(
+        "--holdout",
+        default="",
+        help="Brief 010: a held-out recording identifier such as H010-01 (see "
+        "docs/milestones/BRIEF_010_VALIDATION.md). The file goes to recordings/holdout/, is "
+        "never overwritten and is marked as evaluation-only (never used for tuning).",
+    )
+    parser.add_argument(
         "--session", choices=["1", "2", "3", "4", "5", "repeats", "negatives"], default="5"
     )
     parser.add_argument("--hand", choices=["right", "left", "either"], default="either")
@@ -371,10 +378,16 @@ def main() -> int:
 
     def finish() -> None:
         pipeline.shutdown()
-        args.output_dir.mkdir(parents=True, exist_ok=True)
         hand = "" if args.hand == "either" else f"_{args.hand}"
         name = f"gestures_s{args.session}{hand}_{datetime.now():%Y%m%d_%H%M%S}.json"
-        path = args.output_dir / name
+        out_dir = args.output_dir
+        if args.holdout:
+            out_dir = args.output_dir / "holdout"
+            name = f"holdout_{args.holdout}_s{args.session}{hand}.json"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / name
+        if path.exists():  # never overwrite a recording
+            path = out_dir / name.replace(".json", f"_{datetime.now():%H%M%S}.json")
         with lock:
             payload = {
                 "prompts": prompts,
@@ -382,6 +395,9 @@ def main() -> int:
                 "session": args.session,
                 "hand": args.hand,
             }
+            if args.holdout:
+                payload["holdout_id"] = args.holdout
+                payload["purpose"] = "held-out evaluation only; never used for tuning"
         path.write_text(json.dumps(payload), encoding="utf-8")
         prompt.setText(f"Done. Saved {len(frames)} frames (landmarks only) to {path}")
         print(f"saved {len(frames)} frames to {path}")

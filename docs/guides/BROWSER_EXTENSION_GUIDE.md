@@ -65,10 +65,11 @@ unpacked extension the browser grants them on reload without a prompt.
 2. Click the Interactive Scrolling extension icon and choose **Show this Short in the app**.
    The browser requires this click before any tab can be captured, and shows its own "this tab
    is being shared" indicator on the tab.
-3. The Short appears under **Now playing** in the app. Only the video area of that one tab is
+3. The Short appears in the centre of the app. Only the video area of that one tab is
    sent, only to the app on this computer, without sound (the tab keeps playing its sound).
 4. Stop it with **Stop the preview** in the popup, **Stop preview** in the app's Browser
-   section, by closing the tab, or by hiding Now playing (More -> Show Now playing).
+   section (Your session panel), with **Settings -> Browser -> Stop the live preview**, or by
+   closing the tab.
 
 While the preview runs and the app is the active window, your Shorts gestures go to that tab
 (you do not need to switch back to the browser). Switching tabs still needs the browser in

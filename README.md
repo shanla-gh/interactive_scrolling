@@ -29,10 +29,13 @@ Calibration** ([guide](docs/guides/CALIBRATION_GUIDE.md)) adapts it to your move
 Every action is confirmed from the page and reported as succeeded, no change, rejected, failed
 or unknown.
 
-**Normal Mode**: your camera with the hand skeleton next to **Now playing** - the Short from
-your browser, live in the app (started from the extension popup; only that tab's video area,
-locally, without sound) - with the browser connection, **Doomscroll Together** and today's
-summary on the right and a collapsible diagnostics console at the bottom.
+**Studio Mode** (the cinema workspace, Brief 010): the Short from your browser in the centre,
+live in the app (started from the extension popup; only that tab's video area, locally, without
+sound); your camera with the hand skeleton and gesture control on the left; **Your session**
+(you and your friend, **Doomscroll Together**, today's summary, the browser connection) on the
+right, collapsible to a narrow strip; a collapsible diagnostics console at the bottom; **Focus
+view** for just the camera, the Short and gesture control. **Black, White and Gray** themes
+switch instantly from the top bar; every option lives in one **Settings** window.
 **Broadcast Mode**: compact always-on-top overlay for OBS with **Broadcast settings**
 (transparent background, layers, clown). **Background Mode**: tray icon that always shows the
 camera and control state.

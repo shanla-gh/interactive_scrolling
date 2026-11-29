@@ -1154,6 +1154,59 @@ class MainWindow(QMainWindow):
             log.info("Eye analytics calibrated (%d samples).", result.samples)
         self.settings_window.refresh()
 
+    last_gaze_report: dict | None = None
+
+    def check_gaze_accuracy(self) -> bool:
+        """Settings -> Eye tracking: measure the passive gaze estimate on 8 separate screen
+        points (about 40 s). Keeps only aggregate numbers. Returns False if it cannot run."""
+        from interactive_scrolling.ui.gaze_check import GazeCheckWindow
+        from interactive_scrolling.wellbeing import gaze_calibration as gc
+        from interactive_scrolling.wellbeing.gaze import estimate_gaze
+
+        worker = self.face_worker
+        if worker is None or self._camera_state is not CameraState.RUNNING:
+            self.show_notice("Start the camera first; face landmarks must be available.")
+            return False
+        was_enabled = worker.enabled
+        worker.set_enabled(True)
+
+        def source():  # type: ignore[no-untyped-def]
+            result = worker.latest()
+            if result is None:
+                return None
+            estimate = estimate_gaze(result.value)
+            usable = estimate is not None and estimate.usable
+            return result.timestamp_ns, gc.features(estimate) if usable else None
+
+        window = GazeCheckWindow(source)
+
+        def done(report) -> None:  # type: ignore[no-untyped-def]
+            worker.set_enabled(was_enabled)
+            self._update_face_worker()
+            if report is None:
+                log.info("Gaze accuracy check cancelled.")
+            else:
+                self.last_gaze_report = report
+                self._save_gaze_report(report)
+                log.info("Gaze accuracy check: %s", gc.summary(report))
+                self.show_notice(gc.summary(report))
+            self.settings_window.refresh()
+
+        window.finished.connect(done)
+        self._gaze_window = window
+        window.start()
+        return True
+
+    def _save_gaze_report(self, report: dict) -> None:
+        """Aggregate numbers only, next to the settings (never images or coordinates)."""
+        folder = self._data_folder() / "gaze_accuracy"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"gaze_accuracy_{datetime.now():%Y%m%d_%H%M%S}.json"
+            path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        except OSError as exc:
+            log.warning("Could not save the gaze accuracy summary: %s", exc)
+
     def wrapped_data(self, scope: str):  # type: ignore[no-untyped-def]
         """Real statistics for Doomscroll Wrapped, or ``None`` if none are available."""
         services = self.services
@@ -1638,7 +1691,15 @@ class MainWindow(QMainWindow):
             f"{'yes' if effects.clown_enabled else 'no'}",
             "Calibration     "
             + ("screen-facing baseline set" if effects.eye_baseline_yaw is not None else "none")
-            + "; screen gaze accuracy: not measured",
+            + "; screen gaze accuracy: "
+            + (
+                (
+                    f"median {self.last_gaze_report['affine_9']['evaluation']['median_px']} px "
+                    "(last check, this session)"
+                )
+                if self.last_gaze_report and "affine_9" in self.last_gaze_report
+                else "not measured in this session"
+            ),
         ]
         estimate = self.eyes.estimate if effects.eye_overlay else None
         if estimate is None:

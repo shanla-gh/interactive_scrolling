@@ -4,6 +4,66 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 010: final UI, product polish and release foundation. The motion engine is
+unchanged from 0.9.0b1.
+
+### Added
+
+- **Cinema workspace.** The live YouTube Short sits in the centre (9:16, as large as fits),
+  your camera and gesture control on the left, and **Your session** (you and your friend,
+  Doomscroll Together, today, browser) on the right.
+  - Your session collapses to a narrow strip without ending anything.
+  - The three regions are resizable and the widths are remembered.
+  - **Focus view** shows only the camera, the Short and gesture control.
+  - Restore the default layout from Settings.
+- **Black, White and Gray themes.** A segmented control sits next to Studio / Broadcast. Themes
+  switch instantly (about 40 ms), are remembered, and never tint the camera image, the Short
+  or the transparent Broadcast background.
+- **Unified Settings.** One window with 11 pages (General, Appearance, Camera, Gestures, Eye
+  tracking, Visual effects, Broadcast, Browser, Doomscroll Together, Analytics & Wrapped,
+  Privacy & system). The quick controls, the overlay's Settings button and the tray open the
+  right page.
+- **Gesture feedback** under the camera: the recognized gesture, the requested action and,
+  only after the browser confirmed it, the outcome.
+- **Gaze accuracy check** (Settings -> Eye tracking): 18 targets, models fitted on calibration
+  points and scored on different evaluation points. Only the aggregate numbers are kept;
+  nothing is controlled.
+- Diagnostics console: **Camera** and **Eye tracking** tabs (requested vs measured frame rate,
+  frames, latency; face-landmark state, head pose, gaze estimate and quality).
+- Doomscroll Together: your name and hosting port are remembered; a two-computer check
+  procedure in the guide.
+- Held-out recording identifiers (`record_gestures.py --holdout H010-01`), never used for
+  tuning.
+- Tools:
+  - `capture_ui_010.py` and `capture_ui_010_sets.ps1` (screenshots);
+  - `make_contact_sheet.py`;
+  - `pause_probe.py` and stability-session options `--steady`, `--pause-probe`,
+    `--stay-awake`, `--eye-overlay`;
+  - `probe_driver_timestamps.py`;
+  - `endurance_010.ps1`.
+
+### Changed
+
+- The Camera settings, Appearance, Broadcast settings, Face effects and Limits dialogs are now
+  pages of Unified Settings; the More menu is gone. "Normal Mode" is called **Studio**.
+- The Short is no longer hidden from a menu (the Now playing toggle is removed; stop the live
+  preview instead).
+- Report headings are in sentence case.
+- The gesture history and the Practice dialog use theme colours.
+- Detail panels of the diagnostics console refresh only while the console is open.
+- Browser extension 0.5.1: before the first navigation after a Shorts page loads, it waits
+  (at most 1 s) until the first Short has started playing. YouTube ignored earlier clicks:
+  real YouTube end-to-end 25 of 32 runs before, 20 of 20 after.
+  **Reload the extension after updating.**
+
+### Fixed
+
+- Narrow windows (1366 x 768 at 150 %): nothing is clipped. The console summary drops less
+  important figures, the side panels shrink by default, and the console takes at most a
+  third of the window.
+
 ## [0.9.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 009: real-time pipeline investigation, motion-engine experiments, camera

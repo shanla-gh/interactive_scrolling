@@ -20,17 +20,19 @@ from interactive_scrolling.actions.types import ActionRecord, ActionStatus, Acti
 from interactive_scrolling.gestures.explain import event_label, explain_rejection
 from interactive_scrolling.gestures.types import ControlStatus, GestureFrame
 from interactive_scrolling.ui.panels import NO_DATA, Card
+from interactive_scrolling.ui.theme import tokens
 from interactive_scrolling.visualization import palette
 
 STATUS_COLORS = {
-    ActionStatus.SUCCEEDED: palette.ACCENT_GREEN,
-    ActionStatus.NO_CHANGE: palette.ACCENT_CYAN,
-    ActionStatus.NOT_EXECUTED: palette.TEXT_MUTED,
-    ActionStatus.QUEUED: palette.ACCENT_AMBER,
-    ActionStatus.DISPATCHED: palette.ACCENT_AMBER,
-    ActionStatus.REJECTED: palette.ACCENT_AMBER,
-    ActionStatus.FAILED: palette.ACCENT_RED,
-    ActionStatus.UNKNOWN: palette.ACCENT_RED,
+    # Theme token names (Brief 010): the history table is application chrome, not media.
+    ActionStatus.SUCCEEDED: "success",
+    ActionStatus.NO_CHANGE: "success",
+    ActionStatus.NOT_EXECUTED: "text_muted",
+    ActionStatus.QUEUED: "warning",
+    ActionStatus.DISPATCHED: "warning",
+    ActionStatus.REJECTED: "warning",
+    ActionStatus.FAILED: "danger",
+    ActionStatus.UNKNOWN: "danger",
 }
 
 
@@ -196,7 +198,8 @@ class GestureHistory(QTableWidget):
         ):
             text += f"  ({latency:.0f} ms)"
         item.setText(text)
-        item.setForeground(QColor(STATUS_COLORS.get(record.status, palette.TEXT_MUTED)))
+        role = STATUS_COLORS.get(record.status, "text_muted")
+        item.setForeground(QColor(getattr(tokens(), role)))
 
     def outcome_of(self, record_id: str) -> str | None:
         item = self._rows.get(record_id)

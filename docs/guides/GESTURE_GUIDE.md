@@ -14,7 +14,7 @@ How to control YouTube Shorts and browser tabs with your hand. No technical know
 | **Open palm** (stop), held briefly | Pause / play |
 
 "Up" moves the feed like a touchscreen: your finger goes up, the next video comes up. You can
-change any of these in **Gesture settings** (each row reads "Move finger up -> Next Short").
+change any of these in **Settings -> Gestures** (each row reads "Move finger up -> Next Short").
 
 ## How to make the movements
 

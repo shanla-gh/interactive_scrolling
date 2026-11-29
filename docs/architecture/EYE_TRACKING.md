@@ -25,24 +25,52 @@ no eye depth, no per-person eyeball model and no infrared corneal reflection.
 
 ## Eye and gaze overlay
 
-`visualization/eye_overlay.py`, optional (More -> *Show eye and gaze overlay (estimate)*, or
-Broadcast settings), in the camera view and the Broadcast overlay, independent of the clown:
+`visualization/eye_overlay.py`, optional (*Eyes* under the camera, Settings -> Eye tracking,
+or Settings -> Broadcast), in the camera view and the Broadcast overlay, independent of the clown:
 thin eye outlines, iris dots, one thin vector per eye and a combined arrow from between the
 eyes. Vector opacity follows the quality; below 0.35 the vectors are hidden and the outlines
 turn grey with "gaze: low tracking quality"; after 0.3 s without a face everything disappears.
 The direction is smoothed for display only (120 ms). Renders on a synthetic face:
 `scripts/render_gaze_overlay.py`.
 
-## Calibration and a passive gaze point
+## Gaze accuracy check (Brief 010)
 
-Not implemented in the application. Whether a webcam estimate is good enough for a
-screen-region crosshair can only be measured with a person: `scripts/evaluate_gaze_calibration.py`
-shows 9 calibration points, then 8 different evaluation points and a final centre point
-(drift), fits an affine and a quadratic ridge regression on the calibration samples only,
-and reports median / p90 pixel error, error as a share of the screen diagonal, 3x3 region
-accuracy, tracking availability and drift. It stores only those numbers. **No measurement
-exists yet** (no person was available); the crosshair and a gaze heatmap stay unimplemented
-until it shows useful accuracy (CP 49.6, 50.2).
+**Settings -> Eye tracking -> Measure gaze accuracy...** runs the measurement inside the app
+(`ui/gaze_check.py`), sampling the app's own face-landmark worker. The camera is already open,
+so no second capture is needed.
+* **Targets:** a full-screen sequence of 18 dots, 2 s each (about 40 s). There are 9
+  calibration points, 8 *different* evaluation points and the centre again for drift. Each
+  dot's first 0.6 s is skipped, and each face result is counted once.
+* **Scoring** (`wellbeing/gaze_calibration.py`, shared with
+  `scripts/evaluate_gaze_calibration.py`): models are fitted on calibration samples only and
+  scored on evaluation samples only. The three models are `affine_9` (all 9 points),
+  `affine_5` (corners and centre: the shorter procedure, compared on the same evaluation
+  points) and `quadratic_9`.
+* **Reported figures:**
+  * median / p90 pixel error and error as a share of the screen diagonal;
+  * 3 × 3 region accuracy;
+  * tracking availability (usable samples / all samples, i.e. coverage) and unknown samples;
+  * drift at the centre;
+  * duration.
+* **Storage:** only these aggregates are saved, under `gaze_accuracy/` in the data folder. No
+  images, landmarks or gaze coordinates are kept.
+* **Passive:** the check never moves the cursor, clicks or changes anything; Esc cancels.
+* **Tests:** `test_gaze_check.py` and `test_evaluation_scripts.py` check the mechanics with a
+  synthetic source that maps targets to features. That is **not** an accuracy result.
+
+**Measurement status: no person was available in Brief 010, so real gaze accuracy remains
+unmeasured.** Head-movement sensitivity can be measured by repeating the check after moving
+the head (`docs/milestones/BRIEF_010_VALIDATION.md`).
+
+## Passive gaze point and heatmap: decision
+
+* **Not implemented (blocked):** an on-screen gaze point and a coarse-region heatmap. Without
+  measured accuracy they would present precision that may not exist (CP 62.4, 62.5).
+* **Planned criterion:** once checks with real people show the right 3 × 3 region reliably
+  (for example ≥ 80 % region accuracy at a median error below 15 % of the diagonal across
+  several sessions), an optional, display-only region indicator can be considered.
+* **If added later, it may never:** move the cursor, click, change tabs, pause playback,
+  dispatch actions or affect gestures (scope lock).
 
 ## Analytics (unchanged, reviewed)
 

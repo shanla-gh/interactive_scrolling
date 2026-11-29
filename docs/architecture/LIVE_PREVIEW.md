@@ -1,7 +1,7 @@
 # Live Shorts preview ("Now playing")
 
 Brief 008, milestone 37. The Short playing in the user's browser is shown live next to the
-webcam in Normal Mode. It is the same video (not a second player, no download), mirrored
+webcam in Studio Mode (the centre of the cinema workspace since Brief 010). It is the same video (not a second player, no download), mirrored
 locally from one browser tab the user chose.
 
 ## Approaches evaluated (with prototypes)
@@ -40,7 +40,7 @@ Browser (Edge/Chrome)                                         Desktop app (one p
 
 * **One frame, no queue.** The browser skips frames while the socket is busy (> 768 KB
   buffered) or an encode is running; the app keeps only the newest frame and decodes it only
-  when the Now playing column is visible. Preview work never touches the camera/recognition
+  when the Short area is visible (not in Background or Broadcast Mode). Preview work never touches the camera/recognition
   threads (it runs on the bridge thread and the UI thread).
 * **Encoding in a worker.** The offscreen document is a hidden page: its main-thread tasks are
   throttled (measured: about 1 encoded frame per second, 1 s delay). Moving crop and encode

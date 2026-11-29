@@ -23,57 +23,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import statistics
 import sys
 import time
 from pathlib import Path
 
 import cv2
-import numpy as np
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
 from interactive_scrolling.vision.face_tracker import MediaPipeFaceTracker
 from interactive_scrolling.vision.model_assets import FACE_MODEL
+from interactive_scrolling.wellbeing import gaze_calibration as gc
 from interactive_scrolling.wellbeing.gaze import estimate_gaze
 
-CALIBRATION = [(x, y) for y in (0.1, 0.5, 0.9) for x in (0.1, 0.5, 0.9)]
-EVALUATION = [
-    (0.3, 0.3),
-    (0.7, 0.3),
-    (0.3, 0.7),
-    (0.7, 0.7),
-    (0.5, 0.2),
-    (0.5, 0.8),
-    (0.2, 0.5),
-    (0.8, 0.5),
-]
-DRIFT = [(0.5, 0.5)]
-SETTLE_S = 0.6
-
-
-def features(estimate) -> list[float]:  # type: ignore[no-untyped-def]
-    r, left = estimate.right, estimate.left
-    return [
-        (r.offset_h + left.offset_h) / 2,
-        (r.offset_v + left.offset_v) / 2,
-        estimate.head_yaw_deg / 30,
-        estimate.head_pitch_deg / 30,
-        estimate.head_roll_deg / 30,
-    ]
-
-
-def design(x: np.ndarray, quadratic: bool) -> np.ndarray:
-    columns = [np.ones(len(x)), *x.T]
-    if quadratic:
-        columns += [x[:, 0] ** 2, x[:, 1] ** 2, x[:, 0] * x[:, 1]]
-    return np.stack(columns, axis=1)
-
-
-def fit(x: np.ndarray, y: np.ndarray, quadratic: bool, ridge: float = 1e-3) -> np.ndarray:
-    a = design(x, quadratic)
-    return np.linalg.solve(a.T @ a + ridge * np.eye(a.shape[1]), a.T @ y)
+SETTLE_S = gc.SETTLE_S
 
 
 class Targets(QWidget):
@@ -112,7 +76,7 @@ class Targets(QWidget):
             face = self.tracker.process(rgb, int(time.monotonic() * 1000))
             estimate = estimate_gaze(face)
             usable = estimate is not None and estimate.usable
-            self.samples.append((self.index, features(estimate) if usable else None))
+            self.samples.append((self.index, gc.features(estimate) if usable else None))
         if elapsed >= self.hold_s:
             self.next_point()
 
@@ -146,11 +110,7 @@ def main() -> int:
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     app = QApplication(sys.argv[:1])
-    points = (
-        [(x, y, "calibration") for x, y in CALIBRATION]
-        + [(x, y, "evaluation") for x, y in EVALUATION]
-        + [(x, y, "drift check") for x, y in DRIFT]
-    )
+    points = [(t.x, t.y, t.phase) for t in gc.targets()]
     widget = Targets(points, args.hold_s)
     began = time.monotonic()
     QTimer.singleShot(0, widget.start)
@@ -160,52 +120,11 @@ def main() -> int:
         print("aborted")
         return 1
     screen = app.primaryScreen().geometry()
-    width, height = screen.width(), screen.height()
-    diagonal = float(np.hypot(width, height))
-    usable = [(i, f) for i, f in widget.samples if f is not None]
-    report: dict = {
-        "screen_px": [width, height],
-        "duration_s": round(time.monotonic() - began, 1),
-        "samples": len(widget.samples),
-        "tracking_availability": round(len(usable) / max(1, len(widget.samples)), 3),
-    }
-    n_cal = len(CALIBRATION)
-    n_eval = len(EVALUATION)
-    cal = [(f, points[i]) for i, f in usable if i < n_cal]
-    ev = [(f, points[i]) for i, f in usable if n_cal <= i < n_cal + n_eval]
-    drift = [(f, points[i]) for i, f in usable if i >= n_cal + n_eval]
-    if len(cal) < 20 or len(ev) < 10:
-        report["result"] = "not enough usable samples"
-        print(json.dumps(report, indent=2))
-        return 1
-    xc = np.array([f for f, _ in cal])
-    yc = np.array([[p[0] * width, p[1] * height] for _, p in cal])
-    for name, quadratic in (("affine", False), ("quadratic", True)):
-        coef = fit(xc, yc, quadratic)
-        result = {}
-        for label, data in (("evaluation", ev), ("drift_centre", drift)):
-            if not data:
-                continue
-            x = np.array([f for f, _ in data])
-            truth = np.array([[p[0] * width, p[1] * height] for _, p in data])
-            predicted = design(x, quadratic) @ coef
-            errors = np.linalg.norm(predicted - truth, axis=1)
-            region_ok = np.mean(
-                (np.clip(predicted[:, 0] // (width / 3), 0, 2) == truth[:, 0] // (width / 3))
-                & (np.clip(predicted[:, 1] // (height / 3), 0, 2) == truth[:, 1] // (height / 3))
-            )
-            result[label] = {
-                "median_px": round(float(np.median(errors))),
-                "p90_px": round(float(np.percentile(errors, 90))),
-                "median_share_of_diagonal": round(float(np.median(errors)) / diagonal, 3),
-                "region_3x3_accuracy": round(float(region_ok), 3),
-                "samples": len(data),
-            }
-        report[name] = result
+    report = gc.evaluate(widget.samples, gc.targets(), screen.width(), screen.height())
+    report["duration_s"] = round(time.monotonic() - began, 1)
     print(json.dumps(report, indent=2))
     if args.json:
         args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    _ = statistics
     return 0
 
 

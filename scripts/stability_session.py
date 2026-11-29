@@ -186,6 +186,12 @@ def main() -> int:
         help="ordinary use: no camera restarts, window resizes or option toggles (Brief 010)",
     )
     parser.add_argument(
+        "--stay-awake",
+        action="store_true",
+        help="keep the computer and display awake while this process runs "
+        "(SetThreadExecutionState; no power setting is changed)",
+    )
+    parser.add_argument(
         "--pause-probe",
         action="store_true",
         help="run scripts/pause_probe.py in a separate process and mark stalls that coincide "
@@ -260,6 +266,11 @@ def main() -> int:
         preview_box = start_preview_browser(services, port, args.preview_detach)
 
     duration_s = args.minutes * 60
+    if args.stay_awake and sys.platform == "win32":
+        import ctypes
+
+        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED, for this process only.
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x1 | 0x2)
     probe_path = None
     probe_process = None
     if args.pause_probe:

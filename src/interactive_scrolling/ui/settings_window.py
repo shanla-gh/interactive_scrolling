@@ -602,13 +602,28 @@ class SettingsWindow(QDialog):
                 True,
             )
         )
+        layout = page.section("Gaze accuracy")
+        layout.addWidget(
+            hint(
+                "Measures how well the estimate finds where you look on this screen: look at "
+                "18 dots, about 2 seconds each (40 s). 9 dots calibrate, 8 different dots are "
+                "used only to score, then the centre again for drift. Keep the camera running. "
+                "Only the resulting numbers are kept."
+            )
+        )
+        row = QHBoxLayout()
+        self.gaze_check_button = button("Measure gaze accuracy...", w.check_gaze_accuracy)
+        row.addWidget(self.gaze_check_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+        self.gaze_result = hint("", True)
+        layout.addWidget(self.gaze_result)
         layout = page.section("Gaze point on the screen")
         layout.addWidget(
             hint(
-                "Not available. A passive gaze point and a gaze heatmap need a measured "
-                "accuracy with a real person first; that measurement has not been made. "
-                "scripts/evaluate_gaze_calibration.py measures it (9 calibration points, 8 "
-                "separate evaluation points)."
+                "Not available. A passive gaze point and a gaze heatmap need measured accuracy "
+                "with real people first; until then they would show precision that does not "
+                "exist."
             )
         )
         layout = page.section("Privacy")
@@ -630,8 +645,14 @@ class SettingsWindow(QDialog):
                 else "Not calibrated: the estimate assumes the camera sits on top of the screen."
             )
             available = w.face_worker is not None
-            for box in (self.eye_overlay, self.eye_analytics):
+            for box in (self.eye_overlay, self.eye_analytics, self.gaze_check_button):
                 box.setEnabled(available)
+            from interactive_scrolling.wellbeing.gaze_calibration import summary
+
+            report = w.last_gaze_report
+            self.gaze_result.setText(
+                f"Last check: {summary(report)}" if report else "Not measured in this session."
+            )
             if not available:
                 self.eye_calibration.setText("Face landmarks are not available in this build.")
 
@@ -834,9 +855,10 @@ class SettingsWindow(QDialog):
         layout = page.section("Capturing the overlay in OBS")
         layout.addWidget(
             hint(
-                "Use a Window Capture of 'Interactive Scrolling - Broadcast' (Windows 10 capture "
-                "method) and allow transparency, or a Display Capture. See "
-                "docs/BROADCAST_GUIDE.md."
+                "Use a Display Capture of the screen with the browser and the overlay: it "
+                "records the transparent background correctly (tested). Window Capture with "
+                "the BitBlt method shows the transparent areas black; the Windows 10 capture "
+                "method has not been verified. See docs/guides/BROADCAST_GUIDE.md."
             )
         )
 
@@ -885,8 +907,9 @@ class SettingsWindow(QDialog):
     def _browser(self, title: str) -> Page:
         page = Page(
             title,
-            "The Interactive Scrolling extension connects Microsoft Edge (tested) or Google "
-            "Chrome to this app on this computer only. It lets gestures control YouTube Shorts "
+            "The Interactive Scrolling extension connects Microsoft Edge (automatically "
+            "tested) or Google Chrome (loads the same way; not automatically tested) to this "
+            "app on this computer only. It lets gestures control YouTube Shorts "
             "and shows the Short you choose in the app.",
         )
         w = self.window_
@@ -963,7 +986,8 @@ class SettingsWindow(QDialog):
                 "the connection.\n\nThe host lets each guest in, can switch guest control off "
                 "and can remove the guest. Guests can only go to the next or previous Short "
                 "and pause; both share one cooldown. An invitation code expires after 15 "
-                "minutes. The emergency stop on either computer stops that person's gestures."
+                "minutes. The host's emergency stop also stops the guest's actions (they run only "
+                "while the host's gesture control is Live)."
             )
         )
         row = QHBoxLayout()

@@ -52,7 +52,7 @@ from interactive_scrolling.gestures.explain import (
     state_label,
 )
 from interactive_scrolling.gestures.types import GestureType
-from interactive_scrolling.visualization import palette
+from interactive_scrolling.ui.theme import repolish, tokens
 
 log = logging.getLogger(__name__)
 G = GestureType
@@ -113,9 +113,9 @@ class GestureGuide(QWidget):
         side = min(rect.width(), rect.height())
         box = QRectF(0, 0, side, side)
         box.moveCenter(rect.center())
-        painter.setPen(QPen(QColor(palette.TEXT_MUTED), 1))
+        painter.setPen(QPen(QColor(tokens().text_muted), 1))
         painter.drawRoundedRect(box, 14, 14)
-        pen = QPen(QColor(palette.ACCENT_CYAN), max(4.0, side / 28))
+        pen = QPen(QColor(tokens().focus), max(4.0, side / 28))
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
         c = box.center()
@@ -138,7 +138,7 @@ class GestureGuide(QWidget):
                     QPointF(head.x() + 0.4 * r * math.cos(b), head.y() + 0.4 * r * math.sin(b)),
                 )
             # A pointing finger at the start of the arrow.
-            painter.setPen(QPen(QColor(palette.ACCENT_AMBER), max(3.0, side / 40)))
+            painter.setPen(QPen(QColor(tokens().warning), max(3.0, side / 40)))
             painter.drawEllipse(tail, side * 0.05, side * 0.05)
         elif self.gesture is G.HALF_HEART:
             path = QPainterPath()
@@ -150,7 +150,7 @@ class GestureGuide(QWidget):
                 top,
             )
             painter.drawPath(path)
-            painter.setPen(QPen(QColor(palette.TEXT_MUTED), 2, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(tokens().text_muted), 2, Qt.PenStyle.DashLine))
             mirror = QPainterPath()
             mirror.moveTo(QPointF(c.x(), c.y() + r))
             mirror.cubicTo(
@@ -256,13 +256,14 @@ class PracticeDialog(QDialog):
         self.explanation.setWordWrap(True)
         p.addWidget(self.explanation)
         self.state = QLabel("")
-        self.state.setStyleSheet(f"color: {palette.ACCENT_CYAN};")
+        self.state.setObjectName("feedbackGesture")
         p.addWidget(self.state)
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setTextVisible(False)
         p.addWidget(self.progress)
         self.result = QLabel("")
+        self.result.setObjectName("feedbackOutcome")
         self.result.setWordWrap(True)
         p.addWidget(self.result)
         self.counter = QLabel("")
@@ -344,7 +345,7 @@ class PracticeDialog(QDialog):
         self.title.setText(f"{title}  ({count} times)" if gesture.is_dynamic else title)
         self.explanation.setText(text)
         self.result.setText("")
-        self.result.setStyleSheet("")
+        self._result_state("")
         self._update_counter()
         self._prompt_started = time.monotonic()
         self._seen_entries = len(self.services.diagnostics.recent(1000))
@@ -496,11 +497,11 @@ class PracticeDialog(QDialog):
                 if record.status.final and self._matches(record):
                     self.successes += 1
                     self.result.setText(f"\u2713 Recognized: {label}")
-                    self.result.setStyleSheet(f"color: {palette.ACCENT_GREEN};")
+                    self._result_state("ok")
                 elif record.status.final:
                     shown = "any" if self._own_style() == "motion" else detector
                     self.result.setText(f"That was {label}. {instruction(target, shown)[0]}.")
-                    self.result.setStyleSheet(f"color: {palette.ACCENT_AMBER};")
+                    self._result_state("warn")
             self._show_latest_rejection(target)
             self._update_counter()
             if self.successes >= PRACTICE_SUCCESSES:
@@ -517,16 +518,16 @@ class PracticeDialog(QDialog):
         elapsed = time.monotonic() - self._prompt_started
         if n >= DEMOS_PER_GESTURE or (not target.is_dynamic and n >= 1 and elapsed > 2.0):
             self.result.setText("\u2713 Captured.")
-            self.result.setStyleSheet(f"color: {palette.ACCENT_GREEN};")
+            self._result_state("ok")
             self.advance_after_capture()
         elif feedback and elapsed > 3.0:
             self.result.setText(feedback[0])
-            self.result.setStyleSheet(f"color: {palette.ACCENT_AMBER};")
+            self._result_state("warn")
         if elapsed > CALIBRATION_TIMEOUT_S and self.services.calibration.active:
             self.result.setText(
                 ((feedback[0] + " ") if feedback else "") + "Press Repeat to try again or Skip."
             )
-            self.result.setStyleSheet(f"color: {palette.ACCENT_AMBER};")
+            self._result_state("warn")
             result = self.services.calibration.end()
             if result is not None:
                 self._store(result)
@@ -563,7 +564,7 @@ class PracticeDialog(QDialog):
                 if entry["code"] in ("tracking_lost", "hand_changed"):
                     continue
                 self.result.setText(explain_rejection(rejection))
-                self.result.setStyleSheet(f"color: {palette.ACCENT_AMBER};")
+                self._result_state("warn")
                 return
 
     # ------------------------------------------------------------------ close
@@ -592,3 +593,8 @@ class PracticeDialog(QDialog):
     def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.done(0)
         super().closeEvent(event)
+
+    def _result_state(self, state: str) -> None:
+        """Result colour from the theme (green: recognized, amber: try again)."""
+        self.result.setProperty("state", state)
+        repolish(self.result)

@@ -1,41 +1,15 @@
 # UI modes, transparent background, clown and eye analytics
 
-## Normal Mode layout (Brief 008)
+## Studio Mode layout
 
-Brief 008 replaced the developer dashboard (header with camera selectors, a row of gesture
-buttons, five side tabs and a status bar) with one product layout. Product name and code
-names: Normal Mode = `ui_mode "developer"`, Broadcast Mode = `"creator"`, Background Mode =
-`"background"` (the internal names are unchanged so settings and tests keep working).
-
-```
-top bar     Interactive Scrolling  beta 0.8.0b1   ● Camera on    Camera settings  [Normal|Broadcast]  More  [Stop camera]
-centre      Your camera (16:9)                     Now playing (9:16)        Browser
-            gesture strip: Gestures [Off|Test|Live] state  last result      Doomscroll Together
-                           Practice  Gesture settings  [Stop Ctrl+Alt+D]    Today
-bottom      ▸ Activity & diagnostics   CAM / PROC fps, latency, CPU, RAM ...   Copy diagnostics
-```
-
-| Area | Contents | Code |
-|---|---|---|
-| Top bar | name, version, camera state, *Camera settings*, Normal/Broadcast, *More* (Background Mode, Broadcast settings, practice, gesture settings, face effects, daily report, browser setup, copy diagnostics, getting started, show Now playing), Start/Stop camera | `ui/main_window.py` |
-| Camera settings | device, scan, resolution, frame rate, mirror, camera-view layers, colours and sizes; locked while the camera runs | `ui/camera_settings.py` |
-| Your camera | 16:9 image at the top of its column; skeleton, motion arrow, hints and gesture banners; brackets, grid, status chips, recognizer internals, hand box and label are off in this style (`VideoView.minimal`) | `ui/video_view.py` |
-| Gesture strip | Off / Test / Live (Live in red), one-line state, last result, Practice, Gesture settings, Stop (with the global shortcut) - always visible, never inside a menu | `ui/control_bar.py` |
-| Now playing | the live Shorts preview (`docs/architecture/LIVE_PREVIEW.md`), 9:16, or one sentence on how to start it / why it is hidden; can be hidden (More), which also ends the capture | `ui/preview_view.py` |
-| Browser | connected browser, Shorts readiness and reason, "controlled from the app" while the preview path is active, *Setup and pairing* (dialog with the former Browser tab), *Stop preview* | `ui/session_panel.py` |
-| Doomscroll Together | Host / Join dialogs, invitation (code, address, copy, new code), approve/decline/remove, shared control switch, last shared action with who did it, per-player counts, Duo Wrapped | `ui/together.py` |
-| Today | session time, scrolling today, Shorts navigated; *Report* opens the former Today tab (daily report, limits, Wrapped, eye analytics) | `ui/session_panel.py` |
-| Activity & diagnostics | collapsible (state remembered): Activity (gesture history and log), Recognition (former Gestures tab), Performance (performance, tracking and motion panels), Browser and Together (bridge, preview fps/transport/skips, Together round trip and confirmation time); the header line keeps the live figures | `ui/console.py` |
-
-Layout rules: the right column is 292 logical pixels; Now playing is as wide as a 9:16 picture
-of the stage height, at most 36 % of the stage; the camera keeps 16:9 and shrinks on short
-windows so the strip always fits; nothing scrolls except the right column on very small
-windows and the console lists. Minimum window 960x560 logical pixels. Verified on rendered
-screenshots at 1366x768 100 %, 1920x1080 125 % and 150 % (`scripts/capture_screenshot_sets.ps1`).
-
-Visual language (`ui/theme.py`): neutral dark surfaces, thin separator lines instead of boxes,
-one restrained green (on, primary action), red only for stop, Live control and errors, the
-system UI font everywhere except the diagnostics console, sentence-case labels.
+Since Brief 010 the Studio window (formerly Normal Mode) is the cinema workspace: the live
+Short in the centre, the camera and gesture control on the left, a collapsible Your session
+panel on the right, and diagnostics at the bottom. See
+[UI_ARCHITECTURE.md](UI_ARCHITECTURE.md), [THEMES.md](THEMES.md) and [SETTINGS.md](SETTINGS.md).
+The Brief 008 layout (camera-centred, More menu, separate settings dialogs) is described in
+the git history of this file. Internal names are unchanged: Studio = `ui_mode "developer"`,
+Broadcast = `"creator"`, Background = `"background"`. Screenshots: `scripts/capture_ui_010.py`
+and `scripts/capture_ui_010_sets.ps1`.
 
 ## Presentation modes (M5)
 

@@ -43,6 +43,8 @@ class Tokens:
     """Elevated surface (buttons, menus, inputs)."""
     text: str
     text_muted: str
+    text_subtle: str
+    """Small informative hints (captions, secondary status): at least 4.5:1 on the background."""
     text_disabled: str
     border: str
     divider: str
@@ -74,6 +76,7 @@ THEMES: dict[str, Tokens] = {
         raised="#222529",
         text="#f1f2f4",
         text_muted="#a0a4aa",
+        text_subtle="#878c93",
         text_disabled="#62676e",
         border="#303338",
         divider="#26292d",
@@ -81,7 +84,7 @@ THEMES: dict[str, Tokens] = {
         on_accent="#0c1a12",
         success="#4cc38a",
         warning="#d9a43b",
-        danger="#e5534b",
+        danger="#ef6a62",
         danger_bg="#3a1c1c",
         danger_border="#7a2e2b",
         hover="#2a2d32",
@@ -100,13 +103,14 @@ THEMES: dict[str, Tokens] = {
         raised="#ffffff",
         text="#202124",
         text_muted="#62666d",
-        text_disabled="#a3a7ad",
+        text_subtle="#686c73",
+        text_disabled="#868a91",
         border="#d8dce0",
         divider="#e3e6e9",
-        accent="#1e8a55",
+        accent="#17774a",
         on_accent="#ffffff",
-        success="#1e8a55",
-        warning="#9a6200",
+        success="#17774a",
+        warning="#8a5700",
         danger="#c62828",
         danger_bg="#fdecec",
         danger_border="#e8b4b4",
@@ -126,6 +130,7 @@ THEMES: dict[str, Tokens] = {
         raised="#5c6167",
         text="#f1f2f4",
         text_muted="#d0d3d7",
+        text_subtle="#c0c4c9",
         text_disabled="#959aa1",
         border="#656a70",
         divider="#5a5f65",
@@ -133,11 +138,11 @@ THEMES: dict[str, Tokens] = {
         on_accent="#12261b",
         success="#7fd8a6",
         warning="#f2c46a",
-        danger="#ff8f86",
+        danger="#ffa69e",
         danger_bg="#5a3d3d",
         danger_border="#9a5b57",
         hover="#62676d",
-        selected="#6a7076",
+        selected="#646a70",
         focus="#9cc7ff",
         tooltip_bg="#2c2f33",
         tooltip_text="#f1f2f4",
@@ -163,7 +168,7 @@ QWidget:disabled {{ color: {t.text_disabled}; }}
 /* top bar and workspace panels */
 #topBar {{ background-color: {t.bg}; border-bottom: 1px solid {t.divider}; }}
 #brand {{ font-size: 11.5pt; font-weight: 600; color: {t.text}; }}
-#version {{ color: {t.text_disabled}; font-size: 8.5pt; }}
+#version {{ color: {t.text_subtle}; font-size: 8.5pt; }}
 #cameraStatus {{ color: {t.text_muted}; }}
 #cameraStatus[state="running"] {{ color: {t.success}; }}
 #cameraStatus[state="starting"], #cameraStatus[state="stopping"] {{ color: {t.warning}; }}
@@ -262,11 +267,11 @@ QPushButton#disableButton:disabled {{
 #hint {{ color: {t.text_muted}; }}
 #hint[error="true"] {{ color: {t.danger}; }}
 #panelTitle {{ font-size: 11pt; font-weight: 600; color: {t.text}; }}
-#dimHint {{ color: {t.text_disabled}; font-size: 9pt; }}
+#dimHint {{ color: {t.text_subtle}; font-size: 9pt; }}
 #bigNumber {{ font-size: 15pt; font-weight: 600; color: {t.text}; }}
 #sessionClock {{ font-size: 17pt; font-weight: 600; color: {t.text}; }}
 #numberCaption {{ color: {t.text_muted}; font-size: 8.5pt; }}
-#statusDot {{ color: {t.text_disabled}; }}
+#statusDot {{ color: {t.text_subtle}; }}
 #statusDot[state="ok"] {{ color: {t.success}; }}
 #statusDot[state="warn"] {{ color: {t.warning}; }}
 #statusDot[state="error"] {{ color: {t.danger}; }}
@@ -288,7 +293,7 @@ QPushButton#disableButton:disabled {{
 #rowValue {{ color: {t.text}; }}
 #rowValueAccent {{ color: {t.success}; font-weight: 600; }}
 #bigValue {{ color: {t.text}; font-size: 15pt; font-weight: 600; }}
-#subHeading {{ color: {t.text_disabled}; font-weight: 600; }}
+#subHeading {{ color: {t.text_subtle}; font-weight: 600; }}
 
 /* inputs */
 QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit {{
