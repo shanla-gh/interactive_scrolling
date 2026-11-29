@@ -299,8 +299,9 @@ def start_studio(window, services) -> dict:  # type: ignore[no-untyped-def]
                 friend.peer.offer(picture)
             time.sleep(1 / 30)
 
-    threading.Thread(target=friend_loop, daemon=True).start()
-    return {"guest": guest, "friend": friend, "stop": stop}
+    thread = threading.Thread(target=friend_loop, daemon=True)
+    thread.start()
+    return {"guest": guest, "friend": friend, "stop": stop, "thread": thread}
 
 
 def stop_studio(window, services, studio: dict) -> dict:  # type: ignore[no-untyped-def]
@@ -317,6 +318,11 @@ def stop_studio(window, services, studio: dict) -> dict:  # type: ignore[no-unty
             "dropped_unsent": s.dropped_unsent,
         }
     studio["stop"].set()
+    # Brief 013: join the friend's thread first. Otherwise it can still be inside
+    # ``reconcile`` and open a new media connection while the Host's server shuts down
+    # (logged as "opening handshake failed"; a harness race, not an app path - the app
+    # reconciles on the UI thread only).
+    studio["thread"].join(timeout=2)
     studio["friend"].stop("done")
     window.studio.close()
     studio["guest"].disconnect()
@@ -540,6 +546,17 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
             "layer_paints": len(window.gaze_ui.layer.paint_ms),
         },
         "studio_media": studio_stats,
+        # Brief 013: attribution of UI stalls (handler, GC, worker pauses, whole-process pause)
+        "stalls": [
+            {
+                "summary": st.summary(),
+                "watchdog_late_ms": round(st.watchdog_late_ms, 1),
+                # seconds after the replay started (negative: before it; beyond the replay's
+                # length: shutdown)
+                "t_s": round((st.started_ns - ReplayCamera.start_ns) / 1e9, 2),
+            }
+            for st in getattr(getattr(window, "stall_monitor", None), "stalls", [])
+        ],
     }
 
 

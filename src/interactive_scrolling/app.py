@@ -138,6 +138,20 @@ def self_test() -> int:
         except Exception as exc:  # reported, not raised: this is a diagnostic
             results[name] = f"failed: {exc}"
             ok &= name != "hand_inference"
+    # Brief 013: the media encryption library is packaged and works; which gaze build this is.
+    try:
+        from interactive_scrolling.integrations.studio import media_tls
+
+        if media_tls.available():
+            media_tls.server_context()
+            results["media_encryption"] = "ok (TLS 1.3 certificate created)"
+        else:
+            results["media_encryption"] = "unavailable (webcam sharing: VPN or this computer)"
+    except Exception as exc:  # reported, not raised
+        results["media_encryption"] = f"failed: {exc}"
+    from interactive_scrolling.product import gaze_available
+
+    results["gaze"] = "available" if gaze_available() else "hidden (build without gaze)"
     folder = data_dir()
     store = SettingsStore(folder / "settings.json")
     store.load()

@@ -21,5 +21,7 @@ def test_self_test_passes_without_camera(monkeypatch, tmp_path, capsys) -> None:
     assert report["result"] == "PASS"
     assert report["hand_inference"].startswith("ok")
     assert report["face_inference"].startswith("ok")
+    assert report["media_encryption"].startswith("ok")  # Brief 013: cryptography works
+    assert report["gaze"] in ("available", "hidden (build without gaze)")
     assert (tmp_path / "settings.json").is_file()
     assert "PASS" in capsys.readouterr().out

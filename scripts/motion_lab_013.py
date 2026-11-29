@@ -33,7 +33,16 @@ from interactive_scrolling.config.settings import GestureSettings
 from interactive_scrolling.gestures.recognizers import RecognizerOptions
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORDINGS = sorted((ROOT / "recordings").glob("gestures_*.json"))
+DEVELOPMENT = (
+    "gestures_20261126_053533.json",
+    "gestures_20261126_054657.json",
+    "gestures_s5_left_20261127_135337.json",
+    "gestures_s5_right_20261127_135040.json",
+)
+"""The fixed development set of every Brief 013 experiment (a glob would silently add new
+recordings, e.g. the Brief 013 session, and change the dataset). Score new recordings with
+``benchmark_motion.py --holdout``."""
+RECORDINGS = [ROOT / "recordings" / name for name in DEVELOPMENT]
 PROFILES = {
     "default": {},
     "personal": {
