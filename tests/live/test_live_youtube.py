@@ -78,7 +78,16 @@ def test_real_youtube_shorts_end_to_end() -> None:
     bridge = BridgeServer(free_port(), TOKEN)
     assert bridge.start()
     controller = YouTubeShortsController(bridge)
-    browser = Browser(executable, free_port(), extension=True)
+    # Brief 012: the test browser sits off-screen (-3000, 0), and Chromium's Windows occlusion
+    # tracking may then mark the page hidden at any later recalculation - the "page hidden
+    # mid-action" failures of Briefs 010-011 (same URL, no other tab). A real user's Shorts
+    # tab is on screen, so the test switches that tracking off for its off-screen window.
+    browser = Browser(
+        executable,
+        free_port(),
+        extension=True,
+        extra_args=("--disable-features=CalculateNativeWinOcclusion",),
+    )
     try:
         worker = browser.extension_worker()
         worker.eval(

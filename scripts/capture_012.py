@@ -297,8 +297,17 @@ def main() -> int:
             "vertical_thirds_accuracy": ev["vertical_thirds"],
             "region_3x3_accuracy": ev["region_3x3"],
         },
-        "tracking_availability": 1.0,
-        "jitter_px": "see chart 07",
+        "per_sample": {
+            "median_px": research[1]["estimators"][E2][rec.session]["evaluation"]["per_sample"][
+                "median_px"
+            ]
+        },
+        "tracking_availability": research[1]["estimators"][E2][rec.session]["evaluation"][
+            "per_sample"
+        ]["coverage"],
+        "jitter_px": research[1]["temporal"][rec.session]["Engine 2.0"]["One Euro (0.6, 0.01)"][
+            "jitter_rms_px"
+        ],
     }
     dialog = AccuracyMapDialog(points, evaluation, rec.size, None)
     dialog.resize(820, 620)
@@ -371,19 +380,7 @@ def main() -> int:
     play(path * 2)
     shot(window, "15_heatmap")
 
-    # ---- 16 open palm: pause then resume (stub browser), control-bar feedback
-    from interactive_scrolling.actions.types import ControlMode
-    from interactive_scrolling.gestures.types import GestureEvent, GestureType
-    from interactive_scrolling.vision.landmarks import Handedness
-
-    window.set_control_mode(ControlMode.LIVE_CONTROL)
-    for i in range(2):
-        services.dispatcher.submit(
-            GestureEvent(GestureType.STOP_GESTURE, time.perf_counter_ns(), 1, Handedness.RIGHT)
-        )
-        ui.pump(app, 2.3)
-        shot(window.control_bar, f"16_open_palm_toggle_{'1_pause' if i == 0 else '2_resume'}")
-    window.set_control_mode(ControlMode.TRACKING_ONLY)
+    # 16 (open palm) comes from scripts/capture_playback_012.py: the real extension.
 
     # ---- 24-26 sliding theme toggle, 27 settings
     for n, name in (("24", "black"), ("25", "gray"), ("26", "white")):

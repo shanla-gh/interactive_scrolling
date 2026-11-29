@@ -114,9 +114,14 @@ def summary_text(evaluation: dict) -> str:
         f"Right third of the screen (top / middle / bottom): "
         f"{fix.get('vertical_thirds_accuracy', 0):.0%}; right ninth: "
         f"{fix.get('region_3x3_accuracy', 0):.0%}.",
-        f"Tracking available {evaluation.get('tracking_availability', 0):.0%} of the time; "
-        f"single frames {per.get('median_px')} px; jitter "
-        f"{evaluation.get('jitter_px', '?')} px.",
+        f"Tracking available {evaluation.get('tracking_availability', 0):.0%} of the time"
+        + (f"; single frames {per['median_px']} px" if per.get("median_px") is not None else "")
+        + (
+            f"; jitter {evaluation['jitter_px']} px"
+            if isinstance(evaluation.get("jitter_px"), int | float)
+            else ""
+        )
+        + ".",
     ]
     grid = evaluation.get("video_grid")
     if grid:
