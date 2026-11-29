@@ -201,7 +201,11 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 ## Commits for Engineering Brief 010
 
 ```
-COMMITS010
+062e3d2 feat(ui): cinema workspace, Black/White/Gray themes and Unified Settings
+7ee8f99 feat(ui): visual review fixes, compact layouts and stall instrumentation
+70567be fix(extension): wait for the first Short to start playing before the first navigation
+e8be25c feat: gaze accuracy check, accessible theme tokens, Brief 010 docs and tools
+4efc5b5 fix(ui): pin the emergency stop, no initial focus ring; Brief 010 report, audit and records
 ```
 
 ## Commits for Engineering Brief 009
