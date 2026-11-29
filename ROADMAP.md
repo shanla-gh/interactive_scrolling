@@ -1,13 +1,31 @@
 # Roadmap
 
-## Product vision (Director-approved, revised 2026-11-26 in Engineering Brief 003)
+## Product identity (Brief 013, CP 102.1)
 
-Interactive Scrolling is a lightweight, free and open-source webcam application for ordinary
-Windows laptops. It combines hands-free browser interaction, YouTube Shorts control,
-entertaining computer-vision visualization, personal digital-wellbeing tools, simple daily
-usage reports, social-media content creation and a minimal two-person co-op mode. All camera
-processing stays on the user's computer; only pretrained local models and deterministic rules
-are used (no cloud inference, no language models).
+Interactive Scrolling is a **YouTube-focused social application with computer-vision
+interaction**: hands-free YouTube Shorts control, Doomscroll Together and Doomscroll Studio
+for two people, entertaining visualization, and personal digital-wellbeing reports. It is
+**not** a universal Windows controller. Air Click, custom website profiles and other media
+platforms remain possible expansion areas. The gesture engine stays decoupled from YouTube
+actions (gestures map to actions through the dispatcher), so that expansion stays technically
+possible. No unrestricted desktop clicks or new website automation are planned now.
+
+All camera processing stays on the user's computer; only pretrained local models and
+deterministic rules are used (no cloud inference, no language models). Development happens
+in a **private** repository; public distribution (a separate repository, its licence and
+whether it carries source) is the Director's open decision (`docs/DISTRIBUTION_STRATEGY.md`).
+
+*Earlier vision (Brief 003): a lightweight, free and open-source webcam application for
+ordinary Windows laptops. The open-source part is no longer assumed (Brief 013).*
+
+## Approved future roadmap (preserved, Brief 013 CP 102.2)
+
+Doomscroll Studio; Shared Feed; Dual Feed; per-feed control permissions; voice chat;
+in-session text chat where retained in scope; Watch Studio; a collaborative video queue;
+dynamic Watch Studio gesture mappings; the Black / Gray / White three-position sliding toggle;
+the Doomscroll / Watch two-position sliding toggle. Persistent accounts, friends, messaging and
+broader social infrastructure are **conditional** future features. No mandatory account
+system.
 
 ## Control system
 
@@ -46,6 +64,7 @@ Eye and face tracking never control anything.
 | **M10** Minimal Co-op Doomscroll | Two-person host/guest gesture control of one Shorts feed over a private LAN session | Brief 003 |
 | **M11** Packaging & Release Candidate | Windows distribution, setup guide, clean-environment validation | Brief 003 |
 | **Beta stabilization** (Brief 004) | Root-cause analysis of the Director's test, gesture engine rework, diagnostics, Practice and Quick Calibration, browser reliability, benchmark and Audit 006 | Implemented; Director beta validation pending |
+| **Motion Engine 3.0, independent media and gaze intelligence** (Brief 013, M91-M103) | Motion-failure investigation (missed outward strokes, returns, personal-calibration asymmetry), motion-cycle memory for missed finger strokes, bounded personal calibration, experiment ledger and lab, Brief 013 recording session; Normal Mode gaze fix, gaze feature flag for public builds, eye-disagreement gate; Shared Feed prototype with the official embedded player; TLS 1.3 webcam media at 24 fps | Implemented; motion targets **not met** on development data, no independent motion data yet; Shared Feed is a prototype (WebEngine not packaged); two-computer media and Director validation pending |
 | **Gaze Engine 2.0, Doomscroll Studio foundation and playback control** (Brief 012, M78-M90) | Real-data gaze audit and Engine 2.0 (per-axis calibrated model, eye details, range check, One Euro), Calibration 2.0 with feedback and accuracy map, reliable open-palm Play / Pause, Doomscroll Studio workspace with mutual webcam sharing (VPN / same computer), sliding theme toggle, Watch Studio / Dual Feed rules | Implemented; vertical gaze accuracy below target, Shared Feed blocked (platform terms), two-computer media and long runs need the Director |
 | **Gaze intelligence and public beta foundation** (Brief 011, M66-M77) | Screen-space gaze engine (physical-ray estimate, fixation filter), calibration and separate accuracy check, mapping into the Short, gaze point, trail, heatmaps with verified Short resets, Doomscroll Together gaze sharing (consent, encrypted network only), Director recording tools, per-user installer, resumable endurance queue | Implemented; real gaze accuracy, two-computer gaze sharing, long real-camera runs and Chrome need the Director |
 | **Final UI and release foundation** (Brief 010, M54-M65) | Cinema workspace (Short in the centre, camera and gesture panel, collapsible Your session, Focus view, resizable regions), Black / White / Gray themes with runtime switching, Unified Settings (11 pages), gesture feedback with verified outcomes, diagnostics console, long-session stall investigation, first-navigation fix | Implemented; final UI validation, real-person and two-computer checks need the Director |
@@ -55,9 +74,11 @@ Eye and face tracking never control anything.
 | **Pose-independent motion** (Brief 006, M19-M25) | Duplicate-hand fix, any-hand-shape engine, tracking-gap rules, trajectory overlay, frame-timing diagnostics | Implemented; whole-hand swipes and accidental swipes need the Director's judgement and a new held-out recording |
 | **Motion-first gestures** (Brief 005, M12-M18) | Shared motion engine, fist swipes (experimental), downward-motion analysis, per-direction calibration, motion visualization | Implemented; fist control and downward comfort need the Director's validation and session-5 recordings |
 
-Integration audits follow M4 (003), M6 (004), M10 (005), the beta stabilization (006), the motion-first work (007) and pose-independent motion (008), product experience (009), the product redesign (010), Motion Engine 2.0 (011) the final UI (012), gaze intelligence (013) and Gaze Engine 2.0 / Doomscroll Studio (014).
+Integration audits follow M4 (003), M6 (004), M10 (005), the beta stabilization (006), the motion-first work (007) and pose-independent motion (008), product experience (009), the product redesign (010), Motion Engine 2.0 (011) the final UI (012), gaze intelligence (013) Gaze Engine 2.0 / Doomscroll Studio (014) and Motion Engine 3.0 / independent media (015).
 
-**Next (Brief 012 findings):** a second gaze-engine run driven by protocol-2 recordings (eye-corner, lid-aperture and look-direction inputs, 1280-pixel input, Short-viewport targets; `docs/milestones/BRIEF_012_VALIDATION.md`); a decision on the Shared Feed (official embedded player with Qt WebEngine, after checking the player policies and Shorts embedding) before Dual Feed and Watch Studio; app-level media encryption (or WebRTC) before webcam sharing on a plain LAN and before voice.
+**Next (Brief 013 findings):** a dedicated Motion Engine run driven by the Brief 013 recordings (`record_gestures.py --session 13`, right and left hand, plus a held-out session): fast flicks after tracking loss (NOT_ARMED), pose loss in flicks, the 15 fps behaviour and fist recall, scored against the CP 96.4 targets; a second protocol-2 gaze session held out; a packaging decision for Qt WebEngine (Shared Feed) and a policy review of Developer Policies III.I; TLS for the Co-op session channel; a two-computer session (media, Shared Feed) when authorised.
+
+**Earlier (Brief 012 findings, now addressed in part):** protocol-2 gaze run (done, `GAZE_BENCHMARK_013.md`), Shared Feed decision (prototype, `SHARED_FEED.md`), media encryption (TLS 1.3, `MEDIA_SECURITY.md`).
 
 **Earlier list (needs the Director):** gaze validation with a person (calibration, accuracy check, `scripts/record_gaze.py` recordings; `docs/milestones/BRIEF_011_VALIDATION.md`), a two-computer Doomscroll Together session with gaze sharing over a private VPN, authorization for the remaining long real-camera runs, the held-out gesture recordings, Chrome, and the signing decision; then public beta (clean-machine test, signed installer, download location). Postponed until after v1.0 (scope lock): active gaze control, gaze cursor, Air Click, eye-triggered actions, multimodal control, previews of unrelated tabs, multi-tab workspace, desktop control, Instagram Reels and TikTok, Doomscroll Together Full, relay or cloud infrastructure. Status of each checkpoint is tracked in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).

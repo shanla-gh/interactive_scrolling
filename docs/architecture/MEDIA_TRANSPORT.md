@@ -53,3 +53,32 @@ Two processes on one computer, loopback, synthetic 640 × 360 pictures, 20 s, `s
 **Hand-tracking impact:**
 - Encoding happens on the UI thread at most 10 times per second, from the frame the window already shows. The tracking pipeline is not involved, and no camera is opened twice.
 - See PERFORMANCE_012 for the motion engine.
+
+## Brief 013 changes (0.13.0b1)
+
+* **Encryption:** the media WebSocket runs over **TLS 1.3** (`wss://`), with a per-connection
+  self-signed certificate whose fingerprint is bound into the HMAC handshake. With TLS, a
+  private local network is allowed for webcam media. Without the `cryptography` package the
+  rule above still applies. Details and threats: `MEDIA_SECURITY.md`.
+* **Frame rate:** target 24 per second with a rate credit (a 30 fps camera gives 24, not
+  every other frame). The sender adapts down to 8 per second when frames are still unsent when
+  the next is ready, and climbs back by 0.25 per sent frame. The friend's picture is redrawn on
+  its own 30 ms timer; the 100 ms Studio tick had capped the display at 10 per second.
+  Background-removed sharing is limited by the 15 fps segmenter (frames without a fresh mask
+  are not sent).
+
+Two processes, loopback, synthetic 640 × 360, 20 s, three runs (`reports/b13/media_tls_run*.json`):
+
+| Measure | Brief 012 | Brief 013 (TLS 1.3) |
+|---|---|---|
+| Delivered frames per second, each way | 8.6 | 23.75–24.2 |
+| Frames rejected | 0 | 0 |
+| Unsent frames replaced | — | 0 |
+| Encode median / decode median | 0.33 / 0.22 ms | 0.68–0.79 / 0.38–0.42 ms |
+| Frame age at the receiver, median / p95 | 0.8 / 2.1 ms | 1.76–1.97 / 2.9–3.4 ms |
+| Bandwidth Host → Guest | 167 kbit/s | 470 kbit/s |
+| CPU per process (share of the machine) | — | 0.40–0.45 % |
+| Sharing off until the picture is cleared | — | 5.6–71.8 ms |
+| Cipher | none | `TLSv1.3 TLS_AES_256_GCM_SHA384` (recorded in run 3; runs 1–2 predate the field) |
+
+One computer only. Not a two-computer or VPN measurement.

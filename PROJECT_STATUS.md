@@ -4,10 +4,58 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.12.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 012 (Gaze Engine 2.0, Doomscroll Studio foundation, playback control) implemented; **Director validation pending** |
-| Engineering decision | PARTIALLY READY - SPECIFIC GAZE OR MEDIA VERIFICATION REQUIRED |
+| Version | 0.13.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 013 (Motion Engine 3.0, independent media, gaze intelligence) implemented; **Director validation pending** |
+| Motion Engine | **MOTION ENGINE TARGETS NOT MET - FURTHER OPTIMIZATION REQUIRED** |
+| Engineering decision | NOT READY FOR PUBLIC RELEASE - DIRECTOR VALIDATION AND A DEDICATED MOTION RUN ON NEW RECORDINGS REQUIRED |
+| Repository | private development repository (Brief 013); public distribution undecided |
 | Last updated | 2026-11-29 |
+
+## Brief 013 in one paragraph
+
+**Motion.** The reported failure (a missed up whose return became Down) has two causes:
+- a rejected outward stroke opened no return cycle (77 of 258 real swipes came right after a
+  rejected opposite candidate);
+- the Director's saved calibration made down far easier than up.
+
+Fixes:
+- motion-cycle memory for missed finger strokes;
+- bounded personal calibration (speed ≥ 1.8, the two directions ≤ 1.2 × apart; migrated
+  once, with a notice).
+
+On the development recordings with the Director's calibration: wrong direction 9 → 1, finger
+up 4/8 → 8/8. Default settings unchanged; gate clean. The CP 96.4 targets (95 % recall and
+precision, zero wrong, duplicates and negatives, p95 decision < 200 ms) are **not met**, and
+**no independent motion data exists**. Fast flicks after tracking loss and 15 fps are
+unresolved.
+
+**Gaze.**
+- Normal Mode fixed: gaze maps onto the browser's Short.
+- A gaze feature flag (`build.ps1 -PublicBuild`).
+- Eye-disagreement gate 0.25.
+- On the fresh protocol-2 recording: 112 px, vertical thirds 7/8 (n = 8).
+- Keep hidden in public builds.
+
+**Media.**
+- Shared Feed prototype with the official YouTube player (5/5 Shorts; not packaged).
+- Webcam media over TLS 1.3 bound to the session key, 24 fps (was 8.6), LAN allowed with
+  TLS.
+- One computer only.
+
+**Effects.** Deferred (architecture only).
+
+Details: [Brief 013 report](docs/milestones/BRIEF_013_REPORT.md),
+[Audit 015](docs/audits/INTEGRATION_AUDIT_015.md),
+[motion benchmark](docs/benchmarks/MOTION_BENCHMARK_013.md),
+[experiments](docs/benchmarks/MOTION_EXPERIMENTS_013.md),
+[failure analysis](docs/benchmarks/MOTION_FAILURE_ANALYSIS_013.md),
+[gaze](docs/benchmarks/GAZE_BENCHMARK_013.md),
+[Normal Mode gaze](docs/benchmarks/GAZE_NORMAL_MODE_ANALYSIS_013.md),
+[performance](docs/benchmarks/PERFORMANCE_013.md),
+[Shared Feed](docs/architecture/SHARED_FEED.md),
+[media security](docs/architecture/MEDIA_SECURITY.md),
+[distribution](docs/DISTRIBUTION_STRATEGY.md),
+[validation checklist](docs/milestones/BRIEF_013_VALIDATION.md).
 
 ## Brief 012 in one paragraph
 

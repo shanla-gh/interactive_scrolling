@@ -4,6 +4,50 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 013: Motion Engine 3.0 investigation, Shared Feed with the official
+YouTube player (prototype), encrypted webcam media at 24 fps, the Normal Mode gaze fix and a
+gaze feature flag. The motion acceptance targets are **not met** on the available
+(development) data; no independent motion recording exists yet.
+
+### Added
+
+- **Motion-cycle memory for missed strokes:** a rejected outward finger stroke (too short,
+  pose partly lost, too long) that reached half the distance with the pointing pose and the
+  minimum speed opens a cycle, so its natural return is not a command; a deliberate reversal
+  past its start still counts. Returns after such a stroke are explained as such.
+- **Bounded personal calibration:** speed floor 1.8 palms/s and the two directions of an axis
+  at most 1.2 x apart (distance floor unchanged at 0.5); saved settings are migrated once
+  (settings version 6) with a notice "SWIPE CALIBRATION ADJUSTED".
+- **Motion lab and evidence tools:** `motion_lab_013.py` (experiment ledger), 
+  `motion_trace_013.py` (frame-level trace), `motion_features_013.py` (finger / hand feature
+  comparison), camera mode probe; Brief 013 recording session (`record_gestures.py --session
+  13`) with fast flicks, small ups that must not count, rhythm and whole-hand prompts.
+- **Shared Feed prototype:** with the Host's agreement the session sends only the Short's id,
+  paused state and position; the Guest plays it from YouTube in the official embedded player
+  (Qt WebEngine, development runs; not in the package).
+- **TLS 1.3 for Studio webcam media**, with the certificate bound to the session key; webcam
+  media is then also allowed over a private local network. New dependency: cryptography 50.0.2
+  (Apache-2.0 OR BSD-3-Clause).
+- **Gaze feature flag:** `build.ps1 -PublicBuild` produces a build without screen gaze
+  (nothing runs, nothing shown, calibration not read).
+- **Normal Mode gaze:** gaze is mapped onto the Short in the browser window when the app is
+  not the active window (extension 0.6.1 reports window geometry and zoom).
+
+### Changed
+
+- Studio webcam media: 24 frames per second target with an adaptive rate (8-24), redrawn as
+  frames arrive (was 10, about 8.6 delivered).
+- Gaze: eye-disagreement gate 0.18 -> 0.25 (21 % of the observations inside the Short were
+  rejected on the Director's recording).
+- The extension reports the playback position (Shared Feed).
+
+### Not changed
+
+- Gesture mappings, the open-palm Play / Pause fixes and all other recognition rules. The
+  regression gate against the frozen 0.6.0b1 baselines is clean.
+
 ## [0.12.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 012: Gaze Engine 2.0 from the Director's real recordings, a reliable
