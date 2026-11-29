@@ -239,3 +239,26 @@ def test_a_saved_gaze_view_starts_the_face_worker_at_launch(qtbot) -> None:
     qtbot.addWidget(window)
     assert window.gaze_ui.engine.enabled
     assert window.face_worker is not None and window.face_worker.enabled
+
+
+@needs_face
+def test_the_calibration_result_closes_with_escape(qtbot) -> None:
+    """Brief 011: the result box had no escape button, so Esc and the close button did nothing."""
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    calibration_samples, _, _ = _synthetic_session()
+    calibration, _ = fit_calibration(calibration_samples, SCREEN, None)
+    window = MainWindow(
+        AppSettings(),
+        camera_factory=camera_factory(),
+        tracker_factory=None,
+        services=offline_services(),
+        face_factory=lambda: object(),
+    )
+    qtbot.addWidget(window)
+    window.gaze_ui._result_dialog(calibration)
+    boxes = [w for w in QApplication.topLevelWidgets() if isinstance(w, QMessageBox)]
+    box = next(b for b in boxes if b.isVisible())
+    assert box.escapeButton() is not None
+    qtbot.keyClick(box, Qt.Key.Key_Escape)
+    qtbot.waitUntil(lambda: not box.isVisible(), timeout=2000)

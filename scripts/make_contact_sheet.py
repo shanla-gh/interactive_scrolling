@@ -27,7 +27,7 @@ def main() -> int:
     parser.add_argument("--columns", default="expanded,collapsed,settings_appearance")
     parser.add_argument("--prefix", default="01_")
     parser.add_argument("--cell-width", type=int, default=760)
-    parser.add_argument("--title", default="Interactive Scrolling 0.10.0b1 - themes and layouts")
+    parser.add_argument("--title", default="Interactive Scrolling 0.11.0b1 - gaze and heatmap")
     args = parser.parse_args()
     _app = QGuiApplication(sys.argv[:1])
     rows = args.rows.split(",")

@@ -410,7 +410,8 @@ class GazeController(QObject):
         box.setText(describe(calibration))
         check = box.addButton("Run accuracy check", QMessageBox.ButtonRole.ActionRole)
         again = box.addButton("Recalibrate", QMessageBox.ButtonRole.ActionRole)
-        box.addButton("Done", QMessageBox.ButtonRole.AcceptRole)
+        done = box.addButton("Done", QMessageBox.ButtonRole.AcceptRole)
+        box.setEscapeButton(done)  # Esc and the window's close button work
         box.buttonClicked.connect(
             lambda b: (
                 self.check_accuracy() if b is check else self.calibrate() if b is again else None

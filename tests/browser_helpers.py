@@ -12,6 +12,7 @@ import base64
 import contextlib
 import itertools
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -134,8 +135,14 @@ class Browser:
             args.append(f"--load-extension={EXTENSION_DIR}")
         args.extend(extra_args)
         self.port = port
+        # The browser's own temporary files go inside the throw-away profile, which close()
+        # removes. A fresh profile downloads browser packages (30-75 MB each) into %TEMP% and
+        # left them there when the test closed the browser (Brief 011: 58 files, 4.1 GB).
+        env = dict(os.environ)
+        env["TEMP"] = env["TMP"] = os.path.join(self.profile, "temp")
+        os.makedirs(env["TEMP"], exist_ok=True)
         self.process = subprocess.Popen(
-            [*args, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            [*args, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env
         )
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
