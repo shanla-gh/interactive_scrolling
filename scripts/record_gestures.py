@@ -7,6 +7,9 @@ Recordings are written to ``recordings/`` (ignored by Git) and are replayed by
 ``scripts/evaluate_gestures.py``.
 
 Usage:
+    python scripts/record_gestures.py --session 13 --hand right    (Brief 013, ~6 min)
+    python scripts/record_gestures.py --session 13 --hand left
+    python scripts/record_gestures.py --session 13 --hand right --holdout H013-01
     python scripts/record_gestures.py --session 5 --hand right     (Brief 005, ~3 min)
     python scripts/record_gestures.py --session 4 --hand right     (Brief 004, ~5 min)
     python scripts/record_gestures.py --session 4 --hand left
@@ -231,6 +234,51 @@ PROMPTS_5: list[tuple[str, float, str]] = [
 ]
 
 
+PROMPTS_13: list[tuple[str, float, str]] = [
+    # Brief 013 (Motion Engine 3.0), about 6 minutes. Every swipe prompt says how often; the
+    # evaluation counts the commands that should and should not happen.
+    ("neg_rest", 4, "Sit normally. Hands relaxed."),
+    (
+        "b13_up_return_x5",
+        15,
+        "Point and swipe UP, then let the finger come back naturally. 5 times.",
+    ),
+    ("b13_down_return_x5", 15, "Point and swipe DOWN, then let the finger come back. 5 times."),
+    ("b13_left_x4", 12, "Point and swipe to YOUR LEFT. 4 times."),
+    ("b13_right_x4", 12, "Point and swipe to YOUR RIGHT. 4 times."),
+    ("neg_rest", 3, "Relax."),
+    ("b13_flick_up_x5", 12, "Keep the wrist still: FLICK only the finger UP, quickly. 5 times."),
+    ("b13_flick_down_x5", 12, "Wrist still: FLICK the finger DOWN quickly. 5 times."),
+    ("b13_slow_up_x3", 12, "Swipe UP slowly (but clearly). 3 times."),
+    ("b13_hand_up_x4", 12, "Whole hand, any shape: move it UP. 4 times."),
+    ("b13_hand_down_x4", 12, "Whole hand, any shape: move it DOWN. 4 times."),
+    ("neg_rest", 3, "Relax."),
+    (
+        "b13_small_up_no_command_x4",
+        14,
+        "Make a SMALL, hesitant upward finger movement that should NOT count, then let the "
+        "finger come back. 4 times. (No command expected - not even DOWN.)",
+    ),
+    (
+        "b13_up_then_down",
+        12,
+        "UP (next), let the finger come back, pause briefly, then a clear DOWN (previous). Twice.",
+    ),
+    ("b13_rhythm_up_x6", 14, "Scroll UP rhythmically, as when skipping several Shorts. 6 times."),
+    ("b13_rhythm_down_x4", 10, "Scroll DOWN rhythmically. 4 times."),
+    ("neg_rest", 3, "Relax."),
+    ("eval_stop_x3", 12, "Show an OPEN PALM, hold it, lower the hand. 3 times."),
+    ("eval_half_heart_x4", 14, "Show the HALF-HEART, hold it, lower the hand. 4 times."),
+    ("neg_rest", 3, "Relax."),
+    (
+        "neg_b13_activity",
+        45,
+        "No gestures: drink, type, adjust headphones, scratch your face, talk with your hands, "
+        "reach for something, move the hand in and out of the picture.",
+    ),
+]
+
+
 def negatives_session(minutes: float) -> list[tuple[str, float, str]]:
     """Ordinary computer use for the false-trigger measurement (no gestures at all)."""
     return [
@@ -255,7 +303,9 @@ def main() -> int:
         "never overwritten and is marked as evaluation-only (never used for tuning).",
     )
     parser.add_argument(
-        "--session", choices=["1", "2", "3", "4", "5", "repeats", "negatives"], default="5"
+        "--session",
+        choices=["1", "2", "3", "4", "5", "13", "repeats", "negatives"],
+        default="13",
     )
     parser.add_argument("--hand", choices=["right", "left", "either"], default="either")
     parser.add_argument("--minutes", type=float, default=10.0, help="negatives session length")
@@ -266,6 +316,7 @@ def main() -> int:
         "3": PROMPTS_3,
         "4": PROMPTS_4,
         "5": PROMPTS_5,
+        "13": PROMPTS_13,
         "repeats": PROMPTS_REPEATS,
         "negatives": negatives_session(args.minutes),
     }[args.session]

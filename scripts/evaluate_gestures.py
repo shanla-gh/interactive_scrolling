@@ -135,6 +135,25 @@ EXPECTATIONS: dict[str, Expectation] = {
     "eval_fist_down_x4": Expectation("fist swipe down", G.INDEX_SWIPE_DOWN, 4),
     "eval_fist_right_x4": Expectation("fist swipe right", G.INDEX_SWIPE_RIGHT, 4),
     "eval_fist_left_x4": Expectation("fist swipe left", G.INDEX_SWIPE_LEFT, 4),
+    # session 13 (Brief 013): returns, flicks, missed strokes, reversals, rhythm
+    "b13_up_return_x5": Expectation("up with natural return (B13)", G.INDEX_SWIPE_UP, 5),
+    "b13_down_return_x5": Expectation("down with natural return (B13)", G.INDEX_SWIPE_DOWN, 5),
+    "b13_left_x4": Expectation("left (B13)", G.INDEX_SWIPE_LEFT, 4),
+    "b13_right_x4": Expectation("right (B13)", G.INDEX_SWIPE_RIGHT, 4),
+    "b13_flick_up_x5": Expectation("fast finger flick up (B13)", G.INDEX_SWIPE_UP, 5),
+    "b13_flick_down_x5": Expectation("fast finger flick down (B13)", G.INDEX_SWIPE_DOWN, 5),
+    "b13_slow_up_x3": Expectation("slow swipe up (B13)", G.INDEX_SWIPE_UP, 3),
+    "b13_hand_up_x4": Expectation("whole-hand up (B13)", G.INDEX_SWIPE_UP, 4),
+    "b13_hand_down_x4": Expectation("whole-hand down (B13)", G.INDEX_SWIPE_DOWN, 4),
+    "b13_small_up_no_command_x4": Expectation(
+        "negative: small upward movement and its return (B13)"
+    ),
+    "b13_up_then_down": Expectation(
+        "deliberate reversal (B13)", G.INDEX_SWIPE_UP, 2, also=((G.INDEX_SWIPE_DOWN, 2),)
+    ),
+    "b13_rhythm_up_x6": Expectation("rhythmic up (B13)", G.INDEX_SWIPE_UP, 6),
+    "b13_rhythm_down_x4": Expectation("rhythmic down (B13)", G.INDEX_SWIPE_DOWN, 4),
+    "neg_b13_activity": Expectation("negative: ordinary activity (B13)"),
 }
 CALIBRATION_PREFIX = "calib_"
 """Calibration demonstrations are not scored (they are not independent of a calibrated

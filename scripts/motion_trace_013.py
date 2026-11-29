@@ -19,12 +19,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import benchmark_motion as bm  # noqa: E402
-
-from interactive_scrolling.config.settings import GestureSettings  # noqa: E402
-from interactive_scrolling.gestures.engine import GestureEngine  # noqa: E402
-from interactive_scrolling.gestures.recognizers import RecognizerOptions  # noqa: E402
-from interactive_scrolling.motion.analyzer import MotionAnalyzer  # noqa: E402
+import benchmark_motion as bm
+from interactive_scrolling.config.settings import GestureSettings
+from interactive_scrolling.gestures.engine import GestureEngine
+from interactive_scrolling.gestures.recognizers import RecognizerOptions
+from interactive_scrolling.motion.analyzer import MotionAnalyzer
 
 
 def parse_set(items: list[str]) -> dict:
@@ -90,9 +89,10 @@ def main() -> int:
     args = parser.parse_args()
     settings = replace(GestureSettings(), **parse_set(args.set))
     for r in trace(args.recording, set(args.label), settings, args.events_only):
+        event = "EVENT " + ",".join(r["event"]) if r["event"] else ""
         print(
-            f"seg {r['seg']:2d} t {r['t']:6.3f} {str(r['pose']):10s} tip {r['tip']} "
-            f"{' '.join(r['cand'])} {r['rej']} {'EVENT ' + ','.join(r['event']) if r['event'] else ''}"
+            f"seg {r['seg']:2d} t {r['t']:6.3f} {r['pose']!s:10s} tip {r['tip']} "
+            f"{' '.join(r['cand'])} {r['rej']} {event}"
         )
     return 0
 

@@ -28,10 +28,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import benchmark_motion as bm  # noqa: E402
-
-from interactive_scrolling.config.settings import GestureSettings  # noqa: E402
-from interactive_scrolling.gestures.recognizers import RecognizerOptions  # noqa: E402
+import benchmark_motion as bm
+from interactive_scrolling.config.settings import GestureSettings
+from interactive_scrolling.gestures.recognizers import RecognizerOptions
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDINGS = sorted((ROOT / "recordings").glob("gestures_*.json"))
@@ -103,6 +102,11 @@ BOUND_OPTIONS = {
 }
 
 
+def _row(rows: dict, name: str) -> str:
+    r = rows.get(name, {})
+    return f"{r.get('correct', 0)}/{r.get('expected', 0)} w{r.get('wrong', 0)}"
+
+
 def run(settings: GestureSettings, options: RecognizerOptions, degrade: str | None) -> dict:
     table = bm.Table()
     for path in RECORDINGS:
@@ -121,10 +125,8 @@ def run(settings: GestureSettings, options: RecognizerOptions, degrade: str | No
         "extra": sum(v["extra"] for v in pos.values()),
         "negatives": sum(result["negatives"].values()),
         "negative_seconds": result["negative_seconds"],
-        "finger_up": f"{rows.get('finger up', {}).get('correct', 0)}/"
-        f"{rows.get('finger up', {}).get('expected', 0)} w{rows.get('finger up', {}).get('wrong', 0)}",
-        "finger_down": f"{rows.get('finger down', {}).get('correct', 0)}/"
-        f"{rows.get('finger down', {}).get('expected', 0)} w{rows.get('finger down', {}).get('wrong', 0)}",
+        "finger_up": _row(rows, "finger up"),
+        "finger_down": _row(rows, "finger down"),
         "confirm_s": result.get("confirm_s"),
         "rows": rows,
     }
