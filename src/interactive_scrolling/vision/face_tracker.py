@@ -27,8 +27,17 @@ BLENDSHAPES = (
     "jawOpen",
     "mouthSmileLeft",
     "mouthSmileRight",
+    "eyeLookDownLeft",
+    "eyeLookDownRight",
+    "eyeLookUpLeft",
+    "eyeLookUpRight",
+    "eyeLookInLeft",
+    "eyeLookInRight",
+    "eyeLookOutLeft",
+    "eyeLookOutRight",
 )
-"""The only blendshape scores kept (blinks and mouth shape for the clown makeup)."""
+"""The only blendshape scores kept: blinks and mouth shape (clown makeup) and the eye-direction
+scores (gaze features, Brief 012)."""
 
 
 class FaceTrackerUnavailableError(RuntimeError):
@@ -56,7 +65,7 @@ def head_angles(matrix: np.ndarray) -> tuple[float, float]:
 
 
 class MediaPipeFaceTracker:
-    def __init__(self, model_path: Path) -> None:
+    def __init__(self, model_path: Path, input_width: int = INPUT_WIDTH) -> None:
         if not model_path.is_file():
             raise FaceTrackerUnavailableError(
                 f"Face landmark model not found at {model_path}. "
@@ -78,14 +87,15 @@ class MediaPipeFaceTracker:
         except (RuntimeError, ValueError) as exc:
             raise FaceTrackerUnavailableError(f"Could not load the face model: {exc}") from exc
         self._last_ms = -1
+        self.input_width = input_width
         log.info("Face landmarker loaded from %s", model_path)
 
     def process(self, image_rgb: np.ndarray, timestamp_ms: int) -> FaceObservation | None:
         timestamp_ms = max(int(timestamp_ms), self._last_ms + 1)
         self._last_ms = timestamp_ms
         h, w = image_rgb.shape[:2]
-        if w > INPUT_WIDTH:
-            size = (INPUT_WIDTH, max(1, round(h * INPUT_WIDTH / w)))
+        if w > self.input_width:
+            size = (self.input_width, max(1, round(h * self.input_width / w)))
             image_rgb = cv2.resize(image_rgb, size, interpolation=cv2.INTER_AREA)
         image = self._mp.Image(
             image_format=self._mp.ImageFormat.SRGB, data=np.ascontiguousarray(image_rgb)

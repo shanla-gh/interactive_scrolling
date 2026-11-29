@@ -11,6 +11,12 @@ and costs well under a millisecond. Its result is only drawn. States:
 
 Raw estimates, filtered estimates and anything the display interpolates are kept apart:
 ``raw_point`` is the model output of this observation, ``point`` the filter output.
+
+Brief 012 (measured on the Director's recordings): the blink score recovers over several
+frames after a blink, and partly closed eyes look like a downward gaze to a model that uses
+eye openness, so observations are held back for ``BLINK_HOLD_S`` after a closed-eye frame, and
+an observation whose inputs lie outside the calibrated range is reported as low quality
+instead of being extrapolated.
 """
 
 from __future__ import annotations
@@ -19,12 +25,17 @@ import math
 from dataclasses import dataclass, field
 
 from interactive_scrolling.gaze.calibration_store import Calibration
-from interactive_scrolling.gaze.features import GazeFeatures, extract
-from interactive_scrolling.gaze.filters import FixationFilter, default_filter
+from interactive_scrolling.gaze.features import GazeFeatures, Reason, extract
+from interactive_scrolling.gaze.filters import OneEuroFilter, engine2_filter
 from interactive_scrolling.vision.face_tracker import FaceObservation
 
 STALE_S = 0.5
 """Without a usable observation for this long the gaze is unknown (the marker disappears)."""
+BLINK_HOLD_S = 0.2
+"""After a closed-eye observation, further observations are not used for this long."""
+
+OUTSIDE_RANGE = "outside the calibrated range (eyes partly closed, head turned or moved)"
+BLINK_RECOVERY = "blinking or recovering from a blink"
 OFF_SCREEN_LIMIT = 1.0
 """Points further than this many screen sizes outside the screen are model failures, not
 looking away."""
@@ -56,9 +67,11 @@ class GazeSample:
 class GazeEngine:
     calibration: Calibration | None = None
     enabled: bool = False
-    filter: FixationFilter = field(default_factory=default_filter)
+    filter: OneEuroFilter = field(default_factory=engine2_filter)
     last: GazeSample = field(default_factory=lambda: GazeSample(State.OFF, 0.0))
     _last_valid_t: float | None = None
+    blink_hold_s: float = BLINK_HOLD_S
+    _blink_until: float = -1.0
     updates: int = 0
     valid_updates: int = 0
 
@@ -69,6 +82,7 @@ class GazeEngine:
     def reset(self) -> None:
         self.filter.reset()
         self._last_valid_t = None
+        self._blink_until = -1.0
         self.last = GazeSample(State.OFF if not self.enabled else State.UNAVAILABLE, 0.0)
 
     def update(self, t: float, face: FaceObservation | None, image_aspect: float) -> GazeSample:
@@ -76,8 +90,20 @@ class GazeEngine:
         if not self.enabled:
             self.last = GazeSample(State.OFF, t)
             return self.last
+        return self.update_features(t, extract(face, image_aspect))
+
+    def update_features(self, t: float, features: GazeFeatures | None) -> GazeSample:
+        """One observation's features (``None``: no face found); recordings use this."""
+        if not self.enabled:
+            self.last = GazeSample(State.OFF, t)
+            return self.last
         self.updates += 1
-        features = extract(face, image_aspect)
+        if features is not None and features.reason == Reason.CLOSED:
+            self._blink_until = t + self.blink_hold_s
+        if features is not None and features.valid and t < self._blink_until:
+            self.filter.update(t, None)
+            self.last = GazeSample(State.LOW_QUALITY, t, reason=BLINK_RECOVERY, features=features)
+            return self.last
         if features is None or not features.valid:
             self.filter.update(t, None)
             reason = "no face" if features is None else features.reason
@@ -90,7 +116,11 @@ class GazeEngine:
             self.last = GazeSample(State.CALIBRATION_REQUIRED, t, features=features)
             return self.last
         raw = calibration.predict_global(features)
-        if raw is None or not all(math.isfinite(v) for v in raw) or not calibration.plausible(raw):
+        if raw is None or not all(math.isfinite(v) for v in raw):
+            self.filter.update(t, None)
+            self.last = GazeSample(State.LOW_QUALITY, t, reason=OUTSIDE_RANGE, features=features)
+            return self.last
+        if not calibration.plausible(raw):
             self.filter.update(t, None)
             self.last = GazeSample(State.LOW_QUALITY, t, reason="estimate out of range")
             return self.last

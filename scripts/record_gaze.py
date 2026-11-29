@@ -1,21 +1,32 @@
-"""Gaze diagnostic recording for the Director (Brief 011). Close the app first (one camera).
+"""Gaze diagnostic recording for the Director (Brief 011, protocol 2 in Brief 012).
 
-A guided full-screen session on the screen this is started on, about 3 minutes:
+Close the app first (one camera). A guided full-screen session on the screen this is started
+on, about 4 minutes, with a 2 s instruction before the first dot and only a small counter in
+a screen corner during the dots (Brief 012: an instruction line at the top of the screen drew
+the eyes away from the first dot):
 
-1. calibration - 9 dots, then the centre dot while slowly moving the head;
-2. evaluation - 12 other points in a shuffled order;
-3. corners - 4 points near the screen corners;
-4. transitions - fast alternation between two dots;
-5. head moves, eyes fixed - keep looking at the centre dot while turning and moving the head;
-6. blinks - look at the centre dot and blink several times;
-7. look away - look away from the screen, then back at the centre dot;
-8. distance - the centre dot while leaning back, then leaning in.
+1. calibration - the 13 Calibration 2.0 dots in a shuffled order, then the centre dot while
+   slowly moving the head;
+2. evaluation - 8 other screen points in a shuffled order;
+3. short - 9 points (3 x 3) and 4 random points inside a 9:16 "Short" in the middle of the
+   screen (80 % of its height): the video-region accuracy;
+4. corners - 4 points near the screen corners;
+5. transitions - fast alternation between two dots, left-right, then top-bottom;
+6. head moves, eyes fixed - keep looking at the centre dot while turning and moving the head;
+7. blinks - look at the centre dot and blink several times;
+8. look away - look away from the screen, then back at the centre dot;
+9. distance - the centre dot while leaning back, then leaning in.
 
-Every observation is saved as plain numbers: per eye the iris offset and openness, head angles,
-face position and scale, the quality-gate decision, the segment and the target on screen. No
-images, landmarks or video. The file goes to ``recordings/gaze/gaze_<id>.json`` (git-ignored),
-is never overwritten, and its location is printed. A red frame shows while recording; Esc
-stops and saves what was recorded.
+The camera runs at the application's resolution (1280 x 720). Every observation is saved as
+plain numbers: per eye the iris offset and openness and the Brief 012 eye details (iris
+position relative to the eye corners, lid aperture, iris size, the face model's look-direction
+scores), head angles, face position and scale, the quality-gate decision, the mean image
+brightness (one number, for lighting), the segment and the target on screen. With
+``--compare-input`` (default on) the same frames are also measured at a 1280-pixel face-model
+input (``features_hi``), to find out whether a larger input improves eye precision. No images,
+landmarks or video. The file goes to ``recordings/gaze/gaze_<id>.json`` (git-ignored), is
+never overwritten, and its location is printed. A red frame shows while recording; Esc stops
+and saves what was recorded.
 
 Evaluate with: python scripts/evaluate_gaze_recording.py recordings/gaze/gaze_<id>.json
 """
@@ -44,13 +55,23 @@ from interactive_scrolling.vision.model_assets import FACE_MODEL
 
 ROOT = Path(__file__).resolve().parents[1]
 Step = tuple[str, str, tuple | None, float]
+PROTOCOL = 2
+LEAD_IN = ("lead_in", "Look at each dot until it moves on; keep your head still.", None, 2.0)
+
+
+def short_rect(width: int, height: int) -> tuple[float, float, float, float]:
+    """A 9:16 rectangle in the middle of the screen, 80 % of its height (x, y, w, h)."""
+    h = 0.8 * height
+    w = h * 9 / 16
+    return ((width - w) / 2, (height - h) / 2, w, h)
 
 
 def protocol(width: int, height: int, rng: random.Random) -> list[Step]:
     """(segment, instruction, target in pixels or None, seconds)."""
-    steps: list[Step] = []
-    for u, v in cal.CALIBRATION_POINTS:
-        steps.append(("calibration", "Look at the dot.", (u * width, v * height), 1.6))
+    steps: list[Step] = [LEAD_IN]
+    dots = [(u * width, v * height) for u, v in cal.CALIBRATION_POINTS_2]
+    rng.shuffle(dots)
+    steps += [("calibration", "", p, 1.6) for p in dots]
     steps.append(
         (
             "calibration_sweep",
@@ -59,14 +80,22 @@ def protocol(width: int, height: int, rng: random.Random) -> list[Step]:
             3.0,
         )
     )
-    evaluation = [(u * width, v * height) for u, v in cal.EVALUATION_POINTS]
+    evaluation = [(u * width, v * height) for u, v in cal.ACCURACY_POINTS]
     rng.shuffle(evaluation)
-    steps += [("evaluation", "Look at the dot.", p, 1.6) for p in evaluation]
+    steps += [("evaluation", "", p, 1.6) for p in evaluation]
+    x, y, w, h = short_rect(width, height)
+    short = [(x + (i + 0.5) * w / 3, y + (j + 0.5) * h / 3) for j in range(3) for i in range(3)]
+    short += [(x + rng.uniform(0.1, 0.9) * w, y + rng.uniform(0.1, 0.9) * h) for _ in range(4)]
+    rng.shuffle(short)
+    steps += [("short", "", p, 1.6) for p in short]
     corners = [(0.05, 0.06), (0.95, 0.06), (0.05, 0.94), (0.95, 0.94)]
-    steps += [("corners", "Look at the dot.", (u * width, v * height), 1.6) for u, v in corners]
+    steps += [("corners", "", (u * width, v * height), 1.6) for u, v in corners]
     left, right = (0.25 * width, height / 2), (0.75 * width, height / 2)
     for i in range(8):
-        steps.append(("transitions", "Follow the dot quickly.", left if i % 2 == 0 else right, 0.6))
+        steps.append(("transitions", "", left if i % 2 == 0 else right, 0.6))
+    top, bottom = (width / 2, 0.2 * height), (width / 2, 0.8 * height)
+    for i in range(8):
+        steps.append(("transitions_vertical", "", top if i % 2 == 0 else bottom, 0.6))
     centre = (width / 2, height / 2)
     steps.append(
         (
@@ -87,10 +116,17 @@ def protocol(width: int, height: int, rng: random.Random) -> list[Step]:
 
 
 class Recorder(QWidget):
-    def __init__(self, camera: int, seed: int) -> None:
+    def __init__(self, camera: int, seed: int, compare_input: bool = True) -> None:
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.camera = cv2.VideoCapture(camera, cv2.CAP_MSMF)
+        # The application's camera format, so the recording measures what the app sees.
+        self.camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280.0)
+        self.camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720.0)
         self.tracker = MediaPipeFaceTracker(FACE_MODEL.path())
+        self.tracker_hi = (
+            MediaPipeFaceTracker(FACE_MODEL.path(), input_width=1280) if compare_input else None
+        )
+        self.frame_size: tuple[int, int] | None = None
         self.rng = random.Random(seed)
         self.steps: list = []
         self.index = -1
@@ -125,18 +161,24 @@ class Recorder(QWidget):
         if ok:
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             h, w = rgb.shape[:2]
-            face = self.tracker.process(rgb, int(time.monotonic() * 1000))
+            self.frame_size = (w, h)
+            now_ms = int(time.monotonic() * 1000)
+            face = self.tracker.process(rgb, now_ms)
             features = extract(face, h / w)
-            self.samples.append(
-                {
-                    "t": round(time.monotonic() - self.began, 3),
-                    "step": self.index,
-                    "segment": segment,
-                    "since_s": round(elapsed, 3),
-                    "target": [round(target[0], 1), round(target[1], 1)] if target else None,
-                    "features": to_dict(features) if features is not None else None,
-                }
-            )
+            row = {
+                "t": round(time.monotonic() - self.began, 3),
+                "step": self.index,
+                "segment": segment,
+                "since_s": round(elapsed, 3),
+                "target": [round(target[0], 1), round(target[1], 1)] if target else None,
+                "features": to_dict(features) if features is not None else None,
+                "brightness": round(float(frame.mean()), 1),
+            }
+            if self.tracker_hi is not None:
+                hi = extract(self.tracker_hi.process(rgb, now_ms), h / w)
+                row["features_hi"] = to_dict(hi) if hi is not None else None
+            if segment != "lead_in":
+                self.samples.append(row)
         if elapsed >= seconds:
             self.next_step()
         self.update()
@@ -165,10 +207,19 @@ class Recorder(QWidget):
             font.setPointSizeF(13)
             painter.setFont(font)
             painter.setPen(QColor(220, 222, 226))
+            if text:
+                # Instructions in the middle, below the centre (never during plain dots).
+                painter.drawText(
+                    QRectF(self.width() * 0.2, self.height() * 0.58, self.width() * 0.6, 80),
+                    int(Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap),
+                    text,
+                )
+            font.setPointSizeF(10)
+            painter.setFont(font)
             painter.drawText(
-                QRectF(40, 30, self.width() - 80, 60),
-                int(Qt.TextFlag.TextWordWrap),
-                f"Recording ({self.index + 1}/{len(self.steps)}): {text}  Esc stops.",
+                QRectF(16, self.height() - 40, 300, 24),
+                int(Qt.AlignmentFlag.AlignLeft),
+                f"Recording {self.index + 1}/{len(self.steps)}   Esc stops",
             )
         painter.end()
 
@@ -180,15 +231,24 @@ def main() -> int:
     parser.add_argument(
         "--note", default="", help="free text stored with the recording, e.g. glasses"
     )
+    parser.add_argument(
+        "--no-compare-input",
+        action="store_true",
+        help="skip the second face-model pass at 1280 pixels (halves the processing)",
+    )
     args = parser.parse_args()
     disable_power_throttling()
     app = QApplication(sys.argv[:1])
     session = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}"
-    recorder = Recorder(args.camera, seed=hash(session) & 0xFFFF)
+    recorder = Recorder(
+        args.camera, seed=hash(session) & 0xFFFF, compare_input=not args.no_compare_input
+    )
     QTimer.singleShot(0, recorder.start)
     app.exec()
     recorder.camera.release()
     recorder.tracker.close()
+    if recorder.tracker_hi is not None:
+        recorder.tracker_hi.close()
     screen = app.primaryScreen() if recorder.screen() is None else recorder.screen()
     g = screen.geometry()
     size = screen.physicalSize()
@@ -196,7 +256,10 @@ def main() -> int:
         "session": session,
         "purpose": "Director gaze diagnostic recording (local, never committed)",
         "complete": not recorder.aborted,
+        "protocol": PROTOCOL,
         "note": args.note,
+        "camera": {"index": args.camera, "frame_size": recorder.frame_size},
+        "short_rect": list(short_rect(g.width(), g.height())),
         "screen": {
             "width": g.width(),
             "height": g.height(),

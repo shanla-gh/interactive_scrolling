@@ -14,6 +14,16 @@ scores, head yaw / pitch (from the model's transformation matrix). Derived here:
 The gate rejects observations that cannot carry a meaningful gaze estimate instead of
 inventing one: no face, eyes closed or blinking, face too small, head turned too far, the two
 eyes disagreeing.
+
+Brief 012 (Gaze Engine 2.0) adds per-eye *details* (``EyeDetail``), because the Director's
+recordings showed that the lid-relative vertical offset carries almost no vertical gaze
+signal (the eyelids follow the eye up and down):
+
+* the iris position across the eye relative to the eye-corner line (the corners are fixed to
+  the skull, the lids are not);
+* the lid aperture measured from three lid landmark pairs (the blink score saturates);
+* the iris radius in eye widths;
+* the face model's own eye-direction blendshapes (look up / down / in / out).
 """
 
 from __future__ import annotations
@@ -24,7 +34,22 @@ from dataclasses import dataclass
 import numpy as np
 
 from interactive_scrolling.vision.face_tracker import FaceObservation
-from interactive_scrolling.wellbeing.gaze import GazeEstimate, estimate_gaze
+from interactive_scrolling.wellbeing.gaze import (
+    L_INNER,
+    L_IRIS,
+    L_OUTER,
+    R_INNER,
+    R_IRIS,
+    R_OUTER,
+    GazeEstimate,
+    estimate_gaze,
+)
+
+# Lid landmark pairs (upper, lower) per eye, from the outer to the inner side of the pupil.
+R_LIDS = ((160, 144), (159, 145), (158, 153))
+L_LIDS = ((387, 373), (386, 374), (385, 380))
+R_RING = (469, 470, 471, 472)
+L_RING = (474, 475, 476, 477)
 
 MIN_OPENNESS = 0.45
 """Below this (1 - blink score) for either eye the observation is a blink or closed eye."""
@@ -56,6 +81,21 @@ class EyeFeatures:
 
 
 @dataclass(frozen=True, slots=True)
+class EyeDetail:
+    """Brief 012 eye details (in eye widths, except the blendshape scores)."""
+
+    corner_v: float
+    """Iris centre across the eye-corner line; positive downwards in the image."""
+    aperture: float
+    """Mean distance between three upper / lower lid landmark pairs."""
+    iris_radius: float
+    look_h: float
+    """Face-model blendshapes: towards the person's left minus towards their right."""
+    look_v: float
+    """Face-model blendshapes: look down minus look up (NaN when the model gave none)."""
+
+
+@dataclass(frozen=True, slots=True)
 class GazeFeatures:
     right: EyeFeatures
     left: EyeFeatures
@@ -70,6 +110,8 @@ class GazeFeatures:
     estimate: GazeEstimate | None = None
     image_aspect: float = 9 / 16
     """Camera image height / width (face position is normalized per axis)."""
+    right_detail: EyeDetail | None = None
+    left_detail: EyeDetail | None = None
 
     def vector(self, eye: str = "both", position: bool = True) -> np.ndarray:
         """Model input: iris offsets (mean of both eyes, or one eye) and head pose (degrees /
@@ -85,6 +127,59 @@ class GazeFeatures:
         if position:
             values += [self.face_x - 0.5, self.face_y - 0.5, self.face_scale * 5]
         return np.array(values, dtype=float)
+
+
+def _detail(
+    lm: np.ndarray,
+    corners: tuple[int, int, int],
+    lids: tuple[tuple[int, int], ...],
+    ring: tuple[int, ...],
+    image_aspect: float,
+    look: tuple[float, float],
+) -> EyeDetail | None:
+    """Eye details in an isotropic image frame (y converted from image heights to widths)."""
+    if lm.shape[0] <= max(ring):
+        return None
+    outer, inner, iris = corners
+    pt = lm[:, :2].astype(float) * np.array([1.0, image_aspect])
+    a, b = pt[outer], pt[inner]
+    width = float(np.linalg.norm(b - a))
+    if width < 1e-6:
+        return None
+    unit = (b - a) / width
+    normal = np.array([-unit[1], unit[0]])
+    if normal[1] < 0:
+        normal = -normal
+    centre = pt[iris]
+    corner_v = float(np.dot(centre - (a + b) / 2, normal)) / width
+    aperture = float(np.mean([np.dot(pt[lo] - pt[up], normal) for up, lo in lids])) / width
+    radius = float(np.mean([np.linalg.norm(pt[i] - centre) for i in ring])) / width
+    return EyeDetail(corner_v, aperture, radius, look[0], look[1])
+
+
+def _details(
+    face: FaceObservation, image_aspect: float
+) -> tuple[EyeDetail | None, EyeDetail | None]:
+    shapes = face.blendshapes
+    if "eyeLookDownRight" in shapes:
+
+        def g(name: str) -> float:
+            return float(shapes.get(name, 0.0))
+
+        look_r = (
+            g("eyeLookInRight") - g("eyeLookOutRight"),
+            g("eyeLookDownRight") - g("eyeLookUpRight"),
+        )
+        look_l = (
+            g("eyeLookOutLeft") - g("eyeLookInLeft"),
+            g("eyeLookDownLeft") - g("eyeLookUpLeft"),
+        )
+    else:
+        look_r = look_l = (math.nan, math.nan)
+    lm = face.landmarks
+    right = _detail(lm, (R_OUTER, R_INNER, R_IRIS), R_LIDS, R_RING, image_aspect, look_r)
+    left = _detail(lm, (L_OUTER, L_INNER, L_IRIS), L_LIDS, L_RING, image_aspect, look_l)
+    return right, left
 
 
 def extract(face: FaceObservation | None, image_aspect: float = 9 / 16) -> GazeFeatures | None:
@@ -109,6 +204,7 @@ def extract(face: FaceObservation | None, image_aspect: float = 9 / 16) -> GazeF
         or abs(r.offset_v - left.offset_v) > MAX_EYE_DISAGREEMENT
     ):
         reason = Reason.DISAGREE
+    right_detail, left_detail = _details(face, image_aspect)
     return GazeFeatures(
         right=EyeFeatures(r.offset_h, r.offset_v, r.openness),
         left=EyeFeatures(left.offset_h, left.offset_v, left.openness),
@@ -122,12 +218,34 @@ def extract(face: FaceObservation | None, image_aspect: float = 9 / 16) -> GazeF
         reason=reason,
         estimate=estimate,
         image_aspect=image_aspect,
+        right_detail=right_detail,
+        left_detail=left_detail,
     )
+
+
+def _round(value: float, digits: int = 4) -> float | None:
+    return None if math.isnan(value) else round(value, digits)
+
+
+def _detail_list(d: EyeDetail) -> list:
+    return [
+        _round(d.corner_v),
+        _round(d.aperture),
+        _round(d.iris_radius),
+        _round(d.look_h),
+        _round(d.look_v),
+    ]
+
+
+def _detail_from(values: list | None) -> EyeDetail | None:
+    if not values:
+        return None
+    return EyeDetail(*[math.nan if v is None else float(v) for v in values])
 
 
 def to_dict(f: GazeFeatures) -> dict:
     """Plain numbers for a local diagnostic recording (no landmarks, no images)."""
-    return {
+    out = {
         "r": [round(f.right.offset_h, 4), round(f.right.offset_v, 4), round(f.right.openness, 3)],
         "l": [round(f.left.offset_h, 4), round(f.left.offset_v, 4), round(f.left.openness, 3)],
         "pose": [round(f.yaw, 2), round(f.pitch, 2), round(f.roll, 2)],
@@ -136,6 +254,10 @@ def to_dict(f: GazeFeatures) -> dict:
         "valid": f.valid,
         "reason": f.reason,
     }
+    if f.right_detail is not None and f.left_detail is not None:
+        out["rd"] = _detail_list(f.right_detail)
+        out["ld"] = _detail_list(f.left_detail)
+    return out
 
 
 def from_dict(d: dict) -> GazeFeatures:
@@ -151,4 +273,6 @@ def from_dict(d: dict) -> GazeFeatures:
         valid=bool(d["valid"]),
         reason=str(d["reason"]),
         image_aspect=float(d.get("aspect", 9 / 16)),
+        right_detail=_detail_from(d.get("rd")),
+        left_detail=_detail_from(d.get("ld")),
     )

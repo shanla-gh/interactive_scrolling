@@ -287,3 +287,45 @@ class HeadSmoother:
         self._last_t = t
         yaw, pitch, roll, fx, fy, scale = self._state
         return replace(f, yaw=yaw, pitch=pitch, roll=roll, face_x=fx, face_y=fy, face_scale=scale)
+
+
+@dataclass
+class ConfirmedOneEuroFilter(OneEuroFilter):
+    """Gaze Engine 2.0 filter (Brief 012): One Euro smoothing with one-sample outlier
+    confirmation.
+
+    On the Director's recordings the Brief 011 fixation filter added about 60-90 ms to every
+    gaze transition, while the per-observation noise was smaller than in the simulation; One
+    Euro smoothing added almost no delay. A sample further than ``jump_px`` from the current
+    point is held back until the next sample confirms it (lies within ``jump_px`` of it): a
+    real saccade then restarts the filter at the new place one observation later, a single
+    landmark glitch (a blink frame, a mis-detected iris) is dropped and never moves the point.
+    """
+
+    jump_px: float = 250.0
+    name: str = "confirmed One Euro"
+    _pending: Point | None = field(default=None, init=False)
+
+    def _reset(self) -> None:
+        super()._reset()
+        self._pending = None
+
+    def _step(self, dt: float, point: Point) -> Point:
+        if self._x is not None and math.dist(point, self._x) > self.jump_px:
+            pending = self._pending
+            if pending is not None and math.dist(point, pending) <= self.jump_px:
+                super()._reset()
+                self._pending = None
+                return super()._step(dt, ((point[0] + pending[0]) / 2, (point[1] + pending[1]) / 2))
+            self._pending = point
+            return self._x
+        self._pending = None
+        return super()._step(dt, point)
+
+
+def engine2_filter() -> OneEuroFilter:
+    """Gaze Engine 2.0 filter (Brief 012): One Euro smoothing. On the Director's recordings it
+    lowered the jitter of held dots like the Brief 011 fixation filter but added no measurable
+    delay to gaze transitions (the fixation filter added 60-80 ms, the confirmed variant 65-80
+    ms); blinks and out-of-range inputs are removed before the filter."""
+    return OneEuroFilter(min_cutoff=0.6, beta=0.01)

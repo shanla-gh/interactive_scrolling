@@ -352,8 +352,13 @@ class PhysicalModel:
         )
 
 
-def model_from_dict(data: dict) -> RidgeModel | PhysicalModel:
+def model_from_dict(data: dict):  # type: ignore[no-untyped-def]
+    """A saved model: ``axis`` (Gaze Engine 2.0), ``ridge`` or ``physical`` (Brief 011)."""
     kind = data.get("kind")
+    if kind == "axis":
+        from interactive_scrolling.gaze.axis_model import AxisModel
+
+        return AxisModel.from_dict(data)
     if kind == "ridge":
         return RidgeModel.from_dict(data)
     if kind == "physical":

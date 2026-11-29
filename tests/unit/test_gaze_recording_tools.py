@@ -75,8 +75,10 @@ def test_protocol_covers_the_requested_conditions() -> None:
         "calibration",
         "calibration_sweep",
         "evaluation",
+        "short",
         "corners",
         "transitions",
+        "transitions_vertical",
         "head_moves_eyes_fixed",
         "blinks",
         "look_away",
@@ -87,14 +89,20 @@ def test_protocol_covers_the_requested_conditions() -> None:
 
 
 def test_evaluator_scores_every_condition_on_a_synthetic_recording() -> None:
-    report = ev.evaluate(synthetic_recording())
-    physical = report["models"]["physical ray"]
-    assert physical["evaluation"]["fixation"]["median_px"] < 300
-    assert physical["blinks"]["closed_share"] > 0.2
-    assert physical["look_away"]["on_screen_share"] < 0.5
-    assert physical["transitions"]["reached_share"] > 0
-    assert physical["head_moves_eyes_fixed"]["median_px"] is not None
-    assert set(report["models"]) == {"physical ray", "affine"}
+    data = synthetic_recording()
+    data["short_rect"] = [0, 0, 1920, 1080]
+    report = ev.evaluate(data)
+    assert set(report["models"]) == {ev.BRIEF011, ev.ENGINE2}
+    engine2 = report["models"][ev.ENGINE2]
+    assert engine2["evaluation"]["fixation"]["median_px"] < 300
+    assert engine2["evaluation"]["per_sample"]["coverage"] > 0.8
+    assert "vertical_thirds" in engine2["evaluation"]["fixation"]
+    replay = engine2["engine_replay"]
+    assert replay["blinks"]["hidden_reasons"]  # closed eyes are never shown
+    assert replay["look_away"]["shown_share"] < 0.6
+    assert replay["transitions"]["shown_share"] > 0.5
+    assert engine2["short"]["video_samples"] > 0
+    assert engine2["inputs"]["x"] and engine2["inputs"]["y"]
 
 
 def test_the_recorder_steps_through_the_protocol_and_records_features(qtbot, monkeypatch) -> None:
@@ -112,17 +120,20 @@ def test_the_recorder_steps_through_the_protocol_and_records_features(qtbot, mon
         def read(self):  # type: ignore[no-untyped-def]
             return True, np.zeros((720, 1280, 3), dtype=np.uint8)
 
+        def set(self, *args) -> bool:  # type: ignore[no-untyped-def]
+            return True
+
         def release(self) -> None:
             pass
 
     class FakeTracker:
-        def __init__(self, *args) -> None:  # type: ignore[no-untyped-def]
+        def __init__(self, *args, **kwargs) -> None:  # type: ignore[no-untyped-def]
             pass
 
         def process(self, image, timestamp_ms):  # type: ignore[no-untyped-def]
             rec = state["recorder"]
-            _, _, target, _ = rec.steps[rec.index]
-            return sim.observe(target, Pose())
+            _, _, target, _ = rec.steps[max(0, rec.index)]
+            return sim.observe(target, Pose()) if target else None
 
         def close(self) -> None:
             pass
@@ -143,5 +154,6 @@ def test_the_recorder_steps_through_the_protocol_and_records_features(qtbot, mon
     segments = {s["segment"] for s in recorder.samples}
     assert {"calibration", "evaluation", "look_away", "distance_near"} <= segments
     assert not recorder.aborted
+    assert all("brightness" in s and "features_hi" in s for s in recorder.samples)
     with_face = [s for s in recorder.samples if s["features"] is not None]
     assert with_face and all("image" not in s and "landmarks" not in s for s in recorder.samples)

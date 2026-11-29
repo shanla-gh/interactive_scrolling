@@ -18,6 +18,7 @@ import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from interactive_scrolling.gaze.axis_model import AxisModel
 from interactive_scrolling.gaze.features import GazeFeatures
 from interactive_scrolling.gaze.models import PhysicalModel, RidgeModel, model_from_dict
 
@@ -53,7 +54,7 @@ class CameraInfo:
 
 @dataclass
 class Calibration:
-    model: PhysicalModel | RidgeModel
+    model: AxisModel | PhysicalModel | RidgeModel
     screen: ScreenInfo
     camera: CameraInfo
     created: str

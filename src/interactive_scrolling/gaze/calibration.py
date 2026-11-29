@@ -38,7 +38,27 @@ EVALUATION_POINTS: tuple[tuple[float, float], ...] = (
     (0.15, 0.85),
     (0.85, 0.85),
 )
-"""Intermediate, edge-near and corner-near points, none of them a calibration point."""
+"""Intermediate, edge-near and corner-near points, none of them a Brief 011 calibration point."""
+
+EDGE_MIDPOINTS: tuple[tuple[float, float], ...] = ((0.5, 0.2), (0.5, 0.8), (0.2, 0.5), (0.8, 0.5))
+CALIBRATION_POINTS_2: tuple[tuple[float, float], ...] = CALIBRATION_POINTS + EDGE_MIDPOINTS
+"""Calibration 2.0 (Brief 012): the 9-dot grid plus four edge midpoints, shown in a shuffled
+order after a lead-in. Reasons (CALIBRATION_BENCHMARK_012.md): with 9 dots one bad dot changed
+the fitted model a lot on the Director's recordings (leaving out the first dot moved the
+horizontal evaluation error from 56 to 105 px), five vertical levels support the weak vertical
+axis, and the shuffled order keeps a slow posture change from looking like a gaze change.
+Re-using the recorded dots as a stand-in for a 13-dot calibration was inconclusive (better in
+one development session, worse in the other), so the benefit still has to be confirmed on
+recordings made with this protocol."""
+ACCURACY_POINTS: tuple[tuple[float, float], ...] = tuple(
+    p for p in EVALUATION_POINTS if p not in EDGE_MIDPOINTS
+)
+"""Accuracy-check screen points (Brief 012): the Brief 011 evaluation points that are not
+Calibration 2.0 dots."""
+LEAD_IN_S = 2.0
+"""Calibration 2.0 starts with the instruction alone, before the first dot. In the Director's
+recordings the user was still reading the instruction line at the top of the screen during the
+first dot, so its samples pointed at the text instead of the dot."""
 
 
 def video_grid(
@@ -69,6 +89,12 @@ MIN_SAMPLES_PER_TARGET = 4
 MIN_TARGETS = 7
 """Calibration needs clean samples at 7 of the 9 targets (a target with fewer than 4 clean
 samples is left out)."""
+MIN_TARGET_SHARE = 0.75
+"""Calibration 2.0: clean samples at three quarters of the dots (10 of 13)."""
+
+
+def min_targets(dots: int) -> int:
+    return MIN_TARGETS if dots <= 9 else math.ceil(MIN_TARGET_SHARE * dots)
 
 
 @dataclass(frozen=True)
@@ -190,8 +216,15 @@ def metrics(
     diagonal = math.hypot(w, h)
     cell = np.array([w / 3, h / 3])
     region = np.all(np.clip(p // cell, 0, 2) == np.clip(t // cell, 0, 2), axis=1)
+    rows = np.clip(p[:, 1] // cell[1], 0, 2) == np.clip(t[:, 1] // cell[1], 0, 2)
+    dx, dy = p[:, 0] - t[:, 0], p[:, 1] - t[:, 1]
     out.update(
         {
+            "x_median_abs_px": round(float(np.median(np.abs(dx))), 1),
+            "y_median_abs_px": round(float(np.median(np.abs(dy))), 1),
+            "x_bias_px": round(float(np.median(dx)), 1),
+            "y_bias_px": round(float(np.median(dy)), 1),
+            "vertical_thirds_accuracy": round(float(rows.mean()), 3),
             "median_px": round(float(np.median(err)), 1),
             "mean_px": round(float(np.mean(err)), 1),
             "p90_px": round(float(np.percentile(err, 90)), 1),
@@ -217,6 +250,8 @@ def metrics(
             pv = np.clip((p[truth_in] - origin) // vcell, 0, 2)
             tv = np.clip((t[truth_in] - origin) // vcell, 0, 2)
             out["video_region_3x3_accuracy"] = round(float(np.all(pv == tv, axis=1).mean()), 3)
+            out["video_vertical_thirds_accuracy"] = round(float((pv[:, 1] == tv[:, 1]).mean()), 3)
+            out["video_samples"] = int(truth_in.sum())
     return out
 
 
@@ -228,3 +263,97 @@ def quality_label(evaluation_median_share: float | None, cv_median_share: float)
     if share <= 0.12:
         return "usable for broad regions"
     return "poor - recalibrate"
+
+
+# ----------------------------------------------------------------- Calibration 2.0 feedback
+
+
+class Feedback:
+    """Plain-language calibration results (Brief 012, CP 80.3)."""
+
+    GOOD = "Good calibration"
+    LIMITED = "Limited calibration: broad regions only"
+    RECALIBRATE = "Recalibration recommended"
+    INSUFFICIENT = "Insufficient usable samples"
+    HEAD_MOVED = "Excessive head movement"
+    LIGHTING = "Lighting problem"
+    PLACEMENT = "Camera placement problem"
+
+
+ADVICE = {
+    Feedback.INSUFFICIENT: "Too few camera frames showed both eyes open; make sure your face is "
+    "fully visible and evenly lit, then calibrate again.",
+    Feedback.HEAD_MOVED: "Your head moved between the dots. Sit comfortably, keep your head "
+    "still and follow the dots with your eyes only.",
+    Feedback.LIGHTING: "Many frames were rejected or the eye positions were unsteady, which "
+    "usually means too little or uneven light on your face.",
+    Feedback.PLACEMENT: "The camera sees your face from a steep angle or from far away; place it "
+    "centred at the top of the screen, about an arm's length from you.",
+}
+HEAD_SCALE_RANGE = 0.15
+"""Relative change of the face scale between calibration dots (leaning in or back)."""
+HEAD_POSITION_RANGE = 0.06
+"""Change of the face position between dots (share of the camera image)."""
+HEAD_ANGLE_RANGE = 12.0
+"""Change of head yaw or pitch between dots (degrees)."""
+UNUSABLE_SHARE = 0.3
+NOISY_OFFSET = 0.02
+"""Median within-dot standard deviation of the iris offset (eye widths) above which the eye
+positions are called unsteady (Director's recordings: 0.002-0.02 in normal light)."""
+PLACEMENT_ANGLE = 22.0
+PLACEMENT_MIN_SCALE = 0.055
+
+
+def assess(samples: Sequence[Sample], cv_share: float | None) -> tuple[str, list[str]]:
+    """The main calibration result and any specific problems found, from the calibration
+    samples themselves (dots only, without the head sweep) and the cross-validated error as a
+    share of the screen diagonal. Every problem is a measured threshold above, never a guess."""
+    problems: list[str] = []
+    total = len(samples)
+    usable = [s for s in samples if s.features is not None and s.features.valid]
+    if total and 1 - len(usable) / total > UNUSABLE_SHARE:
+        problems.append(Feedback.LIGHTING)
+    by_dot: dict[int, list[GazeFeatures]] = {}
+    for s in usable:
+        assert s.features is not None
+        by_dot.setdefault(s.target, []).append(s.features)
+    if len(by_dot) >= 3:
+        med = np.array(
+            [
+                np.median(
+                    [[f.face_scale, f.face_x, f.face_y, f.yaw, f.pitch] for f in feats], axis=0
+                )
+                for feats in by_dot.values()
+            ]
+        )
+        scale_range = float(np.ptp(med[:, 0])) / max(1e-6, float(np.median(med[:, 0])))
+        position_range = max(float(np.ptp(med[:, 1])), float(np.ptp(med[:, 2])))
+        angle_range = max(float(np.ptp(med[:, 3])), float(np.ptp(med[:, 4])))
+        if (
+            scale_range > HEAD_SCALE_RANGE
+            or position_range > HEAD_POSITION_RANGE
+            or angle_range > HEAD_ANGLE_RANGE
+        ):
+            problems.append(Feedback.HEAD_MOVED)
+        spreads = [
+            float(np.std([(f.right.offset_h + f.left.offset_h) / 2 for f in feats]))
+            for feats in by_dot.values()
+            if len(feats) >= 3
+        ]
+        noise = float(np.median(spreads)) if spreads else 0.0
+        if noise > NOISY_OFFSET and Feedback.LIGHTING not in problems:
+            problems.append(Feedback.LIGHTING)
+        typical = np.median(med, axis=0)
+        if (
+            abs(typical[3]) > PLACEMENT_ANGLE
+            or abs(typical[4]) > PLACEMENT_ANGLE
+            or typical[0] < PLACEMENT_MIN_SCALE
+        ):
+            problems.append(Feedback.PLACEMENT)
+    if cv_share is None:
+        return Feedback.INSUFFICIENT, problems
+    if cv_share <= 0.06 and not problems:
+        return Feedback.GOOD, problems
+    if cv_share <= 0.12:
+        return Feedback.LIMITED, problems
+    return Feedback.RECALIBRATE, problems

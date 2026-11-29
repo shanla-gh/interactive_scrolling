@@ -65,12 +65,15 @@ def run(window: TargetWindow, clock: Clock, state: dict) -> None:
 def test_target_window_counts_each_face_result_once_and_is_passive(qtbot) -> None:
     clock = Clock()
     state = {"ts": 0}
+    points = calibration_points(1920, 1080)
+    assert len(points) == 13  # Calibration 2.0
     window = TargetWindow(
         lambda: (state["ts"], None),
-        calibration_points(1920, 1080),
+        points,
         "Calibration",
         sweep=True,
         clock=clock,
+        sweep_group=len(points),
     )
     qtbot.addWidget(window)
     results: list[object] = []
@@ -81,7 +84,8 @@ def test_target_window_counts_each_face_result_once_and_is_passive(qtbot) -> Non
     assert isinstance(samples, list)
     per_target = sum(1 for s in samples if s.target == 0)
     assert 14 <= per_target <= 16  # (1.6 - 0.6 s) at 15 results per second
-    assert any(s.target == 9 for s in samples)  # the head-sweep step
+    assert any(s.target == 13 for s in samples)  # the head-sweep step
+    assert min(s.target for s in samples) == 0  # nothing recorded during the lead-in
     assert QCursor.pos() == cursor
 
 
@@ -97,10 +101,11 @@ def test_escape_cancels(qtbot) -> None:
 
 def test_accuracy_points_are_separate_and_include_the_video_grid() -> None:
     points, grid = accuracy_points(1920, 1080, (660, 7, 600, 1066))
-    assert len(points) == len(cal.EVALUATION_POINTS) + 9 and len(grid) == 9
+    assert len(points) == len(cal.ACCURACY_POINTS) + 9 and len(grid) == 9
     calibration = set(calibration_points(1920, 1080))
     assert not calibration & set(points)
-    assert not set(cal.EVALUATION_POINTS) & set(cal.CALIBRATION_POINTS)
+    assert not set(cal.ACCURACY_POINTS) & set(cal.CALIBRATION_POINTS_2)
+    assert len(cal.ACCURACY_POINTS) == 8
 
 
 def _synthetic_session():  # type: ignore[no-untyped-def]
@@ -123,7 +128,9 @@ def _synthetic_session():  # type: ignore[no-untyped-def]
             for i in range(40):
                 phase = 2 * math.pi * i / 40
                 pose = Pose(head_x_cm=5 * math.sin(phase), yaw_deg=10 * math.sin(phase + 1))
-                out.append(cal.Sample(9, centre, extract(sim.observe(centre, pose), aspect)))
+                out.append(
+                    cal.Sample(len(points), centre, extract(sim.observe(centre, pose), aspect))
+                )
         return out
 
     calibration = collect(calibration_points(1920, 1080), lambda i: i, sweep=True)
@@ -138,7 +145,10 @@ def test_calibration_and_accuracy_check_on_synthetic_observations() -> None:
     calibration, summary = fit_calibration(
         calibration_samples, SCREEN, store.CameraInfo(0, 1280, 720)
     )
-    assert summary["targets"] == 9 and summary["head_sweep_samples"] > 0
+    assert summary["targets"] == 13
+    assert summary["head_sweep_samples"] > 0
+    assert summary["engine"] == 2
+    assert summary["quality"] in vars(cal.Feedback).values()
     evaluation = evaluate(calibration, check_samples, SCREEN, grid, (660, 7, 600, 1066))
     assert evaluation["fixation"]["median_px"] < 250
     assert "video_grid" in evaluation and evaluation["tracking_availability"] > 0.8
