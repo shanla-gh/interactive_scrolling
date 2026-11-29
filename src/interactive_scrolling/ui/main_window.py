@@ -82,6 +82,7 @@ from interactive_scrolling.ui.session_panel import (
     short_duration,
 )
 from interactive_scrolling.ui.settings_window import CameraSettingsForm, SettingsWindow
+from interactive_scrolling.ui.sliding_toggle import theme_toggle
 from interactive_scrolling.ui.theme import ElidedLabel, repolish
 from interactive_scrolling.ui.together import TogetherPanel
 from interactive_scrolling.ui.tray import TrayController
@@ -445,9 +446,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.status_pill)
         layout.addStretch(1)
 
-        self.theme_control = SegmentedControl(list(THEMES))
-        self.theme_control.setAccessibleName("Theme")
-        self.theme_control.set_value(self.services.user_settings.appearance.theme)
+        # Brief 012: the Director-approved sliding toggle, Black - Gray - White.
+        self.theme_control = theme_toggle()
+        self.theme_control.set_value(self.services.user_settings.appearance.theme, animate=False)
         self.theme_control.selected.connect(lambda name: self.set_theme(str(name)))
         layout.addWidget(self.theme_control)
         layout.addSpacing(4)

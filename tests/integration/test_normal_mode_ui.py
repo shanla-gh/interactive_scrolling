@@ -48,14 +48,12 @@ def test_top_bar_holds_only_the_essentials(qtbot) -> None:
     bar = window.start_button.parentWidget()
     buttons = sorted(b.text() for b in bar.findChildren(type(window.start_button)))
     assert buttons == [
-        "Black",
         "Broadcast",
-        "Gray",
         "Settings",
         "Start camera",
         "Studio",
-        "White",
     ]
+    assert window.theme_control.parentWidget() is bar  # the theme is one sliding toggle
     # Camera device, resolution and scan live in Settings, not permanently on screen.
     assert window.camera_combo.window() is window.settings_window
     assert not window.settings_window.isVisible()
@@ -66,8 +64,8 @@ def test_theme_selector_sits_left_of_the_mode_selector(qtbot) -> None:
     layout = window._top_bar.layout()
     index = [layout.indexOf(w) for w in (window.theme_control, window.mode_control)]
     assert index[0] < index[1]
-    assert window.theme_control.objectName() == "segmented"
-    assert len(window.theme_control.buttons) == 3
+    # Brief 012: one sliding toggle, Black - Gray - White from left to right.
+    assert window.theme_control.keys == ["black", "gray", "white"]
     assert window.mode_control.objectName() == "segmented"
 
 
@@ -195,7 +193,7 @@ def test_runtime_theme_switch_touches_nothing_else(qtbot) -> None:
             window.session_panel.expanded,
         )
         for name in ("white", "gray", "black", "white"):
-            window.theme_control.buttons[name].click()
+            window.theme_control.select(name)
             assert theme.tokens().name == name
             assert services.user_settings.appearance.theme == name
         after = (
@@ -208,9 +206,9 @@ def test_runtime_theme_switch_touches_nothing_else(qtbot) -> None:
         assert before == after
         assert "#f6f7f8" in window.styleSheet()  # the White background
         window.open_settings("appearance")
-        assert window.settings_window.theme.buttons["white"].isChecked()
-        window.settings_window.theme.buttons["gray"].click()
-        assert window.theme_control.buttons["gray"].isChecked()
+        assert window.settings_window.theme.value == "white"
+        window.settings_window.theme.select("gray")
+        assert window.theme_control.value == "gray"
     finally:
         reset_theme()
 
@@ -221,7 +219,7 @@ def test_saved_theme_is_applied_at_start(qtbot) -> None:
     try:
         window = make_window(qtbot, services)
         assert theme.tokens().name == "gray"
-        assert window.theme_control.buttons["gray"].isChecked()
+        assert window.theme_control.value == "gray"
     finally:
         reset_theme()
 

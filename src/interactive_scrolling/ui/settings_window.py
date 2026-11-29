@@ -58,8 +58,8 @@ from interactive_scrolling.config.settings import (
     TogetherSettings,
     WellbeingSettings,
 )
-from interactive_scrolling.ui.control_bar import SegmentedControl
 from interactive_scrolling.ui.settings_dialog import GestureSettingsDialog
+from interactive_scrolling.ui.sliding_toggle import theme_toggle
 from interactive_scrolling.ui.youtube_panel import EXTENSION_DIR
 from interactive_scrolling.visualization.clown import MAX_MAKEUP_OPACITY, MIN_MAKEUP_OPACITY
 
@@ -81,8 +81,8 @@ PAGES: tuple[tuple[str, str], ...] = (
 )
 THEME_OPTIONS = (
     ("black", "Black", "Dark theme"),
-    ("white", "White", "Light theme"),
     ("gray", "Gray", "Neutral gray theme"),
+    ("white", "White", "Light theme"),
 )
 FRAME_RATES = (15, 30, 60)
 BROADCAST_LAYERS = (
@@ -452,13 +452,13 @@ class SettingsWindow(QDialog):
         )
         w = self.window_
         layout = page.section("Theme")
-        self.theme = SegmentedControl(list(THEME_OPTIONS))
+        self.theme = theme_toggle()
         self.theme.selected.connect(lambda name: w.set_theme(str(name)))
         row = QHBoxLayout()
         row.addWidget(self.theme)
         row.addStretch(1)
         layout.addLayout(row)
-        layout.addWidget(hint("The same choice as Black | White | Gray in the top bar.", True))
+        layout.addWidget(hint("The same switch as in the top bar: Black, Gray or White.", True))
 
         layout = page.section("Workspace")
         self.session_expanded = QCheckBox("Show the Your session panel (otherwise a narrow strip)")
@@ -489,7 +489,7 @@ class SettingsWindow(QDialog):
         def load() -> None:
             a = self.user.appearance
             with QSignalBlocker(self.theme):
-                self.theme.set_value(a.theme)
+                self.theme.set_value(a.theme, animate=False)
             set_checked(self.session_expanded, a.session_panel_expanded)
             set_checked(self.console_expanded, a.console_expanded)
             set_checked(self.focus, a.focus_view)
