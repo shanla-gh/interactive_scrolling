@@ -40,6 +40,7 @@ from interactive_scrolling.gestures.recognizers import (
     FIST,
     HAND,
     PALM,
+    STOP_MAX_DRIFT_PALMS,
     DirectionalSwipeRecognizer,
     HandSample,
     RecognizerOptions,
@@ -66,6 +67,9 @@ from interactive_scrolling.gestures.types import (
 from interactive_scrolling.motion.analyzer import HandMotion, MotionFrame
 from interactive_scrolling.vision.landmarks import Handedness, TrackingResult
 
+STATIC_LOSS_REARM_S = 1.0
+"""Brief 012: a hand lost for less than this after a confirmed static pose (stop / half-heart)
+must show the release before that pose can fire again."""
 MIN_HANDEDNESS_SCORE = 0.7
 """Below this score the handedness of a hand is not trusted for LEFT/RIGHT selection."""
 MIN_HAND_SEPARATION_PALMS = 1.2
@@ -149,6 +153,7 @@ class GestureEngine:
             s,
             options=o,
             describe=unmet_stop_conditions,
+            max_drift_palms=STOP_MAX_DRIFT_PALMS,
         )
         self._apply_enabled()
 
@@ -370,8 +375,19 @@ class GestureEngine:
         # the hand ineligible through the smoothed label.
         if hand.track_id != self._control_track or hand.reset:
             rejection = self._cancel_all(ts, "control hand changed", RejectCode.HAND_CHANGED)
+            # Brief 012: a static pose that already fired and was not released stays waiting
+            # for its release across a short tracking loss - a palm held up through a dropout
+            # must not toggle playback a second time. After a longer absence the next
+            # presentation counts as new.
+            gap_s = (ts - self._last_seen_ns) / NS_PER_S if self._last_seen_ns is not None else None
             for recognizer in self._all():
-                recognizer.reset(rearm=isinstance(recognizer, DirectionalSwipeRecognizer))
+                fired = isinstance(recognizer, StaticPoseRecognizer) and recognizer.phase in (
+                    GesturePhase.CONFIRMED,
+                    GesturePhase.COOLDOWN,
+                    GesturePhase.REARMING,
+                )
+                keep = fired and gap_s is not None and gap_s < STATIC_LOSS_REARM_S
+                recognizer.reset(rearm=isinstance(recognizer, DirectionalSwipeRecognizer) or keep)
             self._control_track = hand.track_id
         handedness = self.handedness_of(hand.track_id)
 

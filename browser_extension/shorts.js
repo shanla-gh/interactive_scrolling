@@ -73,6 +73,13 @@
     return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), vw, vh };
   }
 
+  // Brief 012: every play / pause of any video on the page increments this, so the app can
+  // order a state report against a command result (which of the two is newer). It starts at
+  // the page's load time (ms), so it also keeps growing across a reload of the tab.
+  let playbackSeq = Date.now();
+  document.addEventListener("play", () => { playbackSeq += 1; }, true);
+  document.addEventListener("pause", () => { playbackSeq += 1; }, true);
+
   function readState() {
     const id = videoIdFromLocation();
     const video = id ? activeVideo() : null;
@@ -86,6 +93,7 @@
       // site), so actions wait for HAVE_CURRENT_DATA.
       video_ready: video !== null && video.readyState >= 2,
       paused: video ? video.paused : null,
+      playback_seq: playbackSeq,
       liked: like ? like.getAttribute("aria-pressed") === "true" : null,
       signed_in: id ? signedIn() : null,
       can_previous: id ? navigationAvailable("up") : null,
@@ -199,29 +207,49 @@
     return result("unknown", "like state did not confirm within the time limit");
   }
 
-  async function togglePlayback(timeoutMs) {
+  function adShowing(video) {
+    // YouTube marks its player while an advertisement plays; playback is not ours to change.
+    const player = video.closest(".html5-video-player");
+    return !!player && player.classList.contains("ad-showing");
+  }
+
+  async function togglePlayback(timeoutMs, expectPaused) {
     const video = activeVideo();
     if (!video) return result("rejected", "no active video");
+    if (adShowing(video)) return result("rejected", "an advertisement is playing");
     const wasPaused = video.paused;
+    if (typeof expectPaused === "boolean" && wasPaused !== expectPaused) {
+      // Brief 012: the command was decided on a state that no longer holds (a duplicate or
+      // delayed command, or the user changed it): do nothing rather than toggle back.
+      return result("no_change", wasPaused ? "already paused" : "already playing", {
+        paused: wasPaused,
+        playback_seq: playbackSeq,
+      });
+    }
     try {
       if (wasPaused) await video.play();
       else video.pause();
     } catch (error) {
       return result("failed", `the browser blocked playback (${error && error.name})`);
     }
+    const seqBefore = playbackSeq;
     const flipped = await waitFor(() => video.paused !== wasPaused, timeoutMs);
-    if (flipped) return result("succeeded", "", { paused: video.paused });
-    return result("failed", "playback state did not change", { paused: video.paused });
+    if (flipped) {
+      // The play / pause event follows the state change; report the counter after it.
+      await waitFor(() => playbackSeq > seqBefore, 300, 10);
+      return result("succeeded", "", { paused: video.paused, playback_seq: playbackSeq });
+    }
+    return result("failed", "playback state did not change", { paused: video.paused, playback_seq: playbackSeq });
   }
 
   const ACTIONS = {
     next_short: (t) => navigate("down", t),
     previous_short: (t) => navigate("up", t),
     like_short: (t) => like(t),
-    toggle_playback: (t) => togglePlayback(t),
+    toggle_playback: (t, o) => togglePlayback(t, o.expectPaused),
   };
 
-  async function perform(action, expectedVideoId, timeoutMs) {
+  async function perform(action, expectedVideoId, timeoutMs, options) {
     const handler = ACTIONS[action];
     if (!handler) return result("rejected", "unsupported action");
     const state = readState();
@@ -234,7 +262,7 @@
     if (action !== "like_short" && !navigation && !state.video_ready) {
       return result("rejected", "the Short is still loading");
     }
-    return handler(Math.max(200, Math.min(timeoutMs || 2500, 5000)));
+    return handler(Math.max(200, Math.min(timeoutMs || 2500, 5000)), options || {});
   }
 
   globalThis.InteractiveScrollingShorts = { readState, perform, videoIdFromLocation };

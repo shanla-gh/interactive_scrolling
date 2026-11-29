@@ -158,6 +158,11 @@ below 24 (finger flicks) and 9 (whole hand)."""
 STATIC_WINDOW_S = 0.3
 STATIC_MAX_DRIFT_PALMS = 0.25
 """``static_still="window"``: the palm may drift at most this far within ``STATIC_WINDOW_S``."""
+STOP_MAX_DRIFT_PALMS = 0.35
+"""Brief 012: the open palm (Play/Pause) may drift this far. In the Director's own sessions 37
+open-palm holds were cancelled with a measured drift; 34 of them (92 %) were within 0.35 palms
+(median 0.29), so a second palm to resume playback was often not recognized ("it only
+pauses"). The half-heart keeps ``STATIC_MAX_DRIFT_PALMS``."""
 
 Vector = tuple[float, float]
 
@@ -1239,8 +1244,10 @@ class StaticPoseRecognizer:
         settings: GestureSettings,
         options: RecognizerOptions | None = None,
         describe: Callable[[HandPose], tuple[str, ...]] | None = None,
+        max_drift_palms: float = STATIC_MAX_DRIFT_PALMS,
     ) -> None:
         self.gesture = gesture
+        self.max_drift_palms = max_drift_palms
         self.pose_ok = pose_ok
         self.hold_s = hold_s
         self.settings = settings
@@ -1286,7 +1293,7 @@ class StaticPoseRecognizer:
             return speed <= self.settings.static_max_speed_palms_s, speed
         self._drift.add(sample.timestamp_ns, sample.palm)
         drift = self._drift.drift_px() / sample.frame_scale_px
-        return drift <= STATIC_MAX_DRIFT_PALMS, drift
+        return drift <= self.max_drift_palms, drift
 
     def update(self, sample: HandSample) -> Step:
         ts = sample.timestamp_ns
@@ -1327,7 +1334,7 @@ class StaticPoseRecognizer:
             limit = (
                 self.settings.static_max_speed_palms_s
                 if self.options.static_still == "velocity"
-                else STATIC_MAX_DRIFT_PALMS
+                else self.max_drift_palms
             )
             unit = "palms/s" if self.options.static_still == "velocity" else "palms"
             return self.cancel(

@@ -69,7 +69,7 @@ def test_valid_messages() -> None:
         "not json",
         "[]",
         msg(type="eval", code="alert(1)"),
-        msg(type="hello", protocol=4, token="x" * 20, browser="edge"),
+        msg(type="hello", protocol=5, token="x" * 20, browser="edge"),
         msg(type="hello", protocol=True, token="x" * 20, browser="edge"),
         msg(type="result", id=RID, outcome="succeeded", tab_index_after=-1),
         msg(type="result", id=RID, outcome="succeeded", tab_count="3"),
@@ -91,6 +91,17 @@ def test_valid_messages() -> None:
 def test_invalid_messages_are_rejected(raw) -> None:
     with pytest.raises(ProtocolError):
         parse(raw)
+
+
+def test_expected_playback_state_travels_only_with_toggle_playback() -> None:
+    toggle = json.loads(
+        protocol.command_message(RID, "toggle_playback", "abcdefghijk", 3000, None, True)
+    )
+    assert toggle["expect_paused"] is True
+    nav = json.loads(protocol.command_message(RID, "next_short", "abcdefghijk", 3000, None, True))
+    assert "expect_paused" not in nav
+    plain = json.loads(protocol.command_message(RID, "toggle_playback", "abcdefghijk", 3000))
+    assert "expect_paused" not in plain
 
 
 def test_only_fixed_commands_can_be_built() -> None:

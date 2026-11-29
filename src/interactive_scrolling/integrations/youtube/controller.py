@@ -62,6 +62,9 @@ from interactive_scrolling.integrations.youtube.protocol import CommandResult, S
 log = logging.getLogger(__name__)
 
 CONTEXT_MAX_AGE_S = 5.0
+PLAYBACK_RESULT_S = 2.0
+"""Without a play / pause counter (extensions before protocol 4): a confirmed playback result
+counts as newer than the browser's state report for this long."""
 SHORTS_GRACE_S = 1.5
 """A Shorts page seen this recently makes its absence or loading state transient."""
 _OUTCOMES = {
@@ -128,6 +131,9 @@ class YouTubeShortsController:
         """Set by the UI: an Interactive Scrolling window is the active window. Together with
         an authorized live preview it routes Shorts commands to the previewed tab."""
         self._arriving: tuple[str, str, int] | None = None
+        self._playback: tuple[str, str, bool, int | None, int] | None = None
+        """(client id, video id, paused, page play/pause counter, time) of the last confirmed
+        playback command."""
         """(client id, video id, time) of the Short a confirmed navigation moved to, until the
         browser reports it."""
 
@@ -291,20 +297,57 @@ class YouTubeShortsController:
             return ActionResult(ActionStatus.REJECTED, reason)
         video_id = None
         tab_id = None
+        expect_paused = None
         if isinstance(found, _Target):
             client = found.client
             video_id = found.shorts.video_id
             tab_id = found.tab_id
+            if action is ActionType.TOGGLE_PLAYBACK:
+                # Brief 012: decide from the newest known playback state - this controller's
+                # own confirmed result when it is more recent than the browser's report - and
+                # send it along so the page toggles only from that state (never twice for one
+                # gesture, never back after a delayed or repeated command).
+                expect_paused = found.shorts.paused
+                last = self._playback
+                if last is not None and last[0] == client.client_id and last[1] == video_id:
+                    reported = found.shorts.playback_seq
+                    if reported is not None and last[3] is not None:
+                        newer = last[3] > reported  # the report predates our result
+                    else:
+                        newer = (self._clock() - last[4]) / 1e9 < PLAYBACK_RESULT_S
+                    if newer:
+                        expect_paused = last[2]
+                if expect_paused is None:
+                    return ActionResult(ActionStatus.REJECTED, "playback state unknown")
         else:
             client = found
         response = self.bridge.request(
-            client.client_id, request_id, action.value, video_id, timeout_s, tab_id
+            client.client_id,
+            request_id,
+            action.value,
+            video_id,
+            timeout_s,
+            tab_id,
+            expect_paused=expect_paused,
         )
         if isinstance(response, str):
             # No confirmation: the command may or may not have taken effect.
             return ActionResult(ActionStatus.UNKNOWN, response)
         if response.outcome == "succeeded" and response.video_id_after:
             self._arriving = (client.client_id, response.video_id_after, self._clock())
+        if (
+            action is ActionType.TOGGLE_PLAYBACK
+            and response.paused is not None
+            and video_id is not None
+            and response.outcome in ("succeeded", "no_change")
+        ):
+            self._playback = (
+                client.client_id,
+                video_id,
+                response.paused,
+                response.playback_seq,
+                self._clock(),
+            )
         return self._to_result(response)
 
     @staticmethod

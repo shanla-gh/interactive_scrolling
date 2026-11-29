@@ -6,6 +6,7 @@ and a short still moment before swipes can start, so scripted strokes begin at t
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -569,3 +570,43 @@ def test_hand_swipes_work_at_15_fps() -> None:
     """Brief 004 frame-rate check: hand movements stayed 8/8 at 15 fps on the recordings."""
     events, _ = run([swipe_down(distance=150, duration=0.35)], 2.0, fps=15.0)
     assert kinds(events) == ["INDEX_SWIPE_DOWN"]
+
+
+# ---------------------------------------------------------------------- Brief 012 palm lifecycle
+
+
+def test_palm_held_through_a_short_tracking_dropout_toggles_once() -> None:
+    """The hand is lost for half a second while the palm stays up: no second toggle."""
+
+    def position(t: float):  # type: ignore[no-untyped-def]
+        return None if 1.6 <= t < 2.1 else (640, 400)
+
+    events, _ = run([Hand(position, pose=lambda t: OPEN)], 4.5)
+    assert kinds(events) == ["STOP_GESTURE"]
+
+
+def test_released_and_presented_again_toggles_twice() -> None:
+    def pose(t: float):  # type: ignore[no-untyped-def]
+        return FIST if 1.5 <= t < 2.1 else OPEN
+
+    events, _ = run([Hand(still(640, 400), pose=pose)], 3.6)
+    assert kinds(events) == ["STOP_GESTURE", "STOP_GESTURE"]
+
+
+def test_palm_shown_again_after_the_hand_left_the_view_toggles_again() -> None:
+    def position(t: float):  # type: ignore[no-untyped-def]
+        return None if 1.5 <= t < 3.0 else (640, 400)
+
+    events, _ = run([Hand(position, pose=lambda t: OPEN)], 4.5)
+    assert kinds(events) == ["STOP_GESTURE", "STOP_GESTURE"]
+
+
+def test_slightly_unsteady_palm_is_still_recognized() -> None:
+    """Brief 012: the Director's resume attempts drifted 0.26-0.35 palms in 0.3 s."""
+
+    def wobble(t: float) -> tuple[float, float]:  # 0.16 palms around a point, 0.8 s per turn
+        a = 2 * math.pi * t / 0.8
+        return (640 + 16 * math.cos(a), 400 + 16 * math.sin(a))
+
+    events, _ = run([Hand(wobble, pose=lambda t: OPEN)], 2.5)
+    assert kinds(events) == ["STOP_GESTURE"]  # cancelled as "hand moving" before Brief 012

@@ -24,6 +24,7 @@
     }
     if (message.kind !== "command") return false;
     const { id, action, video_id: expected, timeout_ms: timeout } = message;
+    const options = { expectPaused: typeof message.expect_paused === "boolean" ? message.expect_paused : null };
     if (typeof id !== "string" || handled.has(id)) {
       sendResponse({ outcome: "rejected", reason: "duplicate command" });
       return false;
@@ -31,7 +32,7 @@
     handled.add(id);
     if (handled.size > 200) handled.delete(handled.values().next().value);
     shorts
-      .perform(action, expected, timeout)
+      .perform(action, expected, timeout, options)
       .then((res) => {
         sendResponse(res);
         report(true);

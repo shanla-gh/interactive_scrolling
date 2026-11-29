@@ -25,10 +25,13 @@
 //   preview tab (field tab_id), so gestures work while the desktop app is in front. Any
 //   other tab id is refused, and tab switching still needs the browser to be the active
 //   window. Stopping the preview revokes this.
+//
+// Playback (protocol 4): toggle_playback carries expect_paused, the state the app decided on;
+// the page changes nothing when the video is no longer in that state.
 "use strict";
 
 const DEFAULT_PORT = 47815;
-const PROTOCOL = 3;
+const PROTOCOL = 4;
 const SHORTS_ACTIONS = new Set(["next_short", "previous_short", "like_short", "toggle_playback"]);
 const TAB_ACTIONS = new Set(["next_browser_tab", "previous_browser_tab"]);
 
@@ -356,12 +359,14 @@ async function executeCommand(message) {
       action,
       video_id: videoId,
       timeout_ms: timeout,
+      expect_paused: typeof message.expect_paused === "boolean" ? message.expect_paused : null,
     });
     if (!response || typeof response.outcome !== "string") return reply("unknown", "no response from the page");
     reply(response.outcome, response.reason, {
       video_id_before: response.video_id_before || null,
       video_id_after: response.video_id_after || null,
       paused: typeof response.paused === "boolean" ? response.paused : null,
+      playback_seq: Number.isInteger(response.playback_seq) && response.playback_seq >= 0 ? response.playback_seq : null,
       liked: typeof response.liked === "boolean" ? response.liked : null,
     });
   } catch (error) {

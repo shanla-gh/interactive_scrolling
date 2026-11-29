@@ -22,8 +22,8 @@ import struct
 from dataclasses import dataclass
 from typing import Any
 
-PROTOCOL_VERSION = 3
-SUPPORTED_PROTOCOLS = frozenset({1, 2, 3})
+PROTOCOL_VERSION = 4
+SUPPORTED_PROTOCOLS = frozenset({1, 2, 3, 4})
 MAX_MESSAGE_BYTES = 16 * 1024
 MAX_PREVIEW_FRAME_BYTES = 1024 * 1024
 """One preview frame (a 640-pixel-high JPEG is typically 30-80 KB)."""
@@ -66,6 +66,9 @@ class ShortsTab:
     """A previous Short exists (``False`` at the first Short of a feed); ``None`` if unknown
     (extension versions before 0.4)."""
     can_next: bool | None = None
+    playback_seq: int | None = None
+    """Protocol 4: the page's load time in ms plus its count of play / pause events, so a
+    larger value is a newer playback state, also across a page reload."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +117,7 @@ class CommandResult:
     video_id_before: str | None = None
     video_id_after: str | None = None
     paused: bool | None = None
+    playback_seq: int | None = None
     liked: bool | None = None
     tab_index_before: int | None = None
     tab_index_after: int | None = None
@@ -145,6 +149,18 @@ def _optional_video_id(data: dict[str, Any], key: str) -> str | None:
     if value is None:
         return None
     _require(isinstance(value, str) and bool(_VIDEO_ID.match(value)), f"invalid {key}")
+    return value
+
+
+def _optional_counter(data: dict[str, Any], key: str) -> int | None:
+    """A non-negative counter below 2**53 (a JavaScript number that stays exact)."""
+    value = data.get(key)
+    if value is None:
+        return None
+    _require(
+        isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 2**53,
+        f"invalid {key}",
+    )
     return value
 
 
@@ -184,6 +200,7 @@ def _parse_shorts(shorts: Any) -> ShortsTab:
         signed_in=_optional_bool(shorts, "signed_in"),
         can_previous=_optional_bool(shorts, "can_previous"),
         can_next=_optional_bool(shorts, "can_next"),
+        playback_seq=_optional_counter(shorts, "playback_seq"),
     )
 
 
@@ -273,6 +290,7 @@ def parse(raw: str | bytes) -> Message:
             video_id_before=_optional_video_id(data, "video_id_before"),
             video_id_after=_optional_video_id(data, "video_id_after"),
             paused=_optional_bool(data, "paused"),
+            playback_seq=_optional_counter(data, "playback_seq"),
             liked=_optional_bool(data, "liked"),
             tab_index_before=_optional_index(data, "tab_index_before"),
             tab_index_after=_optional_index(data, "tab_index_after"),
@@ -289,9 +307,13 @@ def command_message(
     video_id: str | None,
     timeout_ms: int,
     tab_id: int | None = None,
+    expect_paused: bool | None = None,
 ) -> str:
     """A command for the extension. ``tab_id`` addresses the authorized preview tab (Shorts
-    commands only); the extension refuses any other tab."""
+    commands only); the extension refuses any other tab. ``expect_paused`` (protocol 4,
+    ``toggle_playback`` only): the playback state the command was decided on - the page changes
+    nothing and answers ``no_change`` when the video is no longer in that state (a duplicate or
+    delayed command, or the user changed it meanwhile), so one gesture toggles at most once."""
     if action not in COMMAND_ACTIONS:
         raise ProtocolError(f"unsupported action {action!r}")
     if not _REQUEST_ID.match(request_id):
@@ -308,6 +330,8 @@ def command_message(
     }
     if tab_id is not None:
         message["tab_id"] = int(tab_id)
+    if expect_paused is not None and action == "toggle_playback":
+        message["expect_paused"] = bool(expect_paused)
     return json.dumps(message)
 
 

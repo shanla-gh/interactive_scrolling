@@ -240,6 +240,51 @@ def test_toggle_playback_pauses_then_resumes(stack) -> None:
     assert second.status is ActionStatus.SUCCEEDED and second.detail == "playing"
 
 
+def test_toggle_playback_from_a_stale_state_changes_nothing(stack) -> None:
+    """Brief 012: a duplicate or delayed toggle decided on "playing" must not resume a video
+    that is already paused (one gesture, at most one change)."""
+    _, bridge, controller, page = stack
+    open_short(page, controller, "?signed_in=1")
+    page.wait_for("!document.querySelector('#shorts-player video').paused")
+    (client,) = bridge.clients()
+    video_id = page.eval("location.pathname.split('/').pop()")
+    first = bridge.request(
+        client.client_id, uuid.uuid4().hex, "toggle_playback", video_id, 2.0, expect_paused=False
+    )
+    assert first.outcome == "succeeded" and first.paused is True
+    again = bridge.request(
+        client.client_id, uuid.uuid4().hex, "toggle_playback", video_id, 2.0, expect_paused=False
+    )
+    assert again.outcome == "no_change" and again.reason == "already paused"
+    assert page.eval("document.querySelector('#shorts-player video').paused") is True
+
+
+def test_toggle_playback_follows_a_manual_change(stack) -> None:
+    """The user pauses with the mouse; the next palm resumes (the state is read, not assumed)."""
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1")
+    page.wait_for("!document.querySelector('#shorts-player video').paused")
+    page.eval("document.querySelector('#shorts-player video').pause()")
+    assert wait_until(lambda: controller.status().paused is True, timeout_s=3)
+    result = run(controller, ActionType.TOGGLE_PLAYBACK)
+    assert result.status is ActionStatus.SUCCEEDED and result.detail == "playing"
+    assert page.eval("document.querySelector('#shorts-player video').paused") is False
+
+
+def test_toggle_playback_during_an_advertisement_is_rejected(stack) -> None:
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1")
+    page.wait_for("!document.querySelector('#shorts-player video').paused")
+    page.eval(
+        "(() => { const v = document.querySelector('#shorts-player video');"
+        " const p = document.createElement('div'); p.className = 'html5-video-player ad-showing';"
+        " v.parentNode.insertBefore(p, v); p.appendChild(v); })()"
+    )
+    result = run(controller, ActionType.TOGGLE_PLAYBACK)
+    assert result.status is ActionStatus.REJECTED and "advertisement" in result.reason
+    assert page.eval("document.querySelector('#shorts-player video').paused") is False
+
+
 def test_non_shorts_page_is_not_a_valid_context(stack) -> None:
     """Regression: navigating away from Shorts left the tab's stale Shorts state in the
     extension, so the app still considered the tab a valid target."""
