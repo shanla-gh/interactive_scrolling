@@ -108,7 +108,8 @@ def test_heat_colours_progress_and_stay_transparent_when_empty() -> None:
     assert hm.colour(0.0)[3] == 0
     low, high = hm.colour(0.2), hm.colour(1.0)
     assert low[2] > low[0]  # cool at low density
-    assert high[0] > high[2] and high[3] == 255  # red and opaque at the peak
+    assert high[0] > high[2] and high[3] == hm.MAX_ALPHA  # red, most opaque at the peak
+    assert hm.colour(0.08)[3] == 0  # low density is not drawn (no tint over the whole Short)
 
 
 def test_layer_trail_breaks_at_gaps_and_paints_cheaply(qapp) -> None:  # type: ignore[no-untyped-def]
@@ -121,6 +122,12 @@ def test_layer_trail_breaks_at_gaps_and_paints_cheaply(qapp) -> None:  # type: i
     track.add(0.3, 0.6, 0.6, True)
     segments = {p[3] for p in track.trail}
     assert len(segments) == 2
+    trail_image = QImage(300, 500, QImage.Format.Format_ARGB32)
+    trail_image.fill(0)
+    trail_painter = QPainter(trail_image)
+    layer.paint(trail_painter, QRectF(0, 0, 300, 500), now=0.35)  # the trail itself draws
+    trail_painter.end()
+    assert trail_image.pixelColor(int(0.225 * 300), int(0.2 * 500)).alpha() > 0
     layer.view = "point_heatmap"
     for i in range(40):
         layer.heat_local.add(i * 0.1, 0.4, 0.6)
@@ -134,3 +141,11 @@ def test_layer_trail_breaks_at_gaps_and_paints_cheaply(qapp) -> None:  # type: i
     # The heatmap image is rebuilt only when the data changed.
     first = layer.heat_image()
     assert layer.heat_image() is first
+
+
+def test_vectorized_colours_match_the_reference_colour() -> None:
+    values = np.linspace(0, 1, 501)
+    fast = hm.colours(values.reshape(1, -1))[0]
+    for value, got in zip(values, fast, strict=True):
+        expected = np.array(hm.colour(float(value)))
+        assert np.abs(got.astype(int) - expected).max() <= 1, (value, got, expected)

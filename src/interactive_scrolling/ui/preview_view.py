@@ -9,6 +9,7 @@ tab left Shorts. Without a preview the widget explains in one sentence how to st
 from __future__ import annotations
 
 import contextlib
+import logging
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
@@ -40,9 +41,11 @@ class PreviewView(QWidget):
         self.status: PreviewStatus | None = None
         self.browser_connected = False
         self.decoded = 0
+        """Frames decoded (each new frame once; repeated paints reuse it)."""
         self.gaze_layer = None
         """Brief 011: the gaze visualization drawn over the picture (``GazeLayer``)."""
-        """Frames decoded (each new frame once; repeated paints reuse it)."""
+        self.gaze_error = ""
+        """Set when drawing the gaze layer failed (the layer is then switched off)."""
 
     # ------------------------------------------------------------------ state
 
@@ -139,7 +142,14 @@ class PreviewView(QWidget):
             painter.drawImage(target, img)
             layer = self.gaze_layer
             if layer is not None and layer.active:
-                layer.paint(painter, rect)
+                try:
+                    layer.paint(painter, rect)
+                except Exception as exc:  # the Short itself must always draw
+                    self.gaze_layer = None
+                    self.gaze_error = f"{type(exc).__name__}: {exc}"
+                    logging.getLogger(__name__).exception(
+                        "Gaze overlay disabled after a drawing error."
+                    )
             painter.restore()
         else:
             painter.setPen(QPen(QColor(t.border), 1))

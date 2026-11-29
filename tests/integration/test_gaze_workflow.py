@@ -189,3 +189,53 @@ def test_window_refuses_gaze_work_without_camera_and_touches_no_control(qtbot) -
     assert "Start the camera first" in window.control_bar.last_chip.text()
     assert window.check_gaze_accuracy() is False  # no calibration yet
     assert services.dispatcher.mode is ControlMode.TRACKING_ONLY
+
+
+def test_a_gaze_error_switches_gaze_off_and_nothing_else(qtbot) -> None:
+    services = offline_services()
+    window = MainWindow(
+        AppSettings(),
+        camera_factory=camera_factory(),
+        tracker_factory=None,
+        services=services,
+        face_factory=lambda: object(),
+    )
+    qtbot.addWidget(window)
+    gaze = window.gaze_ui
+
+    def broken(frame):  # type: ignore[no-untyped-def]
+        raise RuntimeError("simulated gaze failure")
+
+    gaze._on_frame = broken  # type: ignore[method-assign]
+    window.set_control_mode(ControlMode.GESTURE_TEST)
+    window.start_camera()
+    qtbot.waitUntil(lambda: window.video.frame is not None, timeout=5000)
+    qtbot.waitUntil(lambda: bool(gaze.failed), timeout=3000)
+    qtbot.wait(300)
+    assert window.video.frame is not None  # the camera view keeps updating
+    assert services.dispatcher.mode is ControlMode.GESTURE_TEST
+    assert "STOPPED after an error" in gaze.diagnostics()
+    window.stop_camera()
+
+
+def test_a_saved_gaze_view_starts_the_face_worker_at_launch(qtbot) -> None:
+    """Brief 011 regression: the face worker was decided before the gaze controller existed,
+    so a saved gaze view (or sharing) left the gaze display without face results after a
+    restart."""
+    from dataclasses import replace
+
+    services = offline_services()
+    services.user_settings = replace(
+        services.user_settings,
+        effects=replace(services.user_settings.effects, gaze_view="point_heatmap"),
+    )
+    window = MainWindow(
+        AppSettings(),
+        camera_factory=camera_factory(),
+        tracker_factory=None,
+        services=services,
+        face_factory=lambda: object(),
+    )
+    qtbot.addWidget(window)
+    assert window.gaze_ui.engine.enabled
+    assert window.face_worker is not None and window.face_worker.enabled

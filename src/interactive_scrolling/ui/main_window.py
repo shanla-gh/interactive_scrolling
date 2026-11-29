@@ -297,6 +297,7 @@ class MainWindow(QMainWindow):
         self.session_panel.expanded_changed.connect(self._session_panel_toggled)
         # Brief 011: passive gaze over the Short (needs the preview and camera widgets).
         self.gaze_ui = GazeController(self)
+        self._update_face_worker()  # a saved gaze view or sharing also needs the face worker
         self.session_panel.browser.setup_requested.connect(self.open_browser_setup)
         self.session_panel.browser.stop_preview_requested.connect(self.stop_preview)
         self.session_panel.today.report_requested.connect(self.open_report)

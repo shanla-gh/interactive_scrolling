@@ -1,11 +1,12 @@
 """Gaze heatmap in normalized video coordinates (Brief 011, M71).
 
-A coarse grid (9 x 16 cells for the 9:16 Short) accumulates *estimated viewing time*: each
+A grid of 27 x 48 cells (the 9:16 Short) accumulates *estimated viewing time*: each
 valid observation inside the video adds its elapsed time (clamped to ``MAX_DT_S`` so a pause in
 observations cannot add a large invalid jump), spread with a Gaussian kernel whose width
-follows the estimate's uncertainty (never narrower than ``MIN_SIGMA`` of the video size; a
-fine grid would imply precision the webcam estimate does not have). Observations outside the
-video or without a valid estimate add nothing.
+follows the estimate's uncertainty (never narrower than ``MIN_SIGMA`` of the video size). The
+kernel, not the grid, sets the spatial precision: the grid is only fine enough to draw the
+broad kernel smoothly (Brief 011 review: 9 x 16 cells looked blocky when scaled up).
+Observations outside the video or without a valid estimate add nothing.
 
 Modes:
 
@@ -20,12 +21,11 @@ changes over time, so it cannot say which object was looked at. Nothing is store
 from __future__ import annotations
 
 import itertools
-import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
-COLS, ROWS = 9, 16
+COLS, ROWS = 27, 48
 MAX_DT_S = 0.2
 MIN_SIGMA = 0.08
 """Kernel standard deviation as a share of the video width (and height, separately scaled)."""
@@ -33,6 +33,9 @@ DEFAULT_SIGMA = 0.15
 """Without a measured accuracy: the synthetic benchmark's fixation-level error (0.13-0.15 of
 the video size, GAZE_BENCHMARK_011.md)."""
 HALF_LIFE_S = 20.0
+LOW_CUTOFF = 0.12
+"""Densities below this share of the peak are not drawn."""
+MAX_ALPHA = 230
 
 
 @dataclass
@@ -121,23 +124,41 @@ def peak_cell(grid: np.ndarray) -> tuple[float, float] | None:
     return (c + 0.5) / COLS, (r + 0.5) / ROWS
 
 
+STOPS = (
+    (0.0, (40, 90, 220)),
+    (0.35, (60, 200, 120)),
+    (0.6, (240, 220, 60)),
+    (0.8, (245, 140, 40)),
+    (1.0, (230, 50, 40)),
+)
+
+
 def colour(value: float) -> tuple[int, int, int, int]:
     """Heat colour for a normalized density: transparent -> blue -> green -> yellow -> orange
     -> red, alpha growing with density (applied before the user's opacity)."""
     v = max(0.0, min(1.0, value))
-    if v < 0.03:
+    if v < LOW_CUTOFF:
         return (0, 0, 0, 0)
-    stops = (
-        (0.0, (40, 90, 220)),
-        (0.35, (60, 200, 120)),
-        (0.6, (240, 220, 60)),
-        (0.8, (245, 140, 40)),
-        (1.0, (230, 50, 40)),
-    )
-    for (a, ca), (b, cb) in itertools.pairwise(stops):
+    for (a, ca), (b, cb) in itertools.pairwise(STOPS):
         if v <= b:
             f = (v - a) / (b - a)
             rgb = tuple(round(ca[i] + f * (cb[i] - ca[i])) for i in range(3))
-            alpha = round(255 * min(1.0, 0.25 + 0.75 * math.sqrt(v)))
+            # Low densities stay nearly transparent so the Short is not tinted everywhere.
+            alpha = round(MAX_ALPHA * ((v - LOW_CUTOFF) / (1 - LOW_CUTOFF)) ** 0.7)
             return (*rgb, alpha)  # type: ignore[return-value]
-    return (230, 50, 40, 255)
+    return (230, 50, 40, MAX_ALPHA)
+
+
+def colours(grid: np.ndarray) -> np.ndarray:
+    """``colour`` for a whole normalized grid at once (rows x cols x 4, uint8); the heatmap
+    image is rebuilt on every change, so this avoids a Python call per cell."""
+    v = np.clip(grid, 0.0, 1.0)
+    at = np.array([a for a, _ in STOPS])
+    rgb = np.stack(
+        [np.interp(v, at, np.array([c[i] for _, c in STOPS], dtype=float)) for i in range(3)],
+        axis=-1,
+    )
+    alpha = MAX_ALPHA * (np.clip(v - LOW_CUTOFF, 0.0, None) / (1 - LOW_CUTOFF)) ** 0.7
+    out = np.concatenate([rgb, alpha[..., None]], axis=-1)
+    out[v < LOW_CUTOFF] = 0
+    return np.rint(out).astype(np.uint8)

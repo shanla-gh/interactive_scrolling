@@ -151,8 +151,28 @@ class GazeController(QObject):
 
     # ------------------------------------------------------------------ live update
 
+    failed: str = ""
+    """Set when the gaze path raised: gaze is switched off for the session, nothing else is."""
+
     def on_frame(self, frame) -> None:  # type: ignore[no-untyped-def]
-        """Called for every displayed camera frame; work happens only for a new face result."""
+        """Called for every displayed camera frame. Any error stays here: gaze switches off,
+        the camera, hand control and the preview are unaffected (CP 77.5)."""
+        if self.failed:
+            return
+        try:
+            self._on_frame(frame)
+        except Exception as exc:
+            self.fail(exc)
+
+    def fail(self, exc: BaseException) -> None:
+        self.failed = f"{type(exc).__name__}: {exc}"
+        log.exception("Passive gaze stopped after an error; hand control is unaffected.")
+        self.engine.enabled = False
+        self.layer.view = "off"
+        self.layer.local.clear()
+        self.window.preview.update()
+
+    def _on_frame(self, frame) -> None:  # type: ignore[no-untyped-def]
         worker = self.window.face_worker
         if not self.engine.enabled or worker is None:
             return
@@ -406,7 +426,13 @@ class GazeController(QObject):
         rate = len(self.rate_window) / 2.0 if self.rate_window else 0.0
         c = self.calibration
         lines = [
-            f"Screen gaze     {'on' if e.enabled else 'off'}; state {e.last.state}"
+            (f"Screen gaze     STOPPED after an error: {self.failed}\n" if self.failed else "")
+            + (
+                f"Gaze overlay    STOPPED after a drawing error: {self.window.preview.gaze_error}\n"
+                if self.window.preview.gaze_error
+                else ""
+            )
+            + f"Screen gaze     {'on' if e.enabled else 'off'}; state {e.last.state}"
             + (f" ({e.last.reason})" if e.last.reason else ""),
             f"Updates         {rate:.1f} per second; {e.valid_updates} of {e.updates} valid "
             + (f"({e.valid_updates / e.updates:.0%})" if e.updates else ""),

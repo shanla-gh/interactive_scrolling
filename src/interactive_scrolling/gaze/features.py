@@ -123,3 +123,32 @@ def extract(face: FaceObservation | None, image_aspect: float = 9 / 16) -> GazeF
         estimate=estimate,
         image_aspect=image_aspect,
     )
+
+
+def to_dict(f: GazeFeatures) -> dict:
+    """Plain numbers for a local diagnostic recording (no landmarks, no images)."""
+    return {
+        "r": [round(f.right.offset_h, 4), round(f.right.offset_v, 4), round(f.right.openness, 3)],
+        "l": [round(f.left.offset_h, 4), round(f.left.offset_v, 4), round(f.left.openness, 3)],
+        "pose": [round(f.yaw, 2), round(f.pitch, 2), round(f.roll, 2)],
+        "face": [round(f.face_x, 4), round(f.face_y, 4), round(f.face_scale, 4)],
+        "aspect": round(f.image_aspect, 4),
+        "valid": f.valid,
+        "reason": f.reason,
+    }
+
+
+def from_dict(d: dict) -> GazeFeatures:
+    return GazeFeatures(
+        right=EyeFeatures(*d["r"]),
+        left=EyeFeatures(*d["l"]),
+        yaw=d["pose"][0],
+        pitch=d["pose"][1],
+        roll=d["pose"][2],
+        face_x=d["face"][0],
+        face_y=d["face"][1],
+        face_scale=d["face"][2],
+        valid=bool(d["valid"]),
+        reason=str(d["reason"]),
+        image_aspect=float(d.get("aspect", 9 / 16)),
+    )

@@ -118,10 +118,7 @@ class GazeLayer:
             self._image = None
             return None
         rows, cols = grid.shape
-        rgba = np.zeros((rows, cols, 4), dtype=np.uint8)
-        for r in range(rows):
-            for c in range(cols):
-                rgba[r, c] = hm.colour(float(grid[r, c]))
+        rgba = np.ascontiguousarray(hm.colours(grid))
         image = QImage(rgba.data, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
         self._image = image.copy()  # own the pixels
         return self._image
@@ -170,10 +167,10 @@ class GazeLayer:
             age = (now - b[0]) / max(self.trail_s, 1e-3)
             colour = QColor(track.colour)
             colour.setAlphaF(max(0.0, 0.85 * (1 - age)))
-            painter.setPen(QPen(OUTLINE, 5, cap=Qt.PenCapStyle.RoundCap))
-            painter.drawLine(self._xy(rect, a[1], a[2]), self._xy(rect, b[1], b[2]))
-            painter.setPen(QPen(colour, 2.5, cap=Qt.PenCapStyle.RoundCap))
-            painter.drawLine(self._xy(rect, a[1], a[2]), self._xy(rect, b[1], b[2]))
+            for pen in (QPen(OUTLINE, 5), QPen(colour, 2.5)):
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                painter.setPen(pen)
+                painter.drawLine(self._xy(rect, a[1], a[2]), self._xy(rect, b[1], b[2]))
 
     def _paint_marker(self, painter: QPainter, rect: QRectF, track: Track, square: bool) -> None:
         assert track.point is not None

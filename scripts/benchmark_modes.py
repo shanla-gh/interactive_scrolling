@@ -93,7 +93,71 @@ SCENARIOS = {
         "preview": True,
     },
     "background": {"ui": "background"},
+    # Brief 011: the gaze display (see ScriptedGaze: real face worker + engine, scripted
+    # positions because the synthetic image holds no detectable face).
+    "gaze_point": {"ui": "developer", "preview": True, "effects": {"gaze_view": "point"}},
+    "gaze_trail": {"ui": "developer", "preview": True, "effects": {"gaze_view": "trail"}},
+    "gaze_point_heatmap": {
+        "ui": "developer",
+        "preview": True,
+        "effects": {"gaze_view": "point_heatmap"},
+    },
+    "gaze_together_combined": {
+        "ui": "developer",
+        "preview": True,
+        "effects": {"gaze_view": "point_heatmap", "gaze_heatmap_view": "combined"},
+        "remote_gaze": True,
+    },
+    "broadcast_all_gaze": {
+        "ui": "creator",
+        "creator": {
+            "transparent_background": True,
+            "show_vectors": True,
+            "show_counters": True,
+        },
+        "effects": {
+            "clown_enabled": True,
+            "eye_analytics_enabled": True,
+            "gaze_view": "point_heatmap",
+            "gaze_heatmap_view": "combined",
+        },
+        "preview": True,
+        "remote_gaze": True,
+    },
 }
+GAZE_PATH = [(0.5, 0.3), (0.62, 0.42), (0.35, 0.78), (0.5, 0.55), (0.7, 0.2)]
+
+
+def scripted_gaze(window) -> dict:  # type: ignore[no-untyped-def]
+    """Keep the real face worker and engine running (their cost is measured), but replace the
+    engine's output with scripted positions on the Short (fixations of 0.8 s) so mapping, trail,
+    heatmap and painting run as they would for a calibrated person."""
+    from collections import deque
+
+    from PySide6.QtCore import QPoint
+
+    from interactive_scrolling.gaze.engine import GazeSample, State
+
+    gaze = window.gaze_ui
+    engine = gaze.engine
+    real_update = engine.update
+    stats: dict = {"engine_ms": [], "faces": 0, "observations": 0}
+    gaze.layer.paint_ms = deque(maxlen=1_000_000)
+
+    def update(t, face, aspect):  # type: ignore[no-untyped-def]
+        started = time.perf_counter()
+        real_update(t, face, aspect)
+        stats["engine_ms"].append((time.perf_counter() - started) * 1000)
+        stats["observations"] += 1
+        stats["faces"] += face is not None
+        u, v = GAZE_PATH[int(t / 0.8) % len(GAZE_PATH)]
+        r = window.preview.frame_rect()
+        origin = window.preview.mapToGlobal(QPoint(0, 0))
+        point = (origin.x() + r.x() + u * r.width(), origin.y() + r.y() + v * r.height())
+        return GazeSample(State.TRACKING, t, point=point, raw_point=point)
+
+    engine.update = update  # type: ignore[method-assign]
+    return stats
 
 
 def pct(values: list[float], q: float) -> float | None:
@@ -303,6 +367,18 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
 
     window.set_control_mode(ControlMode.LIVE_CONTROL)
     window.set_ui_mode(spec["ui"])
+    gaze_stats = scripted_gaze(window) if spec.get("effects", {}).get("gaze_view") else None
+    remote_timer = None
+    if spec.get("remote_gaze"):
+        remote_timer = QTimer()
+        remote_timer.setInterval(100)  # a guest sends at most 10 per second
+
+        def remote() -> None:
+            u, v = GAZE_PATH[int(time.perf_counter() / 1.1 + 2) % len(GAZE_PATH)]
+            window.gaze_ui.remote("Friend", u, v, True, time.perf_counter())
+
+        remote_timer.timeout.connect(remote)
+        remote_timer.start()
     stop_preview = threading.Event()
     if spec.get("preview"):
         jpeg = args.preview_jpeg.read_bytes()
@@ -332,6 +408,8 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
     pump(app, duration + 1.5)
     cpu = process.cpu_percent(None) / psutil.cpu_count()
     beat.stop()
+    if remote_timer is not None:
+        remote_timer.stop()
     stop_preview.set()
     seg = (window.segmenter.processed - seg0) if window.segmenter else 0
     face = (window.face_worker.processed - face0) if window.face_worker else 0
@@ -377,6 +455,15 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
         "face_runs": face,
         "cpu_percent_of_machine": round(cpu, 2),
         "rss_mb": round(process.memory_info().rss / 2**20),
+        "gaze": None
+        if gaze_stats is None
+        else {
+            "observations": gaze_stats["observations"],
+            "faces_detected": gaze_stats["faces"],
+            "engine_ms": dist(gaze_stats["engine_ms"]),
+            "layer_paint_ms": dist(list(window.gaze_ui.layer.paint_ms)),
+            "layer_paints": len(window.gaze_ui.layer.paint_ms),
+        },
     }
 
 
@@ -427,6 +514,15 @@ def main() -> int:
             f"wait med {result['wait_before_processing_ms']['median']}",
             flush=True,
         )
+        if result["gaze"]:
+            g = result["gaze"]
+            print(
+                f"{'':26s} gaze: {g['observations']} observations, faces {g['faces_detected']}, "
+                f"engine med {g['engine_ms']['median']} ms, layer paint med "
+                f"{g['layer_paint_ms']['median']} p95 {g['layer_paint_ms']['p95']} ms "
+                f"({g['layer_paints']} paints)",
+                flush=True,
+            )
     reference = results[0]["gestures"]
     for result in results:
         same = [g for g, _ in result["gestures"]] == [g for g, _ in reference]
