@@ -304,3 +304,60 @@ left, held-out) is ready (`BRIEF_013_VALIDATION.md` §2).
 | Custom effects | – | – | – | – | – | – | **deferred** |
 | WebRTC / voice | – | – | – | – | – | – | not started |
 | Session-channel encryption | – | – | – | – | – | – | **unresolved** |
+
+## Delivery
+
+**Tests.**
+- Full suite, three runs on the motion / gaze / media code: **976 passed, 0 failed, 6 skipped**
+  each, exit 0.
+- Final run after the last changes: **977 passed, 0 failed, 6 skipped**, exit 0.
+- Exit codes are written directly to `reports/b13/suite_exit_codes.txt`.
+- The 6 skipped tests need flags. They were run separately:
+  - hardware (real webcam): **5/5**;
+  - real YouTube: **11/11** (1 run plus 10 repeats).
+- Browser fixture tests: 25/25 (inside the suite).
+- Gate: no regression in all five configurations.
+- Lint and formatting: clean.
+
+**Unexpected failures, all investigated:**
+- E1 variants worsened recognition (rejected, ledger).
+- A rate-limiter quantisation (fixed).
+- The embedded player re-reported "loading" after a stop (fixed).
+- An "opening handshake failed" log in the Studio benchmark: a harness thread race, fixed, gone
+  on re-run.
+- One intermittent UI stall (507 ms) in the first gaze + heatmap run: not reproduced in two
+  re-runs, **unattributed**.
+- The first 0.13 package pulled in Qt WebEngine (666 MB): excluded, rebuilt at 378 MB.
+
+**Installer and package.**
+- 161.5 MB zip.
+- Packaged `--self-test` with an empty data folder: **PASS**, including media encryption.
+- With the public flag: PASS, gaze hidden.
+- Unsigned. Clean-machine test not done.
+- See `WINDOWS_DISTRIBUTION.md`.
+
+**Commits** (on `701ae3e`): `c33d608`, `c6eccfd`, `c0fc824`, `ff70f1b`, `b715947`, `2f19b3c`,
+`24e5f76`, `94e4b52`, `70a979c`, `5b88da7`, `217cd75`, `b005be4`, `a411e97` and the final
+documentation / packaging commit. Owner's Git identity, no assistant attribution, no
+force-push.
+
+**Push and CI.**
+- Pushed normally to the private repository `shanla-gh/interactive_scrolling`.
+- CI status could not be read from this computer: the repository is private and the GitHub
+  CLI is not installed.
+- Check it at https://github.com/shanla-gh/interactive_scrolling/actions.
+
+**Evidence** (local, never committed):
+- `screenshots\brief013\` (26 files covering the 30 items, with `INDEX.md`; synthetic items
+  labelled);
+- `reports\b13\`: lab, trace, features, camera, gaze evaluation and research, embedded
+  player, media runs, modes and stall runs, gate, suite logs, hardware, live runs, build logs,
+  self-test.
+
+**Extension:** reload required (0.6.0 → 0.6.1).
+
+**Update commands, recording commands and the Director checklist:**
+`docs/milestones/BRIEF_013_VALIDATION.md`.
+
+**Not deleted:** the 219 `is-*` temporary folders (372 MB), pending your instruction. The
+self-test folders created in this brief were removed.

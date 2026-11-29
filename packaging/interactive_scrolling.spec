@@ -40,7 +40,16 @@ a = Analysis(  # noqa: F821
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.Qt3DCore"],
+    # Brief 013: Qt WebEngine (the Shared Feed player, about +300 MB) stays out of the package
+    # until the Director decides; the player tells the Guest to use screen sharing instead.
+    excludes=[
+        "tkinter",
+        "PySide6.QtWebEngineCore",
+        "PySide6.QtWebEngineWidgets",
+        "PySide6.QtWebEngineQuick",
+        "PySide6.QtWebChannel",
+        "PySide6.Qt3DCore",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)  # noqa: F821

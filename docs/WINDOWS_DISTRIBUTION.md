@@ -15,6 +15,20 @@ distribution. Beta; nothing is published.
 | Offline start | yes: no network needed (models bundled); the browser extension talks to the app on 127.0.0.1 |
 | Self-test | `InteractiveScrolling.exe --self-test` with an empty data folder: **PASS** (2026-11-29, 0.11.0b1: three models verified; hand, segmentation and face inference ok; settings and statistics created) |
 
+## 0.13.0b1 package (Brief 013, CP 103.5)
+
+| Item | State |
+|---|---|
+| Size | 378 MB unpacked, **161.5 MB zipped** (0.12.0b1: 157.8 MB). +10 MB unpacked for `cryptography` (bundled OpenSSL) |
+| Dependency changes | added cryptography 50.0.2 (Apache-2.0 OR BSD-3-Clause; cffi and pycparser were already present); PyInstaller's cryptography hook and OpenSSL runtime hook applied |
+| Qt WebEngine | **excluded** (`packaging/interactive_scrolling.spec`). The first 0.13 build pulled it in through the Shared Feed player's import (666 MB unpacked, 279 MB zipped), so it was excluded and the package rebuilt. Including it is the Director's decision |
+| Self-test | `InteractiveScrolling.exe --self-test`, empty data folder: **PASS**. Three models verified; hand, segmentation and face inference ok; **media encryption ok (TLS 1.3 certificate created)**; gaze available |
+| Public build flag | with `product_flags.json` `{"gaze": false}` next to the executable (what `build.ps1 -PublicBuild` writes): self-test **PASS**, gaze "hidden (build without gaze)" |
+| Installation requirements | unchanged: Windows 10/11 x64, per-user installer, no administrator rights |
+| Signing | **unsigned** (no certificate bought) |
+| Clean-machine verification | **not done** (needs a second computer) |
+| Published | no |
+
 ## Per-user installer (new in 0.11.0b1)
 
 `Install.cmd` (double-click) runs `installer\install.ps1`:

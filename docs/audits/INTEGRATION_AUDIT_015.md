@@ -7,7 +7,7 @@ return explanation.
 
 | Verdict | |
 |---|---|
-| Technical verification | Full suite three times: **976 passed, 0 failed, 6 skipped in each run** (exit 0 each, exit codes written directly to `reports/b13/suite_exit_codes.txt`). A final run after the last changes is listed below. Gate: no regression in all five configurations. Lint and formatting clean |
+| Technical verification | Full suite three times: **976 passed, 0 failed, 6 skipped in each run** (exit 0 each, exit codes written directly to `reports/b13/suite_exit_codes.txt`). Final run after the last changes: 977 passed, 0 failed, 6 skipped (exit 0). Hardware (real webcam) 5/5. Real YouTube 11/11. Gate: no regression in all five configurations. Packaged 0.13.0b1 self-test PASS (empty data folder, media encryption ok; public flag: gaze hidden). Lint and formatting clean |
 | Motion | **Targets not met** on the development data (recall 0.79–0.93 per direction, 1 wrong, 6–7 duplicates, 11 commands in 249 s of negative activity). The Director's calibration failure is fixed on that data (9 → 1 wrong, finger up 4/8 → 8/8). **No independent motion data** |
 | Gaze | Normal Mode mapping fixed (synthetic geometry and real-browser fixture); Engine 2.0 on fresh data: 112 px, vertical thirds 7/8 (n = 8); keep hidden in public builds (flag implemented) |
 | Shared Feed | **prototype**: works with the official player on this computer (5/5 Shorts); WebEngine not packaged; not verified on two computers; policy review needed |
@@ -44,7 +44,7 @@ return explanation.
 | Optional local effects | deferred, architecture only | CUSTOM_EFFECTS |
 | Three themes / settings persistence | existing theme and settings tests; settings v6 migration | full suite |
 | Memory and storage | C: at 96 % (22 GB free) before testing: heavy outputs on E:; no new temp folders left; the 219 old `is-*` folders untouched | this audit |
-| Packaging | see "Packaging" below | WINDOWS_DISTRIBUTION |
+| Packaging | 161.5 MB zip; cryptography bundled and exercised by the self-test; Qt WebEngine excluded after the first build pulled it in (666 MB); unsigned; no clean machine | WINDOWS_DISTRIBUTION |
 | Application shutdown | embedded player shuts down its server; media peers detach; existing shutdown tests pass | full suite |
 
 ## Defects found and fixed during the brief
@@ -58,6 +58,7 @@ return explanation.
 | Studio friend picture capped at 10 fps by the 100 ms tick | measurement | own 30 ms redraw timer |
 | Rate limiter turned a 30 fps camera into 15 fps (cap / quantisation) | unit test of the new rate | credit with a 2-frame cap; reset only after a real pause |
 | Embedded player reported "loading" again after being stopped | live widget check | ignore page state while stopped |
+| First 0.13 package pulled in Qt WebEngine through the Shared Feed player import (666 MB unpacked) | package size check | excluded in the spec; rebuilt at 378 MB |
 | Lab globbed `gestures_*.json` (would silently add new recordings to the dataset) | review | fixed development set |
 | The return after a missed stroke was explained as "after the previous swipe" | review (CP 96.3) | its own reason and sentence |
 
