@@ -292,3 +292,25 @@ def test_diagnostics_show_the_friends_accepted_and_dropped_positions(qtbot) -> N
     finally:
         services.end_coop()
     assert "accepted" not in window.gaze_ui.diagnostics()
+
+
+@pytest.mark.parametrize("mode", ["short", "recent"])
+def test_a_trail_never_continues_onto_another_short(qtbot, mode: str) -> None:
+    """Brief 012 (CP 81.3): in the recent-viewing heatmap mode the trail used to survive a
+    Short change and connect the old Short's positions to the new one."""
+    from types import SimpleNamespace
+
+    window = MainWindow(
+        AppSettings(), camera_factory=camera_factory(), tracker_factory=None,
+        services=offline_services(),
+    )  # fmt: skip
+    qtbot.addWidget(window)
+    gaze = window.gaze_ui
+    gaze.layer.heat_local.mode = mode
+    gaze.on_status(SimpleNamespace(preview_short="aaaa"))
+    for i in range(5):
+        gaze.layer.local.add(i * 0.1, 0.2 + 0.1 * i, 0.5, True)
+    assert len(gaze.layer.local.trail) == 5
+    gaze.on_status(SimpleNamespace(preview_short="bbbb"))
+    assert len(gaze.layer.local.trail) == 0
+    assert gaze.layer.local.point is None

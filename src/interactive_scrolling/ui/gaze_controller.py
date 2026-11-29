@@ -247,8 +247,9 @@ class GazeController(QObject):
         if context != self.context:
             self.context = context
             self.window.services.set_gaze_context(context)
-            if self.layer.heat_local.set_context(context):
-                self.layer.local.clear()
+            self.layer.heat_local.set_context(context)
+            # Brief 012: a trail never continues onto another Short (in either heatmap mode).
+            self.layer.local.clear()
             self.layer.heat_remote.set_context(context)
             if self.layer.remote is not None:
                 self.layer.remote.clear()
