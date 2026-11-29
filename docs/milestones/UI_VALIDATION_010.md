@@ -18,7 +18,7 @@ local (`screenshots/` is not committed).
 | 2 | full set: live control, resized regions, Focus view, diagnostics tabs, all 11 Settings pages, Doomscroll Together flow, Broadcast, report, Wrapped, tray | the feedback block never showed the gesture (records were not passed to it); the outcome banner overflowed the small camera view; blank spin-box arrows; uppercase report headings | records shown with the verified outcome; banner smaller and elided; spin boxes without arrow buttons; sentence-case headings |
 | 3 | compatibility sets (7 configurations) | 1366 × 768 at 150 %: console summary clipped, status line under the Short clipped, side panels kept full width (small Short), the Short's status line overlapped it with the console expanded, a letterbox under the camera (minimum heights) | summary drops figures by priority; elided status line; responsive default widths; console at most a third of the window; lower minimum sizes |
 | 4 | contrast check of every theme | White green / amber text and white-on-green below 4.5:1, Gray red 4.4:1, Black red on the stop button 4.2:1, informative hints in the disabled colour (2.3:1 in White); gesture history and Practice used neon overlay colours on themed surfaces | tokens adjusted, `text_subtle` for hints, unit test enforcing contrast; history and Practice use theme tokens |
-| Final | after all components were integrated: full set and compatibility sets | see the Brief 010 report | - |
+| 5 (final, integrated) | full set (43 shots), 7 compatibility sets (98 shots), contact sheet, real-browser preview | the first theme segment started with keyboard focus (a ring that looked like a second selection); on short windows (1920 x 1080 at 175 %) the emergency stop could scroll partly out of view; the Eye tracking page shot showed the unavailable state (no face worker in the tool) | no control starts focused; Stop pinned below the scrolling part of the left panel (regression test); stub face worker in the tool. Re-rendered and inspected: no remaining defect found |
 
 ## Sizes and scaling
 
@@ -29,7 +29,7 @@ sizes are logical window sizes with the taskbar subtracted (`scripts/capture_ui_
 |---|---|---|
 | 1366 × 768, 100 % | 1366 × 728 | no clipping, no overlap |
 | 1366 × 768, 125 % | 1093 × 582 | no clipping; left panel scrolls vertically |
-| 1366 × 768, 150 % | 910 × 480 (minimum 860 × 480) | after pass 3: no clipping; left and right panels scroll vertically; console summary drops lower-priority figures |
+| 1366 × 768, 150 % | 910 × 480 (minimum 860 × 480) | after passes 3 and 5: no clipping; the camera panel and Your session scroll vertically, Stop stays pinned and visible; console summary drops lower-priority figures |
 | 1920 × 1080, 100 / 125 / 150 / 175 % | 1920 × 1040 / 1536 × 824 / 1280 × 688 / 1097 × 590 | no clipping, no overlap |
 | 2560 × 1440 | - | **not tested**: the development screen is 1920 × 1080, and emulating a larger screen than the physical one is not representative |
 | Minimized / restored, smallest window | minimum 860 x 480 | rendered in every compatibility set (`minimum_window.png`); a maximized window is the 100 % sizes above |

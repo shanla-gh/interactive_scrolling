@@ -4,10 +4,38 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.9.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 009 (Motion Engine 2.0, real-time, passive eyes) implemented; **Director validation pending** |
-| Engineering decision | PARTIALLY READY - SPECIFIC HUMAN OR HARDWARE VERIFICATION REQUIRED |
-| Last updated | 2026-11-28 |
+| Version | 0.10.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 010 (final UI, product polish, release foundation) implemented; **Director validation pending** |
+| Engineering decision | PARTIALLY READY - SPECIFIC VISUAL, PERFORMANCE OR PHYSICAL VERIFICATION REQUIRED |
+| Last updated | 2026-11-29 |
+
+## Brief 010 in one paragraph
+
+The Studio window became a cinema workspace:
+* **Layout:** the live YouTube Short in the centre; the camera and gesture control on the
+  left with a pinned emergency stop; a collapsible Your session panel (participants,
+  Doomscroll Together, today, browser) on the right.
+* **Workspace options:** resizable regions and Focus view.
+* **Themes:** Black, White and Gray switch in about 40 ms and meet 4.5:1 contrast for
+  readable text.
+* **Unified Settings:** one window with 11 pages replaces five dialogs and the More menu.
+* **Feedback:** a gesture feedback block shows the verified outcome.
+* **Diagnostics:** the console got Camera and Eye tracking tabs and no longer refreshes hidden
+  panels (Studio CPU 3.2 -> 2.5 % in replay).
+* **Gaze:** an in-app gaze accuracy check is ready for a person.
+* **Browser:** extension 0.5.1 fixes the first-navigation failure on real YouTube (25/32 ->
+  20/20).
+
+The motion engine is unchanged (gate clean). A 60-minute live-preview session on the real
+camera had no stalls, 0 dropped frames and no memory growth; the other long scenarios were
+stopped by the environment for low memory and need a re-run. Real gaze accuracy, independent
+recognition data, two computers and the Director's visual acceptance remain. Details:
+[Brief 010 report](docs/milestones/BRIEF_010_REPORT.md),
+[Audit 012](docs/audits/INTEGRATION_AUDIT_012.md),
+[UI validation](docs/milestones/UI_VALIDATION_010.md),
+[performance](docs/benchmarks/PERFORMANCE_010.md),
+[gestures](docs/benchmarks/GESTURE_BENCHMARK_010.md),
+[validation checklist](docs/milestones/BRIEF_010_VALIDATION.md).
 
 ## Brief 009 in one paragraph
 
@@ -116,6 +144,8 @@ Details: [Brief 005 report](docs/milestones/BRIEF_005_REPORT.md),
 | Integration Audit 010 | technical PASS; not a full pass | [Audit 010](docs/audits/INTEGRATION_AUDIT_010.md) |
 | Brief 009 Motion Engine 2.0 (M45-M53) | implemented; technical pass; Broadcast feel, gaze accuracy and independent recognition data need the Director | [Brief 009 report](docs/milestones/BRIEF_009_REPORT.md) |
 | Integration Audit 011 | technical PASS with one open intermittent test | [Audit 011](docs/audits/INTEGRATION_AUDIT_011.md) |
+| Brief 010 final UI and release foundation (M54-M65) | implemented; technical pass; final UI, gaze accuracy, independent recognition data, endurance re-run and two computers need the Director | [Brief 010 report](docs/milestones/BRIEF_010_REPORT.md) |
+| Integration Audit 012 | technical PASS; long-session evidence partial | [Audit 012](docs/audits/INTEGRATION_AUDIT_012.md) |
 
 ## Recognition results (development data from one person; all four real recordings)
 
@@ -129,30 +159,32 @@ Details: [Brief 005 report](docs/milestones/BRIEF_005_REPORT.md),
 | 15 fps / 10 % frame loss (synthetic) | finger up 4/8 (3 wrong) / 6/8 (2 wrong) | missed flicks let their return through |
 | Half-heart, stop | unchanged from 0.5 | |
 
-## Test results (2026-11-28, Brief 009)
+## Test results (2026-11-29, Brief 010)
 
 | Command | Result |
 |---|---|
 | `ruff format --check` / `ruff check` | clean |
-| `pytest` | 773 passed, 0 failed, 6 skipped in 2 of 3 final runs; 1 intermittent browser fixture failure in the third; probable cause (stale context in a test helper) fixed in 4c39040 |
+| `pytest` | 849 passed, 0 failed, 6 skipped in the two final runs (848 in the run before the last fix) |
 | `pytest tests/hardware --hardware` | 5 passed |
+| Browser fixture suite x 10 | 210 / 210 |
+| Real YouTube (`--live-youtube`) | 20 / 20 after the extension fix (25 / 32 before) |
 | Gesture regression gate | no regression in all five 0.6.0b1 configurations |
-| Packaged build `--self-test` | PASS (0.9.0b1) |
-| GitHub Actions | 6da4610 failed (same intermittent test); 4c39040 green |
+| Packaged build `--self-test` | PASS (0.10.0b1) |
 
-## Performance (see docs/benchmarks/PERFORMANCE_009.md)
+## Performance (see docs/benchmarks/PERFORMANCE_010.md)
 
 | Measurement | Result |
 |---|---|
-| Replay, 9 modes, capture -> recognition | about 10 ms median, <= 22 ms p99, identical gestures |
-| Broadcast with everything, app CPU (replay) | 6.1 % -> 4.4 % |
-| Real camera, dropped frames (Broadcast + all models, A/B) | 39.5 -> 0.0 per minute |
-| Endurance (real camera, automated) | 30 min Normal + preview, 30 min Broadcast + all models, 10 min mode cycling: no leaks, 0 invariant violations |
+| Replay, 10 scenarios, capture -> recognition | about 10 ms median, <= 22 ms p99, identical gestures |
+| Studio app CPU (replay) | 3.15 -> 2.45 % (3.85 -> 3.08 % with preview) |
+| Theme switch | 37-48 ms (application-wide stylesheet would be 380 ms) |
+| Endurance run A (60 min Studio + real live preview) | 0 mid-run stalls, 0 dropped frames, no memory growth, no machine pauses |
+| Endurance runs B-F | not run (stopped for low system memory) |
 
 ## Director validation
 
 Nothing in Briefs 002-004 has been verified by the Director yet (M1 was). Start with
-[BRIEF_009_VALIDATION.md](docs/milestones/BRIEF_009_VALIDATION.md) (about 25 minutes, optional recordings 25 minutes); the older
+[BRIEF_010_VALIDATION.md](docs/milestones/BRIEF_010_VALIDATION.md) (about 30 minutes; optional gaze check, held-out recordings and two computers); the older
 [checklist](docs/milestones/DIRECTOR_ACCEPTANCE_CHECKLIST.md) covers the remaining Brief 003
 features (OBS, co-op on two PCs, packaging on a second PC).
 
@@ -160,11 +192,17 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 
 | Severity | Issue |
 |---|---|
-| High (verification) | Broadcast feel not checked by a person; no independent labelled recordings (recall/precision targets unmeasured); gaze accuracy unknown; Doomscroll Together not tested on two computers |
-| Medium | False positives unchanged (11 / 249 s any shape, 6 finger only); rapid repeats unmeasured |
-| Medium | Stalls during a 30-minute live-preview session (likely the test harness, not excluded); rare UI stalls |
-| Medium | Camera limited to 30 fps; recognition on arrival times (driver times recorded) |
-| Low | Intermittent browser fixture test (probable cause fixed in 4c39040); packaged build unsigned |
+| High (verification) | Final UI not yet accepted by the Director; no independent labelled recordings (recall/precision targets unmeasured); gaze accuracy unmeasured; Doomscroll Together not tested on two computers |
+| Medium | Long-session stalls of Brief 009: not reproduced in 60 min of ordinary use; probable harness cause not confirmed; Broadcast, Background and eye-tracking endurance not re-run |
+| Medium | False positives unchanged (11 / 249 s any shape, 6 finger only); rapid repeats unmeasured; 15 fps wrong-direction events unchanged |
+| Medium | Camera limited to 30 fps; recognition on arrival times (driver times reliable but no labelled comparison yet) |
+| Low | OBS Window Capture (Windows 10 method), Chrome, multiple monitors and 2560 x 1440 untested; packaged build unsigned |
+
+## Commits for Engineering Brief 010
+
+```
+COMMITS010
+```
 
 ## Commits for Engineering Brief 009
 
@@ -258,8 +296,9 @@ Followed by the audit/status documentation commit.
 
 ## Recommended next steps
 
-1. Director: [BRIEF_009_VALIDATION.md](docs/milestones/BRIEF_009_VALIDATION.md) - Broadcast vs
-   Normal feel, downward swipes, eye overlay.
-2. The optional held-out recordings (directions, rapid repeats, ordinary activity) for the first
-   independent recognition numbers and the driver-timestamp evaluation.
-3. The gaze calibration run, then decide on a passive gaze point.
+1. Director: [BRIEF_010_VALIDATION.md](docs/milestones/BRIEF_010_VALIDATION.md) - themes,
+   workspace, Settings, feedback, Broadcast; reload the extension (0.5.1).
+2. Approve a re-run of the endurance scenarios B-F (`scripts\endurance_010.ps1 -Only ...`)
+   on a computer with enough free memory.
+3. The gaze accuracy check and the H010 held-out recordings for the first real accuracy
+   numbers; then a decision on public beta preparation (signing, installer).

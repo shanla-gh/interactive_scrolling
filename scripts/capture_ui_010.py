@@ -111,6 +111,17 @@ def synthetic_short(number: int) -> bytes:
     return bytes(buffer.data())
 
 
+class StubFace:
+    """Stands in for the face-landmark model so Settings shows the eye options as available
+    (it never reports a face, so no eye graphics are drawn)."""
+
+    def process(self, image_rgb, timestamp_ms):  # type: ignore[no-untyped-def]
+        return None
+
+    def close(self) -> None:
+        pass
+
+
 class StubController:
     """Reports a connected Edge with a Shorts tab (no browser involved)."""
 
@@ -203,6 +214,7 @@ def main() -> int:
         tracker_factory=ScriptedHand,
         services=services,
         segmenter_factory=OutlineSegmenter,
+        face_factory=StubFace,
     )
     window.preview.feed = feed
     window.resize(width, height)

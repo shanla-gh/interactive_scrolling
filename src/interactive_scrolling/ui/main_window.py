@@ -499,8 +499,20 @@ class MainWindow(QMainWindow):
         self.left_scroll.setWidgetResizable(True)
         self.left_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.left_scroll.setMinimumWidth(LEFT_MIN_WIDTH)
-        self.left_scroll.setMaximumWidth(LEFT_MAX_WIDTH)
+        # The emergency stop sits below the scrolling part: always visible, whatever the
+        # window height (Brief 010 review: on short windows it scrolled out of view).
+        self.left_column = QWidget()
+        self.left_column.setObjectName("leftPanel")
+        stack = QVBoxLayout(self.left_column)
+        stack.setContentsMargins(0, 0, 0, 0)
+        stack.setSpacing(0)
+        stack.addWidget(self.left_scroll, 1)
+        stop_row = QHBoxLayout()
+        stop_row.setContentsMargins(18, 6, 14, 12)
+        stop_row.addWidget(self.control_bar.disable_button)
+        stack.addLayout(stop_row)
+        self.left_column.setMinimumWidth(LEFT_MIN_WIDTH)
+        self.left_column.setMaximumWidth(LEFT_MAX_WIDTH)
         self._left_panel = left
         self.video.installEventFilter(self)
 
@@ -535,7 +547,7 @@ class MainWindow(QMainWindow):
         self.workspace.setObjectName("workspace")
         self.workspace.setChildrenCollapsible(False)
         self.workspace.setHandleWidth(1)
-        self.workspace.addWidget(self.left_scroll)
+        self.workspace.addWidget(self.left_column)
         self.workspace.addWidget(cinema)
         self.workspace.addWidget(self.session_panel)
         self.workspace.setStretchFactor(0, 0)
@@ -602,7 +614,7 @@ class MainWindow(QMainWindow):
             return
         a = self.services.user_settings.appearance
         changes: dict[str, object] = {}
-        if not a.focus_view and self.left_scroll.isVisible() and sizes[0] != a.left_panel_width:
+        if not a.focus_view and self.left_column.isVisible() and sizes[0] != a.left_panel_width:
             changes["left_panel_width"] = sizes[0]
         expanded = self.session_panel.expanded and self.session_panel.isVisible()
         if expanded and sizes[2] != a.session_panel_width:
@@ -773,6 +785,12 @@ class MainWindow(QMainWindow):
     def showEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         super().showEvent(event)
         QTimer.singleShot(0, self._fit_camera)
+        # No control starts with keyboard focus: a focus ring on the first segment looked like
+        # a second selected theme. Tab still reaches every control.
+        central = self.centralWidget()
+        if central is not None and QApplication.focusWidget() is None:
+            central.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            central.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # ------------------------------------------------------------------ dialogs
 

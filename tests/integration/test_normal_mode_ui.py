@@ -378,3 +378,16 @@ def test_collapsed_console_skips_detail_panel_updates(qtbot) -> None:
     window.console.set_expanded(True)
     qtbot.waitUntil(lambda: len(calls) > 0, timeout=3000)
     window.stop_camera()
+
+
+def test_emergency_stop_is_fully_visible_in_the_smallest_window(qtbot) -> None:
+    window = make_window(qtbot)
+    window.resize(window.minimumSize())
+    qtbot.wait(50)
+    button = window.control_bar.disable_button
+    top_left = button.mapTo(window, button.rect().topLeft())
+    bottom_right = button.mapTo(window, button.rect().bottomRight())
+    assert button.isVisible()
+    assert window.rect().contains(top_left) and window.rect().contains(bottom_right)
+    # Not inside the scrolling part of the left panel (it can never scroll out of view).
+    assert not window.left_scroll.isAncestorOf(button)

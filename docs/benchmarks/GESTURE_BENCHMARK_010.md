@@ -24,7 +24,7 @@ fps, 15 fps, 10 % frame loss, pointing finger only):
 |---|---|
 | Start of Brief 010 (75262d9) | no regression in all five (exit 0) |
 | After the UI checkpoint (062e3d2) | no regression in all five (exit 0) |
-| Final | see `INTEGRATION_AUDIT_012.md` |
+| Final (after all changes) | no regression in all five (exit 0) |
 
 All figures are on the **development recordings**, which were used to build the engine. They
 are not independent evidence.
