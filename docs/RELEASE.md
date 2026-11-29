@@ -43,6 +43,14 @@ Rebuilt 2026-11-27: `dist\InteractiveScrolling-0.4.0b1-windows-x64.zip`; `--self
 empty data folder PASS (three models verified, hand/segmentation/face inference ok, settings and
 statistics created). Same machine; the second-computer check remains open.
 
+## Brief 012 (0.12.0b1)
+
+Rebuilt 2026-11-29: `dist\InteractiveScrolling-0.12.0b1-windows-x64.zip` (157.8 MB, browser
+extension 0.6.0 inside); `--self-test` with an empty data folder PASS. No new runtime
+dependency (Studio media uses websockets and OpenCV). Installer scripts unchanged from Brief 011.
+Same machine; the second-computer and clean-machine checks remain open. Not signed; beta, not
+released.
+
 ## Brief 011 (0.11.0b1)
 
 Rebuilt 2026-11-29: `dist\InteractiveScrolling-0.11.0b1-windows-x64.zip` (157.7 MB). New: a

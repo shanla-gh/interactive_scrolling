@@ -214,6 +214,19 @@ Details: [Brief 005 report](docs/milestones/BRIEF_005_REPORT.md),
 | 15 fps / 10 % frame loss (synthetic) | finger up 4/8 (3 wrong) / 6/8 (2 wrong) | missed flicks let their return through |
 | Half-heart, stop | unchanged from 0.5 | |
 
+## Test results (2026-11-29, Brief 012)
+
+| Command | Result |
+|---|---|
+| `ruff format --check` / `ruff check` | clean |
+| `pytest` x 3 | 946 passed, 0 failed, 6 skipped each (exit 0) |
+| `pytest tests/hardware --hardware` | 5 passed |
+| Browser fixture tests | 24 / 24 in every full run |
+| Real YouTube (`--live-youtube`) | 12 / 12 after switching off occlusion tracking for the off-screen test browser (8 / 10 before) |
+| Gesture regression gate | no regression in all five configurations |
+| Mode benchmark (9 scenarios incl. Studio media) | recognition 10.1-10.5 ms median, 0 dropped, same 12 gestures |
+| Packaged build `--self-test` | PASS (0.12.0b1) |
+
 ## Test results (2026-11-29, Brief 011)
 
 | Command | Result |
@@ -270,6 +283,23 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 | Low | OBS Window Capture (Windows 10 method), Chrome (manual only: branded Chrome ignores command-line extensions), multiple monitors and 2560 x 1440 untested; packaged build unsigned; installer not tested on a clean machine |
 | Low (test environment) | Real-YouTube test: the off-screen test browser was marked hidden by Chromium's occlusion tracking; fixed in the test (see Brief 012 report); one run in which YouTube never loaded the video |
 | Low | Studio webcam sharing refused on a plain LAN until app-level encryption exists; clown and eye vectors not in the shared picture |
+
+## Commits for Engineering Brief 012
+
+```
+f52f779 docs: Brief 012 gaze and calibration benchmarks, Studio, media, playback and Watch Studio architecture, validation checklist, changelog, roadmap and status
+b57bc60 test(live): no Chromium occlusion tracking for the off-screen test browser
+538f2ac chore(scripts): remove temporary data folders at exit; Studio benchmark scenarios
+cebe6fe feat: viewing-position hint after calibration; Watch Studio / Dual Feed rules
+c03c42a feat(studio): one Studio header with the camera button; Shared Short status; 0.12.0b1
+5f3d524 fix(gaze): never continue a gaze trail onto another Short
+b8c5ca0 feat(studio): Doomscroll Studio workspace and mutual webcam sharing foundation
+f447f53 feat(ui): Director-approved sliding theme toggle (Black - Gray - White)
+ebb93d9 feat(playback): reliable open-palm Play/Pause toggle
+9b05486 feat(gaze): Gaze Engine 2.0 and Calibration 2.0 from the Director's real recordings
+```
+
+Followed by the audit, report and status documentation commit.
 
 ## Commits for Engineering Brief 011
 
@@ -385,11 +415,12 @@ Followed by the audit/status documentation commit.
 
 ## Recommended next steps
 
-1. Director: [BRIEF_011_VALIDATION.md](docs/milestones/BRIEF_011_VALIDATION.md) - calibrate,
-   run the accuracy check, watch with the gaze point and heatmap; 2-3 gaze recordings
-   (`scripts/record_gaze.py`).
-2. Decide: authorize the long real-camera runs (`scripts\endurance_011.ps1`); signing route
-   (`docs/WINDOWS_DISTRIBUTION.md`).
-3. A two-computer Doomscroll Together session over a private VPN, including gaze sharing.
-4. Then either a gaze optimization brief driven by the recordings, or public beta
-   preparation (clean machine, signed installer), depending on the measured accuracy.
+1. Director: [BRIEF_012_VALIDATION.md](docs/milestones/BRIEF_012_VALIDATION.md) - update,
+   reload the extension (0.6.0), Calibration 2.0 + accuracy map, the open palm, Doomscroll
+   Studio on two computers over a VPN.
+2. Protocol-2 gaze recordings (`scripts/record_gaze.py`), then a short second gaze-engine run
+   on the eye-corner / lid / look-direction inputs and the 1280-pixel input.
+3. Decide: the Shared Feed route (official embedded player with Qt WebEngine, or keep screen
+   sharing); long runs B-F; deleting the 219 leftover temporary folders.
+4. Only then Dual Feed and communication (they need the Shared Feed decision and media
+   encryption).
