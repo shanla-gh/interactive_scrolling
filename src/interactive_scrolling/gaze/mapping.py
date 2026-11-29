@@ -50,3 +50,26 @@ def from_video(
     """Normalized video coordinates -> widget coordinates (for drawing)."""
     x, y, w, h = video_rect
     return x + u * w, y + v * h
+
+
+def browser_video_rect(
+    video_rect: tuple[float, float, float, float],
+    window: tuple[float, float, float, float, float, float, float],
+    screen_dpr: float,
+) -> tuple[float, float, float, float]:
+    """Brief 013: the Short shown in a browser window, in Qt's global logical pixels.
+
+    ``video_rect`` is the Short in viewport CSS pixels; ``window`` is (screenX, screenY,
+    outerWidth, outerHeight, innerWidth, innerHeight, devicePixelRatio) from the page. Window
+    position and outer size are device-independent pixels (Qt's logical pixels on Windows);
+    CSS pixels are scaled by the browser zoom, which is ``devicePixelRatio / screen_dpr``. The
+    page area sits at the bottom of the window, centred horizontally inside the window frame.
+    Accurate to the browser's window-frame width (a few pixels).
+    """
+    x, y, w, h = video_rect
+    sx, sy, ow, oh, iw, ih, dpr = window
+    zoom = dpr / max(screen_dpr, 1e-6)
+    page_w, page_h = iw * zoom, ih * zoom
+    border = max(0.0, (ow - page_w) / 2)
+    top = max(0.0, oh - page_h - border)
+    return (sx + border + x * zoom, sy + top + y * zoom, w * zoom, h * zoom)

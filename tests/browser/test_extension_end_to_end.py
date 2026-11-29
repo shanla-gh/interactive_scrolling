@@ -424,3 +424,15 @@ def test_tab_navigation_stays_inside_the_focused_window(stack) -> None:
     finally:
         browser.close_tab(window)
         browser.activate(page)
+
+
+def test_the_page_reports_where_the_short_is_on_the_screen(stack) -> None:
+    """Brief 013 (M99): gaze on a Short watched in the browser needs its screen position."""
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1")
+    assert wait_until(lambda: controller.status().browser_video is not None, timeout_s=5)
+    rect, window = controller.status().browser_video  # type: ignore[misc]
+    assert rect[2] > 0 and rect[3] > 0
+    assert window[2] >= window[4] > 0  # outer width >= inner width
+    assert window[6] > 0  # devicePixelRatio
+    assert controller.status().browser_short is not None

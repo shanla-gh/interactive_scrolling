@@ -18,6 +18,7 @@ import json
 import logging
 import math
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -31,7 +32,7 @@ from interactive_scrolling.gaze import calibration_store as store
 from interactive_scrolling.gaze.axis_model import AxisModel
 from interactive_scrolling.gaze.engine import POSITION_CHANGED, GazeEngine, State
 from interactive_scrolling.gaze.features import extract
-from interactive_scrolling.gaze.mapping import to_video
+from interactive_scrolling.gaze.mapping import browser_video_rect, to_video
 from interactive_scrolling.ui.gaze_accuracy_map import AccuracyMapDialog, point_results
 from interactive_scrolling.ui.gaze_calibration import (
     TargetWindow,
@@ -88,6 +89,11 @@ class GazeController(QObject):
         self.rate_window: list[float] = []
         self.sent = 0
         self.viewing_region: tuple[float, float, float, float] | None = None
+        self.browser_video: tuple | None = None
+        """Brief 013: (video rectangle in CSS px, window geometry) of the browser's Short."""
+        self.counters: Counter[str] = Counter()
+        """Brief 013 (CP 99.2): which layer a gaze observation got to, for Diagnostics."""
+        self.target = "none"
         """Guest: where the shared Short is on this screen (global logical pixels)."""
         self.apply_settings()
 
@@ -187,6 +193,7 @@ class GazeController(QObject):
         ):
             return
         self._last_face_ts = result.timestamp_ns
+        self.counters["face results"] += 1
         h, w = frame.image_rgb.shape[:2]
         t = result.timestamp_ns / 1e9
         sample = self.engine.update(t, result.value, h / w)
@@ -201,20 +208,26 @@ class GazeController(QObject):
         if self.calibration_issue and sample.state == State.CALIBRATION_REQUIRED:
             layer.status = "Gaze: recalibrate (" + self.calibration_issue + ")"
         point = None
+        self.counters[f"state {sample.state}"] += 1
+        target = self._target()
+        self.target = target[0]
         if sample.state == State.TRACKING and sample.point is not None:
-            origin = preview.mapToGlobal(QPoint(0, 0))
-            r = preview.frame_rect()
-            point = to_video(
-                sample.point, (origin.x(), origin.y()), (r.x(), r.y(), r.width(), r.height())
-            )
+            self.counters[f"mapped to {target[0]}"] += 1
+            if target[0] != "none":
+                point = to_video(sample.point, target[1], target[2])
         self.video_point = point
         if point is None:
             layer.local.add(t, None, None, False)
         else:
             layer.local.add(t, point.u, point.v, point.inside)
+            self.counters["inside the Short" if point.inside else "outside the Short"] += 1
             if not point.inside:
                 layer.status = "Gaze: outside the video"
-        showing = preview.image is not None and preview.status is not None
+            elif target[0] == "browser":
+                layer.status = "Gaze: on the Short in the browser"
+        showing = target[0] == "browser" or (
+            preview.image is not None and preview.status is not None
+        )
         if showing and point is not None and point.inside:
             layer.heat_local.add(t, point.u, point.v)
         else:
@@ -222,6 +235,31 @@ class GazeController(QObject):
         self._share(sample)
         if layer.active:
             preview.update()
+
+    def _target(self) -> tuple[str, tuple[float, float], tuple[float, float, float, float]]:
+        """Where the Short the user watches is (Brief 013, M99): the app's own preview while the
+        app is the active window and shows the Short; otherwise the Short in the browser tab
+        (its screen position reported by the extension); otherwise the preview if it shows the
+        Short; else nowhere. (kind, origin added to the rectangle, rectangle)."""
+        preview = self.window.preview
+        preview_shows = (
+            preview.isVisible() and self.window.isVisible() and preview.image is not None
+        )
+        app_front = self.window.isActiveWindow()
+        if preview_shows and (app_front or self.browser_video is None):
+            origin = preview.mapToGlobal(QPoint(0, 0))
+            r = preview.frame_rect()
+            return "preview", (origin.x(), origin.y()), (r.x(), r.y(), r.width(), r.height())
+        if self.browser_video is not None:
+            rect, window = self.browser_video
+            app = QApplication.instance()
+            screen = app.primaryScreen() if app is not None else None
+            if app is not None:
+                found = app.screenAt(QPoint(int(window[0] + window[2] / 2), int(window[1] + 40)))
+                screen = found or screen
+            dpr = screen.devicePixelRatio() if screen is not None else 1.0
+            return "browser", (0.0, 0.0), browser_video_rect(rect, window, dpr)
+        return "none", (0.0, 0.0), (0.0, 0.0, 0.0, 0.0)
 
     def _share(self, sample) -> None:  # type: ignore[no-untyped-def]
         """Guest in Doomscroll Together: the position relative to the marked shared Short."""
@@ -244,6 +282,10 @@ class GazeController(QObject):
     def on_status(self, status) -> None:  # type: ignore[no-untyped-def]
         """Browser status (twice a second): the verified Short identity for the heatmap."""
         context = getattr(status, "preview_short", None) if status is not None else None
+        # Brief 013: the Short watched in the browser counts too (no live preview needed).
+        if context is None and status is not None:
+            context = getattr(status, "browser_short", None)
+        self.browser_video = getattr(status, "browser_video", None) if status is not None else None
         if context != self.context:
             self.context = context
             self.window.services.set_gaze_context(context)
@@ -469,6 +511,9 @@ class GazeController(QObject):
                 if self.window.preview.gaze_error
                 else ""
             )
+            + f"Gaze mapping    {self.target}; "
+            + ", ".join(f"{k} {v}" for k, v in sorted(self.counters.items()))
+            + "\n"
             + f"Screen gaze     {'on' if e.enabled else 'off'}; state {e.last.state}"
             + (f" ({e.last.reason})" if e.last.reason else "")
             + (f"\nViewing         {POSITION_CHANGED}" if e.position_changed else ""),

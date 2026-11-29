@@ -69,6 +69,11 @@ class ShortsTab:
     playback_seq: int | None = None
     """Protocol 4: the page's load time in ms plus its count of play / pause events, so a
     larger value is a newer playback state, also across a page reload."""
+    video_rect: tuple[float, float, float, float] | None = None
+    """Brief 013: the visible Short in viewport CSS pixels (x, y, w, h)."""
+    window: tuple[float, float, float, float, float, float, float] | None = None
+    """Brief 013: (screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight,
+    devicePixelRatio) of the browser window."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +186,22 @@ def _short_text(data: dict[str, Any], key: str, limit: int) -> str:
     return value
 
 
+def _numbers(data: Any, keys: tuple[str, ...], limit: float = 100000.0) -> tuple | None:
+    """Finite numbers for ``keys`` (each within +-limit), or ``None`` if absent or invalid."""
+    if not isinstance(data, dict):
+        return None
+    out = []
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return None
+        value = float(value)
+        if not math.isfinite(value) or abs(value) > limit:
+            return None
+        out.append(value)
+    return tuple(out)
+
+
 def _parse_shorts(shorts: Any) -> ShortsTab:
     _require(isinstance(shorts, dict), "shorts must be an object or null")
     tab_id = shorts.get("tab_id")
@@ -201,7 +222,21 @@ def _parse_shorts(shorts: Any) -> ShortsTab:
         can_previous=_optional_bool(shorts, "can_previous"),
         can_next=_optional_bool(shorts, "can_next"),
         playback_seq=_optional_counter(shorts, "playback_seq"),
+        video_rect=_rect(shorts.get("video_rect")),
+        window=_window(shorts.get("window")),
     )
+
+
+def _rect(data: Any) -> tuple[float, float, float, float] | None:
+    rect = _numbers(data, ("x", "y", "w", "h"))
+    return rect if rect is not None and rect[2] > 0 and rect[3] > 0 else None  # type: ignore[return-value]
+
+
+def _window(data: Any) -> tuple[float, float, float, float, float, float, float] | None:
+    win = _numbers(data, ("sx", "sy", "ow", "oh", "iw", "ih", "dpr"))
+    if win is None or not 0.25 <= win[6] <= 8 or min(win[2:6]) <= 0:
+        return None
+    return win  # type: ignore[return-value]
 
 
 def _parse_preview(data: Any) -> PreviewTab | None:

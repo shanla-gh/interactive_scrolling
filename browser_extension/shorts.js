@@ -80,6 +80,22 @@
   document.addEventListener("play", () => { playbackSeq += 1; }, true);
   document.addEventListener("pause", () => { playbackSeq += 1; }, true);
 
+  function windowGeometry() {
+    // Brief 013: where this page sits on the screen, so the app can tell where the user's gaze
+    // falls on the Short when the Short is watched in the browser (not in the app's preview).
+    // screenX / outerWidth are device-independent pixels; innerWidth and the video rectangle are
+    // CSS pixels (they include the browser zoom, which devicePixelRatio reveals).
+    return {
+      sx: window.screenX,
+      sy: window.screenY,
+      ow: window.outerWidth,
+      oh: window.outerHeight,
+      iw: window.innerWidth,
+      ih: window.innerHeight,
+      dpr: Math.round(window.devicePixelRatio * 1000) / 1000,
+    };
+  }
+
   function readState() {
     const id = videoIdFromLocation();
     const video = id ? activeVideo() : null;
@@ -99,6 +115,7 @@
       can_previous: id ? navigationAvailable("up") : null,
       can_next: id ? navigationAvailable("down") : null,
       video_rect: videoRect(video),
+      window: windowGeometry(),
     };
   }
 

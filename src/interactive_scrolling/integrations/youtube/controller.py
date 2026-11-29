@@ -95,6 +95,11 @@ class YouTubeStatus:
     via_preview: bool = False
     """Shorts commands currently go to the previewed tab (the app is the active window)."""
     preview_short: str | None = None
+    browser_video: tuple | None = None
+    """Brief 013: (video rectangle in viewport CSS px, window geometry) of the Shorts tab the
+    commands go to, for mapping the user's gaze onto a Short watched in the browser."""
+    browser_short: str | None = None
+    """Brief 013: a short salted hash of that Short (heatmap resets); never the video id."""
     """Brief 011: a short hash of the Short shown in the live preview (changes when the browser
     reports another Short). Never the video id itself; not logged or exported."""
 
@@ -277,9 +282,16 @@ class YouTubeShortsController:
             preview=any(c.context is not None and c.context.preview is not None for c in clients),
             via_preview=target is not None and target.tab_id is not None,
             preview_short=self._preview_short(clients),
+            browser_video=(shorts.video_rect, shorts.window)
+            if shorts is not None and shorts.video_rect and shorts.window
+            else None,
+            browser_short=self._hash(shorts.video_id) if shorts and shorts.video_id else None,
         )
 
     _salt = os.urandom(8)
+
+    def _hash(self, video_id: str) -> str:
+        return hashlib.sha256(self._salt + video_id.encode()).hexdigest()[:12]
 
     def _preview_short(self, clients) -> str | None:  # type: ignore[no-untyped-def]
         for client in clients:
