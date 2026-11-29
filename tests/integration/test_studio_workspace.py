@@ -57,6 +57,8 @@ def test_studio_layout_moves_the_camera_and_short_and_keeps_the_stop_visible(qtb
         assert window.video.parentWidget() is ws.you.body
         assert window.preview.parentWidget() is ws.centre
         assert window.control_bar.disable_button.parentWidget() is ws.you.body
+        assert not window._top_bar.isVisible()  # one header only
+        assert window.start_button.isVisibleTo(window)  # the camera stays controllable
         # Left you, right the friend, the Short in the middle.
         assert [ws.splitter.widget(i) for i in range(3)] == [ws.you, ws.centre, ws.friend]
         # Nothing is shared until switched on; the friend's camera shows its state.
@@ -94,6 +96,8 @@ def test_studio_layout_moves_the_camera_and_short_and_keeps_the_stop_visible(qtb
         assert window.body_stack.currentIndex() == 0
         assert window.video.parentWidget() is window._left_panel
         assert window.preview.parentWidget() is window.cinema
+        assert window._top_bar.isVisible()
+        assert window.start_button.parentWidget() is window._top_bar
     finally:
         friend_media.stop("test end")
         guest.disconnect()

@@ -26,6 +26,11 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 TICK_MS = 100
+SHORT_HOST = "Shared Short: your browser's live preview (your friend watches it via screen sharing)"
+SHORT_GUEST = (
+    "Shared Short: watch your host's feed in your screen-sharing app. An integrated feed is not "
+    "available: YouTube's terms do not allow retransmitting a Short to another person."
+)
 
 
 def _clock(seconds: float) -> str:
@@ -84,6 +89,9 @@ class StudioController(QObject):
         self._move(w.video, ws.camera_slot)
         self._move(w.preview, ws.short_slot, 1)
         self._move(w.control_bar.disable_button, ws.stop_slot)
+        # One header: the Studio's (theme, Settings, Leave) plus the camera button.
+        self._move(w.start_button, ws.header_row, ws.header_row.indexOf(ws.settings_button))
+        w._top_bar.setVisible(False)
         ws.theme_control.set_value(w.services.user_settings.appearance.theme, animate=False)
         ws.gaze_box.blockSignals(True)
         ws.gaze_box.setChecked(w.services.user_settings.effects.gaze_share)
@@ -105,6 +113,7 @@ class StudioController(QObject):
             if layout is not None:
                 layout.insertWidget(index, widget)  # type: ignore[attr-defined]
         self._moved.clear()
+        self.window._top_bar.setVisible(True)
         self.window.body_stack.setCurrentIndex(0)
         self.is_open = False
         self.timer.stop()
@@ -194,6 +203,7 @@ class StudioController(QObject):
             return
         hosting = status.role == "host"
         peer_name = status.peer or "Friend"
+        ws.short_label.setText(SHORT_HOST if hosting else SHORT_GUEST)
         ws.connection.setText(
             f"Connected with {peer_name}" + (f" ({status.rtt_ms:.0f} ms)" if status.rtt_ms else "")
             if not status.reconnecting

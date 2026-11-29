@@ -217,6 +217,8 @@ class StudioWorkspace(QWidget):
         self.settings_button = QPushButton("Settings")
         self.settings_button.clicked.connect(self.settings_requested)
         row.addWidget(self.settings_button)
+        self.header_row = row
+        """The window's camera start / stop button is placed here while the Studio is open."""
         self.solo_button = QPushButton("Solo view")
         self.solo_button.setToolTip("Back to the normal window; the session continues")
         self.solo_button.clicked.connect(self.leave_studio_requested)
@@ -258,8 +260,9 @@ class StudioWorkspace(QWidget):
         self.centre.setObjectName("cinema")
         self.short_slot = QVBoxLayout(self.centre)
         self.short_slot.setContentsMargins(16, 12, 16, 8)
-        self.short_label = _label("Shared Short", "dimHint", wrap=False)
-        self.short_slot.addWidget(self.short_label, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.short_label = _label("Shared Short", "dimHint", wrap=True)
+        self.short_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.short_slot.addWidget(self.short_label)
 
         self.friend = ParticipantPanel("FRIEND", "right")
         self.remote_view = RemoteCameraView()
