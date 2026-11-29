@@ -285,15 +285,28 @@ possible; manual checklist prepared. Edge remains the tested browser.
 
 ## 40. Exact test totals
 
-See `docs/audits/INTEGRATION_AUDIT_013.md` (filled from the final runs).
+| Command | Result |
+|---|---|
+| `ruff format --check`, `ruff check` (src, scripts, tests) | exit 0, exit 0 |
+| `pytest` x 3 | 899 passed, 0 failed, 6 skipped each (exit 0); a fourth run after the last changes: the same |
+| of which gaze tests | 56 (estimation 15, heatmap 11, recording tools 3, workflow 11, Together gaze 16) |
+| of which browser fixture tests | 21 in every run |
+| `pytest tests/hardware --hardware` (real webcam) | 5 passed |
+| `pytest tests/live --live-youtube` (real YouTube) | 18 / 21 runs passed; 3 failures: first navigation while automated Edge put its own tab in front (page hidden mid-action) |
+| Gesture regression gate | no regression in all five configurations (exit 0) |
+| Packaged `--self-test` (empty data folder) | PASS |
+| Installer test (isolated) | install, shortcuts, Apps entry, self-test, upgrade, uninstall via the Apps command, remove-data: pass after two fixes |
+
+Baseline at the start: 849 passed, 6 skipped; 50 tests were added and 0 removed net
+(the Brief 010 gaze-check tests were replaced by equivalents).
 
 ## 41. Unexpected failures and resolutions
 
-Trail drew nothing (QPen keyword) - fixed; face worker not started for a saved gaze view -
+Real-YouTube test 3/21 failures (automated Edge put its own tab in front; known artifact, more frequent than in Brief 010; not a navigation failure); trail drew nothing (QPen keyword) - fixed; face worker not started for a saved gaze view -
 fixed; calibration result box not closable - fixed; benchmark crashes on empty metrics -
 fixed; video grid coinciding with calibration points - fixed; clock mismatch between layer and
 remote positions - fixed; drive C: full (test-browser leftovers) - contained in profiles,
-leftovers deleted with approval; upgrade lost the desktop shortcut - fixed.
+leftovers deleted with approval; upgrade lost the desktop shortcut - fixed; uninstaller left its temporary copy - fixed.
 
 ## 42. Integration Audit 013 findings
 

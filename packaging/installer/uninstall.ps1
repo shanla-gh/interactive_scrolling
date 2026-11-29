@@ -51,3 +51,7 @@ if ($RemoveUserData -and (Test-Path $UserDataDir)) {
     Say "Your settings and statistics were kept in $UserDataDir."
 }
 Say "Interactive Scrolling was uninstalled."
+if ($env:IS_UNINSTALL_COPY) {
+    # The temporary copy made to remove the program folder removes itself.
+    Remove-Item -Force $PSCommandPath -ErrorAction SilentlyContinue
+}

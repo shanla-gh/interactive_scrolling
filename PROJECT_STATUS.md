@@ -187,6 +187,19 @@ Details: [Brief 005 report](docs/milestones/BRIEF_005_REPORT.md),
 | 15 fps / 10 % frame loss (synthetic) | finger up 4/8 (3 wrong) / 6/8 (2 wrong) | missed flicks let their return through |
 | Half-heart, stop | unchanged from 0.5 | |
 
+## Test results (2026-11-29, Brief 011)
+
+| Command | Result |
+|---|---|
+| `ruff format --check` / `ruff check` | clean |
+| `pytest` x 3 (+ 1 after the last changes) | 899 passed, 0 failed, 6 skipped each (exit 0) |
+| `pytest tests/hardware --hardware` | 5 passed |
+| Browser fixture tests | 21 / 21 in every full run |
+| Real YouTube (`--live-youtube`) | 18 / 21 (3: Edge put its own tab in front mid-action) |
+| Gesture regression gate | no regression in all five configurations |
+| Packaged build `--self-test` | PASS (0.11.0b1) |
+| Gaze endurance (20 min, automated) | memory +0.05 MB/min, all gaze structures bounded |
+
 ## Test results (2026-11-29, Brief 010)
 
 | Command | Result |
@@ -220,11 +233,13 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 
 | Severity | Issue |
 |---|---|
-| High (verification) | Final UI not yet accepted by the Director; no independent labelled recordings (recall/precision targets unmeasured); gaze accuracy unmeasured; Doomscroll Together not tested on two computers |
-| Medium | Long-session stalls of Brief 009: not reproduced in 60 min of ordinary use; probable harness cause not confirmed; Broadcast, Background and eye-tracking endurance not re-run |
+| High (verification) | Gaze accuracy for people unmeasured (synthetic only); final UI not yet accepted by the Director; no independent labelled recordings; Doomscroll Together (and gaze sharing) not tested on two computers |
+| Medium | Real-camera endurance runs B-F not run (Brief 011 requires the Director's authorization; resumable queue ready); gaze on a real face over a long session unmeasured |
+| Medium | Gaze weak with half-closed eyes and low light (simulation); the friend's gaze lags by the screen-sharing delay |
 | Medium | False positives unchanged (11 / 249 s any shape, 6 finger only); rapid repeats unmeasured; 15 fps wrong-direction events unchanged |
 | Medium | Camera limited to 30 fps; recognition on arrival times (driver times reliable but no labelled comparison yet) |
-| Low | OBS Window Capture (Windows 10 method), Chrome, multiple monitors and 2560 x 1440 untested; packaged build unsigned |
+| Low | OBS Window Capture (Windows 10 method), Chrome (manual only: branded Chrome ignores command-line extensions), multiple monitors and 2560 x 1440 untested; packaged build unsigned; installer not tested on a clean machine |
+| Low (test environment) | Real-YouTube test 18/21: automated Edge sometimes puts its own tab in front mid-action |
 
 ## Commits for Engineering Brief 010
 
@@ -328,9 +343,11 @@ Followed by the audit/status documentation commit.
 
 ## Recommended next steps
 
-1. Director: [BRIEF_010_VALIDATION.md](docs/milestones/BRIEF_010_VALIDATION.md) - themes,
-   workspace, Settings, feedback, Broadcast; reload the extension (0.5.1).
-2. Approve a re-run of the endurance scenarios B-F (`scripts\endurance_010.ps1 -Only ...`)
-   on a computer with enough free memory.
-3. The gaze accuracy check and the H010 held-out recordings for the first real accuracy
-   numbers; then a decision on public beta preparation (signing, installer).
+1. Director: [BRIEF_011_VALIDATION.md](docs/milestones/BRIEF_011_VALIDATION.md) - calibrate,
+   run the accuracy check, watch with the gaze point and heatmap; 2-3 gaze recordings
+   (`scripts/record_gaze.py`).
+2. Decide: authorize the long real-camera runs (`scripts\endurance_011.ps1`); signing route
+   (`docs/WINDOWS_DISTRIBUTION.md`).
+3. A two-computer Doomscroll Together session over a private VPN, including gaze sharing.
+4. Then either a gaze optimization brief driven by the recordings, or public beta
+   preparation (clean machine, signed installer), depending on the measured accuracy.

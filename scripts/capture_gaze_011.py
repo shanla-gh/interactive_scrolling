@@ -187,12 +187,6 @@ def main() -> int:
         shot(window.settings_window, f"14_settings_eye_tracking_{name}_lower")
         window.settings_window.close()
     window.set_theme("black")
-    window.console.set_expanded(True)
-    tabs = window.console.tabs
-    tabs.setCurrentIndex(next(i for i in range(tabs.count()) if tabs.tabText(i) == "Eye tracking"))
-    ui.pump(app, 0.8)
-    shot(window, "15_diagnostics_eye_tracking")
-    window.console.set_expanded(False)
 
     # ---- Doomscroll Together: a real guest on this computer shares scripted positions
     from interactive_scrolling.integrations.coop.session import CoopGuest
@@ -227,10 +221,30 @@ def main() -> int:
             gaze._show(GazeSample(State.TRACKING, t, point=point, raw_point=point), t)
             guest.gaze.last_sent = -1e9
             guest.send_gaze(fu + 0.01 * math.cos(k), fv, True)
+            # Diagnostics read the engine's state: mirror the scripted sample there.
+            gaze.engine.last = GazeSample(State.TRACKING, t, point=point, raw_point=point)
+            gaze.engine.updates += 1
+            gaze.engine.valid_updates += 1
+            gaze.observations += 1
+            gaze.rate_window = [x for x in gaze.rate_window if t - x <= 2.0] + [t]
             ui.pump(app, 1 / 15)
     window._update_control_status()
     ui.pump(app, 0.5)
     shot(window, "16_local_and_friend_markers")
+    # The stub face model reports no face; keep it from overriding the scripted state while
+    # the diagnostics show the engine as running.
+    gaze._on_frame = lambda frame: None  # type: ignore[method-assign]
+    gaze.engine.tick = lambda t: gaze.engine.last  # type: ignore[method-assign]
+    gaze.engine.enabled = True
+    window.console.set_expanded(True)
+    tabs = window.console.tabs
+    tabs.setCurrentIndex(next(i for i in range(tabs.count()) if tabs.tabText(i) == "Eye tracking"))
+    window.console.refresh() if hasattr(window.console, "refresh") else None
+    window._refresh_diagnostics() if hasattr(window, "_refresh_diagnostics") else None
+    ui.pump(app, 1.2)
+    shot(window, "15_diagnostics_eye_tracking")
+    window.console.set_expanded(False)
+    ui.pump(app, 0.3)
     for view in ("mine", "friend", "combined"):
         set_view("heatmap", gaze_heatmap_view=view)
         ui.pump(app, 0.4)
@@ -257,12 +271,28 @@ def main() -> int:
     selector._rect = selector._rect or None
     from PySide6.QtCore import QRectF
 
-    selector._rect = QRectF(
-        QPointF(width * 0.38, height * 0.08), QPointF(width * 0.62, height * 0.92)
-    )
+    frame = window.preview.frame_rect()
+    top_left = window.preview.mapTo(window, QPoint(int(frame.x()), int(frame.y())))
+    selector.setGeometry(window.geometry())
+    selector._rect = QRectF(QPointF(top_left), frame.size())  # around the Short
     selector.update()
     ui.pump(app, 0.3)
-    shot(selector, "20_guest_viewing_region_setup")
+    # The selector is translucent with a clear hole; a widget grab cannot show what is below,
+    # and grabbing the screen could capture unrelated windows. Render it over the app window
+    # (standing in for the guest's screen-sharing window) instead.
+    from PySide6.QtGui import QPainter as _Painter
+
+    canvas = window.grab()  # keeps the display scale: logical coordinates match
+    canvas_painter = _Painter(canvas)
+    from PySide6.QtGui import QRegion
+
+    selector.render(  # no window background: the selection stays a clear hole
+        canvas_painter, QPoint(0, 0), QRegion(), QWidget.RenderFlag.DrawChildren
+    )
+    canvas_painter.end()
+    path = out / "20_guest_viewing_region_setup.png"
+    canvas.save(str(path))
+    print(f"{path}  ({canvas.width()}x{canvas.height()})")
     selector.close()
     clock = {"t": 0.0}
     target = TargetWindow(
