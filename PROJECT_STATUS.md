@@ -241,6 +241,18 @@ features (OBS, co-op on two PCs, packaging on a second PC).
 | Low | OBS Window Capture (Windows 10 method), Chrome (manual only: branded Chrome ignores command-line extensions), multiple monitors and 2560 x 1440 untested; packaged build unsigned; installer not tested on a clean machine |
 | Low (test environment) | Real-YouTube test 18/21: automated Edge sometimes puts its own tab in front mid-action |
 
+## Commits for Engineering Brief 011
+
+```
+68c6c9f feat(gaze): screen-space gaze engine, calibration, video mapping, heatmap and shared gaze
+95eb3d5 feat(gaze): recording and evaluation tools, smoother heatmap, gaze benchmarks; fix start-up
+81115d2 feat: gaze endurance and resumable endurance queue; 0.11.0b1
+104e097 chore(screenshots): show the Doomscroll Together sharing section in the gaze settings shots
+6a7d43d feat(packaging): per-user installer and uninstaller; gaze docs
+ebb5a2e docs: Brief 011 benchmarks, guides, distribution, validation checklist and report
+b488ff7 fix: uninstaller removes its temporary copy; diagnostics label; Brief 011 audit, results and screenshot script fixes
+```
+
 ## Commits for Engineering Brief 010
 
 ```
