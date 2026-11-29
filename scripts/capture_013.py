@@ -129,18 +129,18 @@ def motion_charts(out: Path) -> None:
     if dev.is_file():
         trace_chart(
             out,
-            "01_failure_reproduction_point_up.png",
-            "1. Failure reproduction: prompted finger ups (development recording 054657)",
-            dev,
-            "point_up_x4",
-            "real development recording replayed; personal calibration before / after",
+            "01_failure_reproduction_ups_become_downs.png",
+            "1. Failure reproduction: four prompted finger ups (development recording 053533)",
+            rec / "gestures_20261126_053533.json",
+            "swipe_up_x4",
+            "real development recording replayed; the Director's calibration: 0.12 gives Down, 0.13 Up",
         )
         trace_chart(
             out,
-            "02_frame_level_missed_ups.png",
-            "2. Frame level: the ups in 053533 (noisy tracking)",
-            rec / "gestures_20261126_053533.json",
-            "swipe_up_x4",
+            "02_frame_level_steady_ups.png",
+            "2. Frame level: steady finger ups (054657) - correct before and after",
+            dev,
+            "point_up_x4",
             "real development recording replayed",
         )
         trace_chart(
@@ -474,7 +474,7 @@ def perf_charts(out: Path) -> None:
 
 
 def ui_captures(out: Path) -> None:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    # The real Windows platform: the offscreen platform has no fonts (text drawn as boxes).
     from PySide6.QtWidgets import QApplication
 
     from interactive_scrolling import product
