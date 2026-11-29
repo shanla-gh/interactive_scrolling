@@ -105,7 +105,7 @@ Shorts, one 405 × 720 player:
 Widget check (`reports/b13/embedded_player_widget.json`): it follows play and pause, switches
 to a second Short, and stops when the Host stops sharing.
 
-Automated tests: `tests/integration/test_shared_feed.py` (9 tests: message validation and
+Automated tests: `tests/integration/test_shared_feed.py` (8 tests: message validation and
 ordering, Host to Guest over a real loopback session, nothing before approval, the Host's
 agreement, panel controls, commands to the player, error messages, the fallback without
 WebEngine).

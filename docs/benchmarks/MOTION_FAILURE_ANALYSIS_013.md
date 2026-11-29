@@ -56,6 +56,12 @@ Evidence (development recordings, `MOTION_EXPERIMENTS_013.md` E0): with this cal
 finger ups score **4/8 correct, 4 wrong** (default settings: 8/8, 0 wrong). The total is
 59/81 correct, 9 wrong (default: 65/81, 1 wrong).
 
+**Recorded reproduction of the reported symptom** (evidence item 1,
+`01_failure_reproduction_ups_become_downs.png`): in development recording `053533`, the four
+prompted finger ups give **0 Up and 4 Down** on 0.12.0b1 with the Director's calibration. On
+0.13.0b1 they give **4 Up and 0 Down**. In the other finger recording (`054657`) the ups are
+correct on both versions.
+
 ## 4. Mechanism C: fast flicks are rejected before they start
 
 * **NOT_ARMED:** a hand that is already moving when it is detected (re-acquired after a short

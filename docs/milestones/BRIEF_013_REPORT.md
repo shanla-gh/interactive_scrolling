@@ -37,7 +37,8 @@ Quick Calibration could set the up, down and side distances and a speed floor se
   for pose loss in motion blur.
 
 On development data with that calibration: finger up **4/8 correct, 4 wrong** (default
-settings: 8/8).
+settings: 8/8). All four failures are the prompted ups of recording 053533: 0 Up and 4 Down on
+0.12, 4 Up and 0 Down on 0.13 (evidence item 1).
 
 **4. Why natural downward returns were recognised.** The return memory existed only for
 confirmed strokes. When the up was rejected (too short, pose partly lost), its return was a
@@ -235,7 +236,7 @@ left, held-out) is ready (`BRIEF_013_VALIDATION.md` §2).
   - 5/5 public Shorts played embedded;
   - first playing 0.65–2.2 s; pause 0.03 s; resume 0.28–0.30 s; seek ±0.4 s after 0.5 s;
   - the widget follows play, pause and the next Short, and stops when sharing stops;
-  - 9 automated tests.
+  - 8 automated tests.
   - **Prototype only**: WebEngine is not packaged (about +350 MB uncompressed; your
     decision).
 - **Encryption implementation**: TLS 1.3 for webcam media, a per-connection certificate,
