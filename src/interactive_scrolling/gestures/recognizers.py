@@ -205,6 +205,20 @@ class RecognizerOptions:
     measured frame rate of the control hand (median of recent frame intervals) is at least this
     (0 = always). At low frame rates speed estimates are coarse and the waits prevent duplicate
     and reversal errors (measured at 15 fps)."""
+    partial_return: float = 0.5
+    """Brief 013 candidate (E1): an outward stroke that was *rejected* (too short, reversed
+    early, pose not held, too slow or too long) after travelling at least this fraction of its
+    swipe distance is remembered like a swipe, so its return is not read as the opposite
+    swipe (0 = off: only strokes that met every criterion are remembered)."""
+    partial_pose_held: bool = True
+    """E1b: only a partial stroke made with the detector's pose (pointing finger) held at its
+    start and for half its frames is remembered (wind-ups with a curling finger are not)."""
+    partial_finger_only: bool = True
+    """E1c: only the pointing-finger detector keeps partial strokes."""
+    partial_reversal_beyond: float = 1.0
+    """E1: the opposite stroke after such a partial stroke still counts as a deliberate swipe
+    when it travels this many swipe distances *beyond* where the partial stroke started (a
+    natural return ends near that start; a deliberate reversal continues past it)."""
     down_stop_fraction: float = 0.5
     """Brief 009 (adopted): a downward stroke that must stop inside the picture (whole hand,
     or any stroke near the bottom edge) counts as stopped once its speed fell below this
@@ -420,6 +434,8 @@ class _LastSwipe:
     confirmed: bool = True
     """False for a stroke that met the criteria but was not allowed to confirm (cooldown,
     not yet armed, disabled direction); its return is suppressed all the same."""
+    partial: bool = False
+    """Brief 013: a rejected outward stroke (``RecognizerOptions.partial_return``)."""
 
 
 @dataclass(slots=True)
@@ -794,6 +810,55 @@ class DirectionalSwipeRecognizer:
         self._update_phase(ts)
         return step
 
+    PARTIAL_CODES = frozenset({RejectCode.TOO_SHORT, RejectCode.POSE, RejectCode.TOO_LONG})
+
+    def _remember_partial(self, stroke: _Stroke, code: str, distance: float) -> None:
+        """Brief 013 (E1): a substantial outward stroke that was rejected still starts a
+        motion cycle; its return must not become the opposite swipe."""
+        fraction = self.options.partial_return
+        if fraction <= 0 or code not in self.PARTIAL_CODES:
+            return
+        if self.options.partial_finger_only and self.detector.name != "finger":
+            return  # whole-hand sweeps often start with an opposite wind-up (E1b measurement)
+        if stroke.is_return or stroke.observed or not stroke.onset_seen:
+            return
+        if self._last is not None and not self._last.returned:
+            # Part of a motion cycle that is still open (the tail of a swipe, or the hand
+            # still on its way back): it never replaces that cycle's memory (E1d: replacing it
+            # turned a confirmed swipe's return into the opposite swipe at 20 fps).
+            return
+        length, _, turn_ts = stroke.turn
+        if length < fraction * distance:
+            return
+        if stroke.peak_px / stroke.scale_px < self.settings.swipe_min_speed_palms_s:
+            # A slow movement (a wind-up before a flick) is not a missed swipe (E1e).
+            return
+        if self.options.partial_pose_held and not (
+            stroke.origin_pose and stroke.pose_frames / stroke.frames >= ENDPOINT_POSE_FRACTION
+        ):
+            # A wind-up (the finger curls while it is lowered before an upward flick) is not a
+            # missed swipe: only a stroke made with the control pose held starts a cycle.
+            return
+        self._last = _LastSwipe(
+            stroke.gesture,
+            stroke.start_pos,
+            length,
+            turn_ts,
+            stroke.scale_px,
+            confirmed=False,
+            partial=True,
+        )
+
+    def _deliberate_reversal(self, stroke: _Stroke, sample: HandSample, distance: float) -> bool:
+        """E1: past the partial stroke's own start by ``partial_reversal_beyond`` distances."""
+        last = self._last
+        if last is None or not last.partial or OPPOSITE[last.gesture] is not stroke.gesture:
+            return False
+        beyond = _dot(
+            self._displacement(self._pos(sample), last.start_px, last.scale_px), stroke.direction
+        )
+        return beyond >= self.options.partial_reversal_beyond * distance
+
     def _remember(self, stroke: _Stroke, length: float, ts: int, confirmed: bool) -> None:
         self._last = _LastSwipe(
             stroke.gesture, stroke.start_pos, length, ts, stroke.scale_px, confirmed=confirmed
@@ -837,6 +902,7 @@ class DirectionalSwipeRecognizer:
             # A rejected stroke may flow directly into a real one, so the recognizer is
             # immediately idle again.
             self._stroke = None
+            self._remember_partial(stroke, code, distance)
             if stroke.blocked == RejectCode.NOT_ACTIVATED:
                 return Step()  # never activated: nothing to explain
             return Step(
@@ -860,6 +926,9 @@ class DirectionalSwipeRecognizer:
             if stroke.is_return or stroke.blocked:
                 return Step()
             return Step(candidate=GestureCandidate(gesture, min(1.0, d_axis / distance), elapsed))
+        if stroke.is_return and self._deliberate_reversal(stroke, sample, distance):
+            stroke.is_return = False  # continued well past the neutral start: a new swipe
+            self._last = None
         if d_axis >= distance and not stroke.observed:
             if d_cross * s.direction_ratio > d_axis:
                 angle = math.degrees(math.atan2(d_cross, d_axis))
@@ -895,6 +964,11 @@ class DirectionalSwipeRecognizer:
                     "fraction",
                 )
             if stroke.is_return:
+                last = self._last
+                if last is not None and last.partial and v_axis >= STALL_SPEED:
+                    # After a partial stroke: keep following while the hand moves - a
+                    # deliberate reversal continues past the partial stroke's start.
+                    return Step()
                 return reject(RejectCode.RETURN, "return movement after previous swipe")
             if stroke.blocked or gesture not in self.enabled:
                 # Followed but not allowed to confirm: remembered so that its own return is

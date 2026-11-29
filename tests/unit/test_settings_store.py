@@ -434,3 +434,32 @@ def test_invalid_workspace_values_fall_back_to_defaults(
     settings = SettingsStore(path).load()
     default = getattr(getattr(UserSettings(), section), field)
     assert getattr(getattr(settings, section), field) == default
+
+
+def test_version_5_personal_swipe_settings_are_bounded_once(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Brief 013: saved personal settings move into the Quick Calibration bounds, with a notice."""
+    import json
+
+    from interactive_scrolling.storage.settings_store import MOTION_BOUNDS_NOTICE, SettingsStore
+
+    path = tmp_path / "settings.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 5,
+                "gestures": {
+                    "preset": "personal",
+                    "swipe_up_distance_palms": 0.79,
+                    "swipe_down_distance_palms": 0.5,
+                    "swipe_min_speed_palms_s": 1.2,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = SettingsStore(path)
+    loaded = store.load()
+    assert MOTION_BOUNDS_NOTICE in store.migrations
+    assert loaded.gestures.swipe_down_distance_palms >= round(0.79 / 1.2, 2)
+    assert loaded.gestures.swipe_min_speed_palms_s == 1.8
+    assert loaded.gestures.swipe_up_distance_palms == 0.79

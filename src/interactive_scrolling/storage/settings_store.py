@@ -52,7 +52,7 @@ from interactive_scrolling.storage.paths import data_dir
 
 log = logging.getLogger(__name__)
 
-SETTINGS_VERSION = 5
+SETTINGS_VERSION = 6
 
 _V1_RENAMED = {
     "finger_swipe_min_distance_palms": "swipe_min_distance_palms",
@@ -281,6 +281,25 @@ CALIBRATION_REPAIR_NOTICE = (
 )
 
 
+MOTION_BOUNDS_NOTICE = (
+    "Your Quick Calibration allowed very small or uneven swipe movements, which turned the "
+    "hand's way back into the opposite swipe. Distances and speed were moved into the safe range "
+    "(your other personal settings are kept). Run Quick Calibration again at any time."
+)
+
+
+def _bound_personal_v6(gestures: GestureSettings, migrations: list[str]) -> GestureSettings:
+    """Brief 013: personal swipe settings within the Quick Calibration bounds."""
+    from interactive_scrolling.gestures.calibration import bound_personal
+
+    if gestures.preset is not SensitivityPreset.PERSONAL:
+        return gestures
+    bounded = bound_personal(gestures)
+    if bounded != gestures:
+        migrations.append(MOTION_BOUNDS_NOTICE)
+    return bounded
+
+
 MOTION_STYLE_NOTICE = (
     "Swipes now work with any hand shape: point, make a fist or move an open or relaxed hand - "
     "hold it still for a moment, then move it. For fewer accidental swipes choose Gesture "
@@ -394,6 +413,8 @@ class SettingsStore:
             gestures = _repair_v04_calibration(gestures, sections["calibration"], self.migrations)
         if version <= 4 and isinstance(gesture_data, dict):
             gestures = _migrate_style_v05(gestures, self.migrations)
+        if version <= 5:
+            gestures = _bound_personal_v6(gestures, self.migrations)
         return UserSettings(gestures, mapping, analytics, port, token, **sections)
 
     def _backup_v1(self) -> None:

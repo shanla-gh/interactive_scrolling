@@ -79,12 +79,24 @@ MIN_STROKE_PALMS = 0.3
 WINDUP_GAP_S = 0.45
 RETURN_GAP_S = 0.6
 MIN_DISTANCE = 0.5
+MIN_SPEED = 1.8
+"""Brief 013: the smallest personal swipe speed (palms per second; was 1.2). Together with
+``MAX_AXIS_RATIO``: on the development recordings the Director's saved calibration (up 0.79,
+down 0.5 palms, 1.2 palms/s) turned wind-ups and returns into swipes (finger up 4 / 8, four
+wrong-direction results, 9 in all rows); bounded this way it is 8 / 8 and 1 (the defaults'
+result). A higher distance floor (0.7) gave the same result but would lock out people whose
+natural swipes are small, so the distance floor stays 0.5 (MOTION_EXPERIMENTS_013, E2)."""
+MAX_AXIS_RATIO = 1.2
+"""Brief 013: the two directions of an axis differ by at most this factor. A much smaller
+distance in one direction makes the hand's return from the other direction a swipe."""
 MAX_DISTANCE = 1.4
 MIN_HOLD_S = 0.4
 OUTLIER_FACTOR = 2.5
 CALIBRATION_METHOD = 2
 MAX_RAISE = 1.15
 FIST_MIN_DISTANCE = 0.3
+FIST_DIRECTION_MIN = 0.5
+"""Per-direction floor while deriving the fist distance (unchanged from Brief 005)."""
 FIST_MAX_DISTANCE = 0.8
 """Calibration may raise a distance by at most 15 % (only when wind-ups require it)."""
 WINDUP_OUTLIER_FACTOR = 1.5
@@ -474,6 +486,7 @@ def _direction_distance(
     current: float,
     notes: list[str],
     label: str,
+    minimum: float = MIN_DISTANCE,
 ) -> tuple[float, list[Stroke]] | None:
     """Personal distance for one direction, or ``None`` without enough demonstrations."""
     result = results.get(direction)
@@ -506,12 +519,12 @@ def _direction_distance(
         distance = ceiling
     else:
         distance = min(max(distance, floor), ceiling)
-    if distance < MIN_DISTANCE:
+    if distance < minimum:
         notes.append(
             f"{label}: your movements are very small; the distance stays at the safe minimum "
-            f"of {MIN_DISTANCE:.2f} hand lengths - move a little further."
+            f"of {minimum:.2f} hand lengths - move a little further."
         )
-    distance = round(min(max(distance, MIN_DISTANCE), MAX_DISTANCE), 2)
+    distance = round(min(max(distance, minimum), MAX_DISTANCE), 2)
     notes.append(
         f"{label}: distance {distance:.2f} hand lengths "
         f"(your swipes {min(lengths):.2f}-{max(lengths):.2f})."
@@ -556,7 +569,12 @@ def derive(
     for direction in DIRECTION_FIELDS:
         label = f"Fist {direction.value.rsplit('_', 1)[1]}"
         derived = _direction_distance(
-            direction, fist_results or {}, base.fist_swipe_distance_palms, notes, label
+            direction,
+            fist_results or {},
+            base.fist_swipe_distance_palms,
+            notes,
+            label,
+            FIST_DIRECTION_MIN,
         )
         if derived is not None:
             fist_distances.append(derived[0])
@@ -572,12 +590,14 @@ def derive(
             # The speed is only ever lowered (fast demonstrations must not make slower
             # everyday swipes fail).
             changes["swipe_min_speed_palms_s"] = round(
-                min(max(0.5 * min(peaks), 1.2), base.swipe_min_speed_palms_s), 2
+                min(max(0.5 * min(peaks), MIN_SPEED), base.swipe_min_speed_palms_s), 2
             )
             changes["swipe_max_duration_s"] = round(
                 min(max(1.3 * max(durations), base.swipe_max_duration_s), 1.0), 2
             )
-        settings = replace(settings, preset=SensitivityPreset.PERSONAL, **changes)
+        settings = bound_personal(
+            replace(settings, preset=SensitivityPreset.PERSONAL, **changes), notes
+        )
     profile = CalibrationProfile(
         created=datetime.now().isoformat(timespec="minutes"), hand=hand, method=CALIBRATION_METHOD
     )
@@ -615,3 +635,40 @@ def derive(
         else:
             notes.append("Stop pose: no open palm was held; unchanged.")
     return Derived(settings, profile, notes)
+
+
+AXES = (
+    ("swipe_up_distance_palms", "swipe_down_distance_palms"),
+    ("swipe_left_distance_palms", "swipe_right_distance_palms"),
+)
+
+
+def bound_personal(settings: GestureSettings, notes: list[str] | None = None) -> GestureSettings:
+    """Brief 013 bounds for personal swipe settings: per-direction distances at least
+    ``MIN_DISTANCE``, the two directions of an axis within ``MAX_AXIS_RATIO`` (the smaller one
+    is raised, never lowered below what the user calibrated) and the speed at least
+    ``MIN_SPEED``. Values above the bounds are unchanged."""
+    changes: dict[str, float] = {}
+    shared = {
+        AXES[0]: settings.swipe_min_distance_palms,
+        AXES[1]: settings.swipe_horizontal_distance_palms or settings.swipe_min_distance_palms,
+    }
+    for axis in AXES:
+        values = {name: getattr(settings, name) or shared[axis] for name in axis}
+        values = {name: max(value, MIN_DISTANCE) for name, value in values.items()}
+        high = max(values.values())
+        for name, value in values.items():
+            value = round(max(value, high / MAX_AXIS_RATIO), 2)
+            explicit = getattr(settings, name)
+            if (explicit and value != explicit) or (not explicit and value > shared[axis]):
+                changes[name] = value
+    if settings.swipe_min_speed_palms_s < MIN_SPEED:
+        changes["swipe_min_speed_palms_s"] = MIN_SPEED
+    if not changes:
+        return settings
+    if notes is not None:
+        notes.append(
+            "Distances and speed kept within the safe range (a much easier direction would turn "
+            "the hand's way back into a swipe)."
+        )
+    return replace(settings, **changes)

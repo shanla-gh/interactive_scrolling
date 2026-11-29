@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from interactive_scrolling.config.settings import GestureSettings, SensitivityPreset
 from interactive_scrolling.gestures.calibration import (
+    MAX_AXIS_RATIO,
     MAX_DISTANCE,
     MIN_DISTANCE,
     CalibrationCollector,
@@ -153,7 +154,13 @@ def test_returns_do_not_raise_the_distance_but_opposite_wind_ups_do() -> None:
     down = measure(G.INDEX_SWIPE_DOWN, three_strokes(0, 1, 0.7), 4.5)
     assert up.returns and up.windups == []
     plain = derive({G.INDEX_SWIPE_UP: up, G.INDEX_SWIPE_DOWN: down}, GestureSettings())
-    assert swipe_distance(plain.settings, G.INDEX_SWIPE_DOWN) <= 0.7 * 0.7 + 0.05
+    down_distance = swipe_distance(plain.settings, G.INDEX_SWIPE_DOWN)
+    up_distance = swipe_distance(plain.settings, G.INDEX_SWIPE_UP)
+    # Brief 013: within MAX_AXIS_RATIO of "up" (a much easier "down" made returns swipes),
+    # and still below the user's own downward swipes, so they keep working.
+    assert down_distance <= max(0.7 * 0.7 + 0.05, up_distance / MAX_AXIS_RATIO + 0.01)
+    assert down_distance < min(d.length_palms for d in down.demos)
+    assert up_distance <= MAX_AXIS_RATIO * down_distance + 0.01
     windup = up.returns[0]
     up.windups = [windup]
     floored = derive({G.INDEX_SWIPE_UP: up, G.INDEX_SWIPE_DOWN: down}, GestureSettings())
@@ -186,3 +193,27 @@ def test_fist_demonstrations_set_the_fist_distance() -> None:
         <= derived.settings.fist_swipe_distance_palms
         <= GestureSettings().fist_swipe_distance_palms
     )
+
+
+def test_saved_personal_settings_are_bounded_like_the_directors() -> None:
+    """Brief 013: the Director's saved calibration (up 0.79, down 0.5 palms, 1.2 palms/s) made
+    returns into opposite swipes; bounded, down is within 1.2x of up and the speed >= 1.8."""
+    from dataclasses import replace
+
+    from interactive_scrolling.config.settings import SensitivityPreset
+    from interactive_scrolling.gestures.calibration import MIN_SPEED, bound_personal
+
+    saved = replace(
+        GestureSettings(),
+        preset=SensitivityPreset.PERSONAL,
+        swipe_up_distance_palms=0.79,
+        swipe_down_distance_palms=0.5,
+        swipe_min_speed_palms_s=1.2,
+    )
+    bounded = bound_personal(saved)
+    up = swipe_distance(bounded, G.INDEX_SWIPE_UP)
+    down = swipe_distance(bounded, G.INDEX_SWIPE_DOWN)
+    assert up == 0.79 and round(up / down, 3) <= MAX_AXIS_RATIO
+    assert bounded.swipe_min_speed_palms_s == MIN_SPEED
+    # Already within bounds: unchanged.
+    assert bound_personal(GestureSettings()) == GestureSettings()

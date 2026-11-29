@@ -52,6 +52,7 @@ from interactive_scrolling.gestures.types import GestureEvent
 from interactive_scrolling.services import ControlServices, offline_services
 from interactive_scrolling.storage.settings_store import (
     CALIBRATION_REPAIR_NOTICE,
+    MOTION_BOUNDS_NOTICE,
     MOTION_STYLE_NOTICE,
     VERTICAL_DIRECTION_NOTICE,
 )
@@ -1475,6 +1476,7 @@ class MainWindow(QMainWindow):
             VERTICAL_DIRECTION_NOTICE: "SCROLL DIRECTION UPDATED",
             CALIBRATION_REPAIR_NOTICE: "CALIBRATION RESET - PLEASE RECALIBRATE",
             MOTION_STYLE_NOTICE: "SWIPES NOW WORK WITH ANY HAND SHAPE",
+            MOTION_BOUNDS_NOTICE: "SWIPE CALIBRATION ADJUSTED",
         }
         notices = [m for m in store.migrations if m in titles]
         for notice in notices:

@@ -610,3 +610,61 @@ def test_slightly_unsteady_palm_is_still_recognized() -> None:
 
     events, _ = run([Hand(wobble, pose=lambda t: OPEN)], 2.5)
     assert kinds(events) == ["STOP_GESTURE"]  # cancelled as "hand moving" before Brief 012
+
+
+# ---------------------------------------------------------------------- Brief 013 motion cycle
+# SYNTHETIC scripted hands (100 px palm; 0.8-palm default distance = 80 px). They reproduce the
+# Director's reported sequence; they are not accuracy evidence.
+
+
+def _missed_up_then(back_px: float, back_s: float = 0.2):  # type: ignore[no-untyped-def]
+    """An upward finger stroke of 0.7 palms (below the 0.8 distance: rejected), a short
+    stall, then a downward movement of ``back_px``."""
+    return chain(
+        (0.0, still(640, 400)),
+        (1.0, stroke((640, 400), (640, 330), 1.0, 0.15)),
+        (1.45, stroke((640, 330), (640, 330 + back_px), 1.45, back_s)),
+    )
+
+
+def test_return_of_a_missed_upward_stroke_is_not_a_downward_swipe() -> None:
+    # The hand comes back 0.95 palms: past its start by 0.25 palms, as returns often do.
+    events, frames = run([Hand(_missed_up_then(95))], 3.0)
+    assert kinds(events) == []
+    assert "return movement after previous swipe" in rejections(frames)
+
+
+def test_the_same_return_was_a_downward_swipe_before_brief_013() -> None:
+    from interactive_scrolling.gestures.recognizers import RecognizerOptions
+
+    engine = GestureEngine(GestureSettings(), RecognizerOptions(partial_return=0.0))
+    events, _ = run([Hand(_missed_up_then(95))], 3.0, engine=engine)
+    assert kinds(events) == ["INDEX_SWIPE_DOWN"]  # the reported failure, reproduced
+
+
+def test_deliberate_down_after_a_missed_up_still_works() -> None:
+    # Down 1.9 palms: 1.2 palms past where the missed upward stroke started.
+    events, _ = run([Hand(_missed_up_then(190, 0.3))], 3.0)
+    assert kinds(events) == ["INDEX_SWIPE_DOWN"]
+
+
+def test_slow_pointing_wind_up_before_an_upward_flick_does_not_hide_the_flick() -> None:
+    """The pointing finger is lowered slowly (a wind-up, 1.4 palms/s) and then flicked up: one
+    upward swipe. Slow movements never open a motion cycle (E1e)."""
+    path = chain(
+        (0.0, still(640, 400)),
+        (1.0, stroke((640, 400), (640, 455), 1.0, 0.4)),
+        (1.55, stroke((640, 455), (640, 340), 1.55, 0.15)),
+    )
+    events, _ = run([Hand(path)], 2.8)
+    assert kinds(events) == ["INDEX_SWIPE_UP"]
+
+
+def test_repeated_upward_swipes_with_natural_returns() -> None:
+    segments = [(0.0, still(640, 400))]
+    for k in range(3):
+        t = 0.8 + 1.4 * k
+        segments.append((t, stroke((640, 400), (640, 300), t, 0.15)))
+        segments.append((t + 0.5, stroke((640, 300), (640, 410), t + 0.5, 0.25)))
+    events, _ = run([Hand(chain(*segments))], 5.2)
+    assert kinds(events) == ["INDEX_SWIPE_UP"] * 3
