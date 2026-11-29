@@ -118,6 +118,16 @@ def main() -> int:
         window.apply_effects(effects)
         gaze.engine.enabled = False  # scripted positions only; no live estimate in the shots
 
+    def settings_at_bottom() -> None:
+        """Show the end of the Eye tracking page (Doomscroll Together sharing)."""
+        from PySide6.QtWidgets import QScrollArea
+
+        for area in window.settings_window.findChildren(QScrollArea):
+            if area.isVisible():
+                bar = area.verticalScrollBar()
+                bar.setValue(bar.maximum())
+        ui.pump(app, 0.3)
+
     def to_global(u: float, v: float) -> tuple[float, float]:
         r = window.preview.frame_rect()
         origin = window.preview.mapToGlobal(QPoint(0, 0))
@@ -173,6 +183,8 @@ def main() -> int:
         window.open_settings("eyes")
         ui.pump(app, 0.5)
         shot(window.settings_window, f"14_settings_eye_tracking_{name}")
+        settings_at_bottom()
+        shot(window.settings_window, f"14_settings_eye_tracking_{name}_lower")
         window.settings_window.close()
     window.set_theme("black")
     window.console.set_expanded(True)
@@ -201,6 +213,7 @@ def main() -> int:
     window._update_control_status()
     window.open_settings("eyes")
     ui.pump(app, 0.5)
+    settings_at_bottom()
     shot(window.settings_window, "19_gaze_sharing_consent_on")
     window.settings_window.close()
     host.gaze.context_since = 0.0
@@ -225,11 +238,13 @@ def main() -> int:
     host.gaze.secure = False
     window.open_settings("eyes")
     ui.pump(app, 0.5)
+    settings_at_bottom()
     shot(window.settings_window, "21_gaze_sharing_not_encrypted")
     window.settings_window.close()
     window.apply_effects(replace(services.user_settings.effects, gaze_share=False))
     window.open_settings("eyes")
     ui.pump(app, 0.5)
+    settings_at_bottom()
     shot(window.settings_window, "21b_gaze_sharing_off")
     window.settings_window.close()
     guest.disconnect()
