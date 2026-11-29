@@ -57,11 +57,14 @@ MIN_FACE_SCALE = 0.05
 """Distance between the eye centres below this share of the image width: too far away."""
 MAX_HEAD_YAW = 35.0
 MAX_HEAD_PITCH = 30.0
-MAX_EYE_DISAGREEMENT = 0.18
-"""Eye widths. Convergence, perspective and the visual-axis offset make the two eyes' iris
-offsets differ by up to about 0.05 when both look at the same screen point, and landmark
-noise adds about 0.05 (synthetic benchmark); a gap beyond 0.18 means a gross landmark error
-(Brief 011: 0.10 rejected 44 % of ordinary synthetic samples)."""
+MAX_EYE_DISAGREEMENT = 0.25
+"""Eye widths. A gap beyond this means a gross landmark error. Brief 011 chose 0.18 on
+synthetic data (0.10 rejected 44 % of ordinary synthetic samples). Brief 013: in the Director's
+first recording in the app's camera format (1280 x 720) the two eyes' horizontal offsets
+differed by 0.15 at the median (p95 0.175) while looking at a dot - a constant per-person
+offset the per-eye model absorbs - so 0.18 rejected 21 % of the observations inside the Short;
+0.25 recovered all of them with an unchanged error (112 -> 113 px), and the calibrated-range
+check still catches implausible single-eye values."""
 
 
 class Reason:

@@ -262,6 +262,12 @@ def estimators() -> list[Estimator]:
         Fixed("B2 per-axis: y blink openness", ("ohR", "ohL"), ("op",)),
         Fixed("B3 per-axis: y openness + lid offset", ("ohR", "ohL"), ("op", "ov")),
         Fixed("B4 per-axis + head terms", ("ohR", "ohL", "yaw", "fx"), ("op", "ov", "pitch", "fy")),
+        # Brief 013: the eye details (need protocol-2 recordings; skipped when absent).
+        Fixed("B6 y: corner-relative iris + lid aperture", ("ohR", "ohL"), ("cv", "ap")),
+        Fixed("B7 y: eye details + openness + lid offset", ("ohR", "ohL"), ("cv", "ap", "op", "ov")),
+        Fixed("B8 + look-direction scores", ("ohR", "ohL", "lh"), ("cv", "ap", "lv", "op", "ov")),
+        Fixed("B9 y: corner-relative iris only", ("ohR", "ohL"), ("cv",)),
+        Fixed("B10 y: look-direction scores only", ("ohR", "ohL"), ("lv",)),
         Wrapped(
             "B5 per-axis, inputs chosen per user (Engine 2.0)",
             lambda r: AxisModel(sweep_group=SWEEP),
