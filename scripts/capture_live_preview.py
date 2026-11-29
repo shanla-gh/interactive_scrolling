@@ -18,14 +18,19 @@ Usage: python scripts/capture_live_preview.py --out screenshots/brief008/live --
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import json
 import os
 import socket
 import sys
-import tempfile
 import time
 from pathlib import Path
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -79,7 +84,7 @@ def main() -> int:
     ARGS.out.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication(sys.argv)
     apply_theme(app)
-    services = build_services(Path(tempfile.mkdtemp(prefix="is-live-")), start_bridge=False)
+    services = build_services(scratch("is-live-"), start_bridge=False)
     bridge = services.bridge
     bridge.port = free_port()
     assert bridge.start()

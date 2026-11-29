@@ -13,14 +13,19 @@ Usage: python scripts/capture_012.py --research reports/b12/research_final.json
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import json
 import math
 import sys
-import tempfile
 import time
 from dataclasses import replace
 from pathlib import Path
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -267,7 +272,6 @@ def main() -> int:
 
     # ---- 12 accuracy map of the untouched session (Engine 2.0, per-dot means)
     import gaze_research_012 as research_mod
-
     from interactive_scrolling.gaze.axis_model import AxisModel
 
     final_path = next(
@@ -304,7 +308,7 @@ def main() -> int:
     dialog.close()
 
     # ---- the window with the synthetic scene and Short
-    data = Path(tempfile.mkdtemp(prefix="is-b12-shots-"))
+    data = scratch("is-b12-shots-")
     store = SettingsStore(data / "settings.json")
     user = store.load()
     feed = PreviewFeed()

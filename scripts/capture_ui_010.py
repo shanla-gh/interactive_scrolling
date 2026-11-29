@@ -17,13 +17,18 @@ Usage:
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import os
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -196,7 +201,7 @@ def main() -> int:
     width, height = (int(v) for v in ARGS.size.split("x"))
     app = QApplication.instance() or QApplication(sys.argv)
     apply_theme(app)
-    data = Path(tempfile.mkdtemp(prefix="is-shots-"))
+    data = scratch("is-shots-")
     store = SettingsStore(data / "settings.json")
     user = store.load()
     feed = PreviewFeed()
@@ -368,7 +373,7 @@ def together_shots(app, window, services, shot) -> None:  # type: ignore[no-unty
     pump(app, 0.5)
     shot(window, "09_together_1_host_waiting")
     host = services._coop_host
-    guest_data = Path(tempfile.mkdtemp(prefix="is-shots-guest-"))
+    guest_data = scratch("is-shots-guest-")
     guest_store = SettingsStore(guest_data / "settings.json")
     guest_user = guest_store.load()
     guest = ControlServices(

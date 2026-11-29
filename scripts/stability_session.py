@@ -19,16 +19,21 @@ Example:
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import json
 import logging
 import socket
 import sys
-import tempfile
 import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+
+from _tempdir import scratch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -215,7 +220,7 @@ def main() -> int:
     model = default_model_path()
     app = QApplication(sys.argv[:1])
     apply_theme(app)
-    data_dir = Path(tempfile.mkdtemp(prefix="is-stability-"))
+    data_dir = scratch("is-stability-")
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -276,7 +281,7 @@ def main() -> int:
     if args.pause_probe:
         import subprocess
 
-        probe_path = Path(tempfile.mkdtemp(prefix="is-pauses-")) / "pauses.json"
+        probe_path = scratch("is-pauses-") / "pauses.json"
         probe_process = subprocess.Popen(
             [
                 sys.executable,

@@ -13,13 +13,18 @@ Usage: python scripts/capture_gaze_011.py --out screenshots/brief011/final
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import math
 import sys
-import tempfile
 import time
 from dataclasses import replace
 from pathlib import Path
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -81,7 +86,7 @@ def main() -> int:
     width, height = (int(v) for v in ARGS.size.split("x"))
     app = QApplication.instance() or QApplication(sys.argv[:1])
     apply_theme(app)
-    data = Path(tempfile.mkdtemp(prefix="is-gaze-shots-"))
+    data = scratch("is-gaze-shots-")
     store = SettingsStore(data / "settings.json")
     user = store.load()
     feed = PreviewFeed()

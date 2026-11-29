@@ -26,16 +26,21 @@ Usage: python scripts/gaze_endurance.py --minutes 20 --output reports/b11_gaze_e
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import json
 import math
 import sys
-import tempfile
 import threading
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -166,7 +171,7 @@ def main() -> int:
         screen_w_px=geometry.width(),
         screen_h_px=geometry.height(),
     )
-    data = Path(tempfile.mkdtemp(prefix="is-gaze-endurance-"))
+    data = scratch("is-gaze-endurance-")
     store = SettingsStore(data / "settings.json")
     user = store.load()
     services = ControlServices(

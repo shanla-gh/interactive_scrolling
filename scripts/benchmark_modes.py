@@ -25,16 +25,21 @@ Usage:
 
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import argparse
 import json
 import statistics
 import sys
-import tempfile
 import threading
 import time
 from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar
+
+from _tempdir import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -122,6 +127,16 @@ SCENARIOS = {
             "gaze_heatmap_view": "combined",
         },
         "preview": True,
+        "remote_gaze": True,
+    },
+    # Brief 012: Doomscroll Studio with both cameras shared (loopback friend, synthetic
+    # friend picture), with and without gaze.
+    "studio_media": {"ui": "developer", "preview": True, "studio": True},
+    "studio_media_gaze": {
+        "ui": "developer",
+        "preview": True,
+        "studio": True,
+        "effects": {"gaze_view": "point_heatmap", "gaze_heatmap_view": "combined"},
         "remote_gaze": True,
     },
 }
@@ -251,6 +266,64 @@ class ScriptedBrowser:
         pass
 
 
+def start_studio(window, services) -> dict:  # type: ignore[no-untyped-def]
+    """A loopback friend joins, Doomscroll Studio opens and both share their camera (the
+    friend sends a synthetic picture at the media rate limit from its own thread)."""
+    from interactive_scrolling.integrations.coop.session import CoopGuest
+    from interactive_scrolling.integrations.studio.media import ShareMode
+    from interactive_scrolling.integrations.studio.session import StudioMedia
+
+    app = QApplication.instance()
+    code = services.host_coop("Host", 0, "127.0.0.1")
+    host = services._coop_host
+    guest = CoopGuest("Friend")
+    guest.connect("127.0.0.1", host.port, code)
+    deadline = time.monotonic() + 5
+    while not host.status().pending_approval and time.monotonic() < deadline:
+        pump(app, 0.05)
+    host.approve()
+    while not guest.approved and time.monotonic() < deadline:
+        pump(app, 0.05)
+    assert window.open_studio()
+    window.studio.workspace.share_box.setChecked(True)  # the host shares the camera picture
+    friend = StudioMedia()
+    friend.set_mode(ShareMode.CAMERA)
+    stop = threading.Event()
+    picture = np.zeros((360, 640, 3), dtype=np.uint8)
+    picture[..., 0] = np.linspace(0, 255, 640, dtype=np.uint8)[None, :]
+
+    def friend_loop() -> None:
+        while not stop.is_set():
+            friend.reconcile(None, guest)
+            if friend.peer is not None:
+                friend.peer.offer(picture)
+            time.sleep(1 / 30)
+
+    threading.Thread(target=friend_loop, daemon=True).start()
+    return {"guest": guest, "friend": friend, "stop": stop}
+
+
+def stop_studio(window, services, studio: dict) -> dict:  # type: ignore[no-untyped-def]
+    peer = window.studio.media.peer
+    out: dict = {}
+    if peer is not None:
+        s = peer.stats
+        out = {
+            "camera_frames_sent": s.sent,
+            "camera_frames_received": s.received,
+            "receive_fps": round(s.receive_fps(), 1),
+            "encode_ms_median": round(statistics.median(s.encode_ms), 2) if s.encode_ms else None,
+            "decode_ms_median": round(statistics.median(s.decode_ms), 2) if s.decode_ms else None,
+            "dropped_unsent": s.dropped_unsent,
+        }
+    studio["stop"].set()
+    studio["friend"].stop("done")
+    window.studio.close()
+    studio["guest"].disconnect()
+    services.end_coop()
+    return out
+
+
 def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> dict:
     from interactive_scrolling.ui.main_window import MainWindow
     from interactive_scrolling.vision.face_tracker import MediaPipeFaceTracker
@@ -258,7 +331,7 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
     from interactive_scrolling.vision.segmenter import MediaPipePersonSegmenter
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    data = Path(tempfile.mkdtemp(prefix="is-modes-"))
+    data = scratch("is-modes-")
     store = SettingsStore(data / "settings.json")
     user = store.load()
     bridge = BridgeServer(0, user.pairing_token)
@@ -379,6 +452,7 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
 
         remote_timer.timeout.connect(remote)
         remote_timer.start()
+    studio = start_studio(window, services) if spec.get("studio") else None
     stop_preview = threading.Event()
     if spec.get("preview"):
         jpeg = args.preview_jpeg.read_bytes()
@@ -411,6 +485,7 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
     if remote_timer is not None:
         remote_timer.stop()
     stop_preview.set()
+    studio_stats = stop_studio(window, services, studio) if studio is not None else None
     seg = (window.segmenter.processed - seg0) if window.segmenter else 0
     face = (window.face_worker.processed - face0) if window.face_worker else 0
     metrics = window.pipeline.metrics()
@@ -464,6 +539,7 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
             "layer_paint_ms": dist(list(window.gaze_ui.layer.paint_ms)),
             "layer_paints": len(window.gaze_ui.layer.paint_ms),
         },
+        "studio_media": studio_stats,
     }
 
 
