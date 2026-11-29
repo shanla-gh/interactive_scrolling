@@ -43,6 +43,14 @@ Rebuilt 2026-11-27: `dist\InteractiveScrolling-0.4.0b1-windows-x64.zip`; `--self
 empty data folder PASS (three models verified, hand/segmentation/face inference ok, settings and
 statistics created). Same machine; the second-computer check remains open.
 
+## Brief 011 (0.11.0b1)
+
+Rebuilt 2026-11-29: `dist\InteractiveScrolling-0.11.0b1-windows-x64.zip` (157.7 MB). New: a
+per-user installer in the release folder (`Install.cmd`, `installer\`, `VERSION`), tested in an
+isolated location; `--self-test` with an empty data folder PASS. Same machine; the
+second-computer check remains open. Not signed; beta, not released. Details:
+`docs/WINDOWS_DISTRIBUTION.md`.
+
 ## Brief 010 (0.10.0b1)
 
 Rebuilt 2026-11-29: `dist\InteractiveScrolling-0.10.0b1-windows-x64.zip` (157.6 MB, browser

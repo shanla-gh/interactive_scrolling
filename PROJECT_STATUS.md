@@ -4,10 +4,36 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.10.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 010 (final UI, product polish, release foundation) implemented; **Director validation pending** |
-| Engineering decision | PARTIALLY READY - SPECIFIC VISUAL, PERFORMANCE OR PHYSICAL VERIFICATION REQUIRED |
+| Version | 0.11.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 011 (gaze intelligence, live heatmap, Doomscroll Together gaze, public beta foundation) implemented; **Director validation pending** |
+| Engineering decision | PARTIALLY READY - SPECIFIC GAZE, MULTIPLAYER OR HARDWARE VERIFICATION REQUIRED |
 | Last updated | 2026-11-29 |
+
+## Brief 011 in one paragraph
+
+The app now estimates where you look on the screen and shows it on the Short, passively:
+* **Engine** (`gaze/`): eye features with a quality gate, a calibrated physical-ray estimate
+  (head angle + eyeball rotation intersected with the screen, chosen over six alternatives
+  because head movement does not degrade it in simulation), a fixation filter, states.
+* **Calibration** (9 dots + head sweep, ~25 s) and a **separate accuracy check** (12 other
+  points + a grid inside the Short); calibration stored per screen and camera.
+* **On the Short:** gaze point, trail, time-weighted heatmap (reset on a verified new Short, or
+  recent viewing), opacity, outside-the-video and unavailable states.
+* **Doomscroll Together:** optional gaze sharing (both consent, encrypted private network
+  only, guest -> host, at most 10 per second, validated, display only), friend's marker,
+  individual and participant-normalized combined heatmaps.
+* **Tools and release:** Director gaze recording and evaluation, gaze endurance (20 min,
+  bounded), resumable endurance queue, per-user installer (tested in isolation), signing
+  options documented.
+
+Real gaze accuracy is **unmeasured** (synthetic evidence only: about 0.15 of the Short's size at
+fixation level). Two-computer sharing, the long real-camera runs B-F (need authorization) and
+Chrome remain. Details: [Brief 011 report](docs/milestones/BRIEF_011_REPORT.md),
+[Audit 013](docs/audits/INTEGRATION_AUDIT_013.md),
+[gaze benchmark](docs/benchmarks/GAZE_BENCHMARK_011.md),
+[heatmap benchmark](docs/benchmarks/HEATMAP_BENCHMARK_011.md),
+[performance](docs/benchmarks/PERFORMANCE_011.md),
+[validation checklist](docs/milestones/BRIEF_011_VALIDATION.md).
 
 ## Brief 010 in one paragraph
 
@@ -146,6 +172,8 @@ Details: [Brief 005 report](docs/milestones/BRIEF_005_REPORT.md),
 | Integration Audit 011 | technical PASS with one open intermittent test | [Audit 011](docs/audits/INTEGRATION_AUDIT_011.md) |
 | Brief 010 final UI and release foundation (M54-M65) | implemented; technical pass; final UI, gaze accuracy, independent recognition data, endurance re-run and two computers need the Director | [Brief 010 report](docs/milestones/BRIEF_010_REPORT.md) |
 | Integration Audit 012 | technical PASS; long-session evidence partial | [Audit 012](docs/audits/INTEGRATION_AUDIT_012.md) |
+| Brief 011 gaze intelligence and public beta foundation (M66-M77) | implemented; technical pass; real gaze accuracy, two-computer gaze sharing, long real-camera runs and Chrome need the Director | [Brief 011 report](docs/milestones/BRIEF_011_REPORT.md) |
+| Integration Audit 013 | technical PASS; gaze accuracy and two computers unverified | [Audit 013](docs/audits/INTEGRATION_AUDIT_013.md) |
 
 ## Recognition results (development data from one person; all four real recordings)
 

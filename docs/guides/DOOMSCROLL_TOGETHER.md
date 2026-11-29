@@ -123,3 +123,58 @@ validate it on two computers on the same Wi-Fi:
 
 Note the round trip and confirmation times shown in **Diagnostics -> Browser and Together**
 on the Guest.
+
+## Sharing where you look (Brief 011, optional)
+
+If both of you have a gaze calibration (Settings -> Eye tracking -> Calibrate), the Host's
+app can show where each of you looks on the Short: your marker (green ring, *You*) and your
+friend's (blue square with their name), and individual or combined heatmaps. The Guest sees
+them in the Host's shared window.
+
+**It is off by default and needs both of you:** each switches on Settings -> Eye tracking ->
+Doomscroll Together -> *Share my estimated gaze position with my friend*. Either of you can
+switch it off at any time; the friend's marker and heatmap disappear at once. Turning on eye
+tracking alone shares nothing.
+
+**Only over an encrypted private network.** The Doomscroll Together connection is signed but
+not encrypted, so gaze sharing works only when the Guest is connected through an encrypted
+private network such as Tailscale (addresses 100.64.x.x), or on the same computer. On an
+ordinary Wi-Fi the setting stays inactive and says "Sharing not possible: ...". The app never
+installs or configures a VPN.
+
+**Guest: tell your app where the shared Short is.** Your app does not see the Host's feed; it
+sees your screen. Open the Host's screen share, then Settings -> Eye tracking -> *Set where the
+shared Short is on my screen...*, drag a rectangle around the Short in the screen-sharing
+window and press Enter. Do it again if you move or resize that window.
+
+**What is sent:** one position on the Short (two numbers), whether it is inside the Short, and
+a counter that changes with each new Short; at most 10 times a second, Guest -> Host. Never
+camera images, eye data, head angles, calibration data or anything else from your screen.
+Details: `docs/architecture/COOP_GAZE_PROTOCOL.md`.
+
+**Heatmap views** (Host, Settings -> Eye tracking -> Heatmap): *Mine*, *My friend's*,
+*Combined (each of us counts equally)*: each person's map is scaled to their own viewing time
+before averaging, so the person observed longer does not dominate.
+
+**Limits:** both points are webcam estimates (accuracy not yet measured on people). The
+friend's point arrives later than yours: their camera, the network and the screen-sharing
+delay add up to roughly 0.3-1.5 s, so it is approximate in time as well. Right after a new
+Short, the friend's positions are ignored for 1.5 s.
+
+### Two-computer gaze check (not yet done)
+
+After the two-computer check above, with both computers on Tailscale (or a similar private
+VPN) and both calibrated:
+
+1. Host: Host, *Friend joins from* -> the VPN entry (100.64.x.x address); Guest joins with
+   that invitation; Host lets them in.
+2. Guest: set where the shared Short is on your screen (rectangle around the Short in the
+   screen-sharing window).
+3. Both: switch on *Share my estimated gaze position*. The Host's Settings say "Sharing: on
+   with <name> (encrypted private network)".
+4. Host: *Show* -> *Gaze point*. Guest: look at the top, then the bottom of the Short; the
+   blue marker on the Host should follow (with a delay).
+5. Host: *Heatmap* -> *Combined*; then the Host swipes to the next Short: both heatmaps start
+   again.
+6. Guest: switch sharing off: the blue marker disappears on the Host at once.
+7. Repeat step 3 on an ordinary Wi-Fi connection: sharing must say it is not possible.

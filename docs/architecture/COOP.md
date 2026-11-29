@@ -77,3 +77,9 @@ router client isolation, Tailscale). This is in `docs/milestones/BRIEF_008_VALID
 The Host can export a session card (Doomscroll Together panel, *Duo Wrapped*) with the session duration,
 shared next/previous actions and successful actions per participant, using the same 1080x1920
 renderer as Doomscroll Wrapped.
+
+## Gaze sharing (Brief 011)
+
+Optional, both participants' consent, only over an encrypted private network (VPN) or
+loopback, guest -> host only, display only. Protocol and rules:
+`docs/architecture/COOP_GAZE_PROTOCOL.md`; user guide: `docs/guides/DOOMSCROLL_TOGETHER.md`.

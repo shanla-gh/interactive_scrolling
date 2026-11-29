@@ -4,6 +4,71 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 011: gaze intelligence, live heatmap, Doomscroll Together gaze and public
+beta foundation. Eye tracking stays passive: nothing it produces can control anything. The
+motion engine is unchanged from 0.10.0b1.
+
+### Added
+
+- **Screen gaze estimate** (`gaze/`): eye features with a quality gate, a calibrated
+  physical-ray estimator (head angle + calibrated eyeball rotation, intersected with the
+  screen), a fixation filter, and a state machine (off, calibration required, tracking, low
+  quality, unavailable). Chosen over six other estimators on a synthetic benchmark because its
+  error does not grow when the head moves, turns or sits further away.
+- **Calibration** (Settings -> Eye tracking -> Calibrate): 9 dots plus a 3 s head sweep, about
+  25 s; outlier removal; refused with a reason when too few observations are usable; stored per
+  screen and camera and invalidated (with a message) when they change; *Delete calibration*.
+- **Accuracy check**, separate from calibration: 12 other points and a 3 x 3 grid inside the
+  Short, random order; per observation and fixation error, region accuracy, error relative to
+  the Short, tracking availability.
+- **On the Short:** gaze point (with an uncertainty disc), gaze trail (0.3-5 s), heatmap,
+  point and heatmap; opacity; "Gaze: outside the video"; the point disappears without a usable
+  estimate.
+- **Heatmap:** time-weighted (frame-rate independent), blur from the measured accuracy, starts
+  again with every verified new Short (the browser's video id, kept in memory as a salted
+  hash) or covers the recent past (20 s half-life); *Reset heatmap*.
+- **Doomscroll Together gaze sharing** (optional, both must switch it on, only over an
+  encrypted private network such as Tailscale or on one computer): the guest's position on
+  the Short travels to the host at most 10 times a second (two numbers, an inside flag, a Short
+  counter); the host shows both markers and *Mine* / *My friend's* / *Combined* heatmaps
+  (each person counts equally). The guest marks where the shared Short is on their screen.
+  Display only; validated, rate-limited, dropped when stale or about another Short.
+- **Director gaze tools:** `scripts/record_gaze.py` (guided 3-minute recording of eye feature
+  numbers, never images; `recordings/gaze/`, never overwritten) and
+  `scripts/evaluate_gaze_recording.py` (scores evaluation, corners, transitions, head movement
+  with fixed eyes, blinks, looking away, return, distance).
+- **Per-user Windows installer** in the release folder (`Install.cmd`): no administrator
+  rights, Start Menu shortcut (optional desktop), an Apps entry for the user, upgrades keep
+  settings; uninstaller keeps settings unless asked.
+- Diagnostics -> Eye tracking: gaze state, update rate, calibration, video mapping, heatmap,
+  friend's positions accepted and dropped by reason.
+- Benchmarks and tools: `benchmark_gaze.py`, `benchmark_gaze_filters.py`, `gaze_simulator.py`,
+  `benchmark_heatmap.py`, gaze scenarios in `benchmark_modes.py`, `gaze_endurance.py`,
+  resumable `endurance_011.ps1`, `capture_gaze_011.py`.
+
+### Changed
+
+- The Brief 010 gaze accuracy check (`ui/gaze_check.py`, `wellbeing/gaze_calibration.py`,
+  `scripts/evaluate_gaze_calibration.py`) is replaced by the calibration and accuracy check
+  above.
+- Settings -> Eye tracking is organized as Tracking, Where you look on the screen, On the
+  Short, Doomscroll Together.
+
+### Fixed
+
+- A saved gaze view or gaze sharing did not start the face-landmark worker at launch.
+- The calibration result box could not be closed with Esc or its close button.
+- Test browsers left 30-75 MB browser packages in `%TEMP%` on every run (4.1 GB had
+  accumulated); their temporary files now stay inside the throw-away profile.
+
+### Security and privacy
+
+- No gaze, heatmap or calibration data in the standard diagnostics export (tested).
+- Gaze positions, trails and heatmaps are kept in memory only; the calibration file holds model
+  numbers and aggregate figures only.
+
 ## [0.10.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 010: final UI, product polish and release foundation. The motion engine is

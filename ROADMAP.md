@@ -46,6 +46,7 @@ Eye and face tracking never control anything.
 | **M10** Minimal Co-op Doomscroll | Two-person host/guest gesture control of one Shorts feed over a private LAN session | Brief 003 |
 | **M11** Packaging & Release Candidate | Windows distribution, setup guide, clean-environment validation | Brief 003 |
 | **Beta stabilization** (Brief 004) | Root-cause analysis of the Director's test, gesture engine rework, diagnostics, Practice and Quick Calibration, browser reliability, benchmark and Audit 006 | Implemented; Director beta validation pending |
+| **Gaze intelligence and public beta foundation** (Brief 011, M66-M77) | Screen-space gaze engine (physical-ray estimate, fixation filter), calibration and separate accuracy check, mapping into the Short, gaze point, trail, heatmaps with verified Short resets, Doomscroll Together gaze sharing (consent, encrypted network only), Director recording tools, per-user installer, resumable endurance queue | Implemented; real gaze accuracy, two-computer gaze sharing, long real-camera runs and Chrome need the Director |
 | **Final UI and release foundation** (Brief 010, M54-M65) | Cinema workspace (Short in the centre, camera and gesture panel, collapsible Your session, Focus view, resizable regions), Black / White / Gray themes with runtime switching, Unified Settings (11 pages), gesture feedback with verified outcomes, diagnostics console, long-session stall investigation, first-navigation fix | Implemented; final UI validation, real-person and two-computer checks need the Director |
 | **Motion engine 2.0 and real-time** (Brief 009, M45-M53) | Full-app mode benchmark (Broadcast complaint investigated), faster downward decisions at >= 22 fps, repaint loop fixed, camera limits measured, driver frame times recorded, eye and gaze overlay, gaze calibration tool, Wrapped eye line | Implemented; Broadcast feel, gaze accuracy and independent recognition data need the Director |
 | **Product redesign** (Brief 008, M35-M44) | Normal Mode redesign (top bar, Now playing, session panel, diagnostics console), live Shorts preview via tab capture with preview-tab control, Doomscroll Together hardening and UI, Broadcast settings, natural clown makeup | Implemented; preview, visual and two-computer checks need the Director |
@@ -53,16 +54,9 @@ Eye and face tracking never control anything.
 | **Pose-independent motion** (Brief 006, M19-M25) | Duplicate-hand fix, any-hand-shape engine, tracking-gap rules, trajectory overlay, frame-timing diagnostics | Implemented; whole-hand swipes and accidental swipes need the Director's judgement and a new held-out recording |
 | **Motion-first gestures** (Brief 005, M12-M18) | Shared motion engine, fist swipes (experimental), downward-motion analysis, per-direction calibration, motion visualization | Implemented; fist control and downward comfort need the Director's validation and session-5 recordings |
 
-Integration audits follow M4 (003), M6 (004), M10 (005), the beta stabilization (006), the motion-first work (007) and pose-independent motion (008), product experience (009), the product redesign (010), Motion Engine 2.0 (011) and the final UI (012).
+Integration audits follow M4 (003), M6 (004), M10 (005), the beta stabilization (006), the motion-first work (007) and pose-independent motion (008), product experience (009), the product redesign (010), Motion Engine 2.0 (011) the final UI (012) and gaze intelligence (013).
 
-**Next (needs the Director):** final UI validation
-(`docs/milestones/BRIEF_010_VALIDATION.md`), the held-out recordings (H010 identifiers) for
-the first independent recognition numbers, the gaze accuracy measurement, and a two-computer
-Doomscroll Together session; then public beta preparation (signing, installer, support
-channel). Postponed until after v1.0 (Brief 009/010 scope lock): active gaze control, gaze
-cursor, Air Click, eye-triggered actions, multimodal control, previews of unrelated tabs,
-multi-tab workspace, desktop control, Instagram Reels and TikTok, Doomscroll Together Full,
-relay or cloud infrastructure. Status of each checkpoint is tracked in
+**Next (needs the Director):** gaze validation with a person (calibration, accuracy check, `scripts/record_gaze.py` recordings; `docs/milestones/BRIEF_011_VALIDATION.md`), a two-computer Doomscroll Together session with gaze sharing over a private VPN, authorization for the remaining long real-camera runs, the held-out gesture recordings, Chrome, and the signing decision; then public beta (clean-machine test, signed installer, download location). Postponed until after v1.0 (scope lock): active gaze control, gaze cursor, Air Click, eye-triggered actions, multimodal control, previews of unrelated tabs, multi-tab workspace, desktop control, Instagram Reels and TikTok, Doomscroll Together Full, relay or cloud infrastructure. Status of each checkpoint is tracked in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Feature definitions (Brief 003)

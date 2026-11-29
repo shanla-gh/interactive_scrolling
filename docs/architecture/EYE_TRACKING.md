@@ -1,4 +1,4 @@
-# Passive eye tracking (Brief 009)
+# Passive eye tracking (Briefs 009-011)
 
 Passive only: nothing in this document can trigger, move, click, pause, switch or influence
 any action or gesture mapping. Active gaze control is postponed until after v1.0.
@@ -7,7 +7,9 @@ any action or gesture mapping. Active gaze control is postponed until after v1.0
 
 One face model for everything (MediaPipe Face Landmarker: 478 landmarks including iris
 centres, blink blendshapes, facial transformation matrix), on a 640-pixel copy at up to 15 fps
-in its own worker, **only** while the clown effect, eye analytics or the eye overlay is on.
+in its own worker, **only** while the clown effect, eye analytics, the eye overlay, a gaze view
+on the Short or gaze sharing is on (Brief 011: also when one of these was saved and the app
+starts).
 No additional model was added.
 
 | Quantity | Kind | Source |
@@ -33,44 +35,26 @@ turn grey with "gaze: low tracking quality"; after 0.3 s without a face everythi
 The direction is smoothed for display only (120 ms). Renders on a synthetic face:
 `scripts/render_gaze_overlay.py`.
 
-## Gaze accuracy check (Brief 010)
+## Screen gaze point, calibration, accuracy check, heatmap (Brief 011)
 
-**Settings -> Eye tracking -> Measure gaze accuracy...** runs the measurement inside the app
-(`ui/gaze_check.py`), sampling the app's own face-landmark worker. The camera is already open,
-so no second capture is needed.
-* **Targets:** a full-screen sequence of 18 dots, 2 s each (about 40 s). There are 9
-  calibration points, 8 *different* evaluation points and the centre again for drift. Each
-  dot's first 0.6 s is skipped, and each face result is counted once.
-* **Scoring** (`wellbeing/gaze_calibration.py`, shared with
-  `scripts/evaluate_gaze_calibration.py`): models are fitted on calibration samples only and
-  scored on evaluation samples only. The three models are `affine_9` (all 9 points),
-  `affine_5` (corners and centre: the shorter procedure, compared on the same evaluation
-  points) and `quadratic_9`.
-* **Reported figures:**
-  * median / p90 pixel error and error as a share of the screen diagonal;
-  * 3 × 3 region accuracy;
-  * tracking availability (usable samples / all samples, i.e. coverage) and unknown samples;
-  * drift at the centre;
-  * duration.
-* **Storage:** only these aggregates are saved, under `gaze_accuracy/` in the data folder. No
-  images, landmarks or gaze coordinates are kept.
-* **Passive:** the check never moves the cursor, clicks or changes anything; Esc cancels.
-* **Tests:** `test_gaze_check.py` and `test_evaluation_scripts.py` check the mechanics with a
-  synthetic source that maps targets to features. That is **not** an accuracy result.
+Brief 011 replaced the Brief 010 accuracy check (`ui/gaze_check.py`,
+`wellbeing/gaze_calibration.py`) with a screen-space gaze engine in `gaze/`: a calibrated
+physical-ray estimate, a fixation filter, a separate accuracy check, mapping into the Short,
+a live gaze point, trail and heatmaps, and optional sharing in Doomscroll Together. The face
+worker above is its only input; the engine adds about 0.07 ms per face result.
 
-**Measurement status: no person was available in Brief 010, so real gaze accuracy remains
-unmeasured.** Head-movement sensitivity can be measured by repeating the check after moving
-the head (`docs/milestones/BRIEF_010_VALIDATION.md`).
+* Architecture: `docs/architecture/GAZE_ENGINE.md`
+* Heatmap: `docs/architecture/HEATMAP.md`
+* Sharing protocol: `docs/architecture/COOP_GAZE_PROTOCOL.md`
+* User procedure and Director recording tool: `docs/guides/EYE_CALIBRATION.md`
+* Evidence (synthetic): `docs/benchmarks/GAZE_BENCHMARK_011.md`,
+  `docs/benchmarks/HEATMAP_BENCHMARK_011.md`
 
-## Passive gaze point and heatmap: decision
-
-* **Not implemented (blocked):** an on-screen gaze point and a coarse-region heatmap. Without
-  measured accuracy they would present precision that may not exist (CP 62.4, 62.5).
-* **Planned criterion:** once checks with real people show the right 3 × 3 region reliably
-  (for example ≥ 80 % region accuracy at a median error below 15 % of the diagonal across
-  several sessions), an optional, display-only region indicator can be considered.
-* **If added later, it may never:** move the cursor, click, change tabs, pause playback,
-  dispatch actions or affect gestures (scope lock).
+The Brief 010 decision ("no gaze point or heatmap without measured accuracy") was revised by
+Brief 011, which asked for both: they are drawn with their measured uncertainty (a soft disc
+around the point, a heatmap blur set from the accuracy check), labelled as estimates, and
+remain display only. **Real accuracy for people is still unmeasured**; the in-app accuracy
+check and `scripts/record_gaze.py` measure it.
 
 ## Analytics (unchanged, reviewed)
 

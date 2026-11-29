@@ -31,8 +31,9 @@ error, so it never looks sharper than the estimate is.
 | Recent | Never resets on its own; older viewing fades with a 20 s half-life. |
 
 *Reset heatmap* (Settings -> Eye tracking) clears both at any time. Changing the mode resets.
-No browser connection or no verified Short: the heatmap keeps accumulating in the context
-"unknown" and resets when a verified Short appears.
+Without a verified Short (no browser, preview stopped) the heatmap accumulates under "no
+Short"; any change between a verified Short and "no Short" also starts it again in
+current-Short mode, so two Shorts that cannot be told apart are never mixed.
 
 ## Combined heatmap (Doomscroll Together)
 
