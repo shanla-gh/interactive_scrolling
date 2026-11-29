@@ -184,6 +184,8 @@ class TogetherPanel(QWidget):
     leave_requested = Signal()
     wrapped_requested = Signal()
     renew_requested = Signal()
+    studio_requested = Signal()
+    """Brief 012: open the Doomscroll Studio workspace."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -200,6 +202,14 @@ class TogetherPanel(QWidget):
         root.addWidget(title)
         self.state = _label("", "sectionValue")
         root.addWidget(self.state)
+        self.studio_button = QPushButton("Open Doomscroll Studio")
+        self.studio_button.setObjectName("primaryButton")
+        self.studio_button.setToolTip(
+            "The two-person workspace: both cameras (if you both share) and the shared Short"
+        )
+        self.studio_button.clicked.connect(self.studio_requested)
+        self.studio_button.setVisible(False)
+        root.addWidget(self.studio_button)
         self.pages: list[QWidget] = []
 
         # -- off: invite or join
@@ -326,6 +336,10 @@ class TogetherPanel(QWidget):
         self.leave_button.setVisible(guesting)
         self.wrapped_button.setVisible(hosting and len(status.participants) > 1)
         session = hosting or guesting
+        self.studio_button.setVisible(
+            (hosting and status.peer is not None and status.approved)
+            or (guesting and status.approved)
+        )
         self.last.setVisible(session)
         self.counts.setVisible(hosting)
         self.state.setText(self._headline(status))

@@ -458,6 +458,15 @@ class CoopHost:
             with contextlib.suppress(Exception):
                 self.on_gaze(name, u, v, inside)
 
+    def media_credentials(self) -> tuple[bytes, str, bool] | None:
+        """Brief 012 (Doomscroll Studio media): (session key, guest address, encrypted
+        transport) while an approved Guest is connected, else ``None``."""
+        with self._lock:
+            if self._guest is None or not self._approved or self._session_key is None:
+                return None
+            ip = getattr(self, "_guest_ip", "")
+            return self._session_key, ip, g.secure_transport(network_kind(ip))
+
     def set_shared_control(self, enabled: bool) -> None:
         """Immediately allow or block Guest control (the Host keeps controlling)."""
         self.shared_control = enabled
@@ -646,6 +655,7 @@ class CoopHost:
             self._guest = connection
             self._guest_name = name
             self._session_key = p.session_key(key, host_nonce, guest_nonce)
+            self._guest_ip = peer_ip
             self.gaze.secure = g.secure_transport(network_kind(peer_ip))
             self.gaze.guest_consent = False
             self.gaze.guest_capable = False
@@ -1065,6 +1075,15 @@ class CoopGuest:
             return False
         self.gaze.sent += 1
         return True
+
+    def media_credentials(self) -> tuple[bytes, str, int, bool] | None:
+        """Brief 012: (session key, host address, host port, encrypted transport) while this
+        Guest is connected and approved, else ``None``."""
+        target, key = self._target, self._key
+        if self._ws is None or not self.approved or target is None or key is None:
+            return None
+        host, port, _ = target
+        return key, host, port, g.secure_transport(network_kind(host))
 
     def request(self, action: ActionType, request_id: str, timeout_s: float) -> ActionResult:
         event = threading.Event()

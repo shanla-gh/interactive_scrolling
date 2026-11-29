@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -83,6 +84,7 @@ from interactive_scrolling.ui.session_panel import (
 )
 from interactive_scrolling.ui.settings_window import CameraSettingsForm, SettingsWindow
 from interactive_scrolling.ui.sliding_toggle import theme_toggle
+from interactive_scrolling.ui.studio_controller import StudioController
 from interactive_scrolling.ui.theme import ElidedLabel, repolish
 from interactive_scrolling.ui.together import TogetherPanel
 from interactive_scrolling.ui.tray import TrayController
@@ -309,9 +311,15 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(self._build_top_bar())
-        root.addWidget(self._build_body(), 1)
+        # Brief 012: the solo workspace and the Doomscroll Studio workspace share the body.
+        self.body_stack = QStackedWidget()
+        self.body_stack.addWidget(self._build_body())
+        self.studio = StudioController(self)
+        self.body_stack.addWidget(self.studio.workspace)
+        root.addWidget(self.body_stack, 1)
         root.addWidget(self._build_console())
         self.setCentralWidget(central)
+        self.coop_panel.studio_requested.connect(self.open_studio)
         self.video.set_minimal(True)
         self._layout_timer = QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -697,6 +705,13 @@ class MainWindow(QMainWindow):
         if settings_window is not None:
             settings_window.refresh()
 
+    def open_studio(self) -> bool:
+        """Open the Doomscroll Studio workspace (a session with an approved friend)."""
+        if not self.studio.available():
+            self.show_notice("Doomscroll Studio opens once your friend is connected and let in.")
+            return False
+        return self.studio.open()
+
     def set_theme(self, name: str) -> None:
         """Switch the theme at runtime. Only styles change: the camera, models, gesture
         control, browser capture and Doomscroll Together are not touched."""
@@ -710,6 +725,7 @@ class MainWindow(QMainWindow):
             if a.theme != name:
                 self.services.update_settings(appearance=replace(a, theme=name))
             self.theme_control.set_value(name)
+            self.studio.workspace.theme_control.set_value(name)
             self.creator.update()
             settings_window = getattr(self, "settings_window", None)
             if settings_window is not None:
@@ -994,6 +1010,7 @@ class MainWindow(QMainWindow):
         self._update_clown(frame)
         self.gaze_ui.on_frame(frame)
         self.video.set_frame(frame)
+        self.studio.on_frame(frame)
         if self.creator.isVisible():
             self.creator.show_frame(frame)
         if self.console.showing:
@@ -1756,6 +1773,7 @@ class MainWindow(QMainWindow):
             dialog.close()
         self.settings_window.close()
         self.tray.hide()
+        self.studio.shutdown()
         if self.segmenter is not None:
             self.segmenter.shutdown()
         if self.face_worker is not None:
