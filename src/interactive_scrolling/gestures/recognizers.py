@@ -969,6 +969,9 @@ class DirectionalSwipeRecognizer:
                     # After a partial stroke: keep following while the hand moves - a
                     # deliberate reversal continues past the partial stroke's start.
                     return Step()
+                if last is not None and last.partial:
+                    # Brief 013 (CP 96.3): the user saw no command for the first movement.
+                    return reject(RejectCode.RETURN, "return movement after an unfinished swipe")
                 return reject(RejectCode.RETURN, "return movement after previous swipe")
             if stroke.blocked or gesture not in self.enabled:
                 # Followed but not allowed to confirm: remembered so that its own return is

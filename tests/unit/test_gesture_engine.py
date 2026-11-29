@@ -631,7 +631,21 @@ def test_return_of_a_missed_upward_stroke_is_not_a_downward_swipe() -> None:
     # The hand comes back 0.95 palms: past its start by 0.25 palms, as returns often do.
     events, frames = run([Hand(_missed_up_then(95))], 3.0)
     assert kinds(events) == []
-    assert "return movement after previous swipe" in rejections(frames)
+    # CP 96.3: its own explanation (the user saw no command for the first movement).
+    assert "return movement after an unfinished swipe" in rejections(frames)
+
+
+def test_returns_after_a_missed_stroke_are_explained_as_such() -> None:
+    from interactive_scrolling.gestures.explain import explain_rejection
+    from interactive_scrolling.gestures.types import GestureRejection, RejectCode
+
+    def text(reason: str) -> str:
+        return explain_rejection(
+            GestureRejection(GestureType.INDEX_SWIPE_DOWN, reason, 0, code=RejectCode.RETURN)
+        )
+
+    assert "too short to count" in text("return movement after an unfinished swipe")
+    assert "after the previous swipe" in text("return movement after previous swipe")
 
 
 def test_the_same_return_was_a_downward_swipe_before_brief_013() -> None:

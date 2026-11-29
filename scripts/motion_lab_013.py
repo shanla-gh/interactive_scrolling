@@ -124,10 +124,12 @@ def run(settings: GestureSettings, options: RecognizerOptions, degrade: str | No
         "wrong": sum(v["wrong"] for v in pos.values()),
         "extra": sum(v["extra"] for v in pos.values()),
         "negatives": sum(result["negatives"].values()),
+        "negatives_by": dict(result["negatives"]),
         "negative_seconds": result["negative_seconds"],
         "finger_up": _row(rows, "finger up"),
         "finger_down": _row(rows, "finger down"),
         "confirm_s": result.get("confirm_s"),
+        "confirm_all_s": sorted(round(x, 3) for x in table.confirm_s),
         "rows": rows,
     }
     return out

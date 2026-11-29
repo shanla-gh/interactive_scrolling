@@ -130,6 +130,12 @@ def explain_rejection(rejection: GestureRejection) -> str:
             return f"{name}: the finger stayed curled. After a flick, straighten it again."
         return f"{name}: point with your index finger while moving."
     if code == RejectCode.RETURN:
+        if "unfinished" in rejection.reason:
+            return (
+                "Ignored: this looked like your hand moving back after a movement that was "
+                "too short to count. Swipe a little further, or move clearly past where you "
+                "started to go the other way."
+            )
         return "Ignored: this looked like your hand moving back after the previous swipe."
     if code == RejectCode.COOLDOWN:
         return "Ignored: too soon after the previous gesture."
