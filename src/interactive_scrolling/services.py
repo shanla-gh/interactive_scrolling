@@ -49,6 +49,7 @@ from interactive_scrolling.integrations.coop.session import (
 )
 from interactive_scrolling.integrations.youtube.bridge import BridgeServer
 from interactive_scrolling.integrations.youtube.controller import YouTubeShortsController
+from interactive_scrolling.product import gaze_available
 from interactive_scrolling.storage.analytics import AnalyticsStore, EventKind
 from interactive_scrolling.storage.settings_store import SettingsStore, UserSettings
 from interactive_scrolling.vision.landmarks import TrackingResult
@@ -272,7 +273,7 @@ class ControlServices:
             self._coop_host = host
             host.on_gaze = self._remote_gaze
             host.on_gaze_clear = self._remote_gaze_clear
-        host.set_gaze_consent(self.user_settings.effects.gaze_share)
+        host.set_gaze_consent(self.user_settings.effects.gaze_share and gaze_available())
         return host.start(name, port, bind)
 
     def renew_coop_invitation(self) -> str | None:
@@ -291,7 +292,7 @@ class ControlServices:
         self.end_coop()
         self.leave_coop()
         guest = CoopGuest(name)
-        guest.gaze.consent = self.user_settings.effects.gaze_share
+        guest.gaze.consent = self.user_settings.effects.gaze_share and gaze_available()
         guest.connect(address, port, code)
         self._coop_guest = guest
         self._local_controller = self.dispatcher.set_controller(CoopGuestController(guest))
@@ -319,6 +320,7 @@ class ControlServices:
             self.on_remote_gaze_clear()
 
     def set_gaze_sharing(self, enabled: bool) -> None:
+        enabled = enabled and gaze_available()
         host = getattr(self, "_coop_host", None)
         if host is not None:
             host.set_gaze_consent(enabled)

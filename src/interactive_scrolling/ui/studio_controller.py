@@ -93,6 +93,9 @@ class StudioController(QObject):
         self._move(w.start_button, ws.header_row, ws.header_row.indexOf(ws.settings_button))
         w._top_bar.setVisible(False)
         ws.theme_control.set_value(w.services.user_settings.appearance.theme, animate=False)
+        from interactive_scrolling.product import gaze_available
+
+        ws.gaze_box.setVisible(gaze_available())
         ws.gaze_box.blockSignals(True)
         ws.gaze_box.setChecked(w.services.user_settings.effects.gaze_share)
         ws.gaze_box.blockSignals(False)

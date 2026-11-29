@@ -33,6 +33,7 @@ from interactive_scrolling.gaze.axis_model import AxisModel
 from interactive_scrolling.gaze.engine import POSITION_CHANGED, GazeEngine, State
 from interactive_scrolling.gaze.features import extract
 from interactive_scrolling.gaze.mapping import browser_video_rect, to_video
+from interactive_scrolling.product import gaze_available
 from interactive_scrolling.ui.gaze_accuracy_map import AccuracyMapDialog, point_results
 from interactive_scrolling.ui.gaze_calibration import (
     TargetWindow,
@@ -76,7 +77,9 @@ class GazeController(QObject):
         self.engine = GazeEngine()
         self.layer = GazeLayer()
         window.preview.gaze_layer = self.layer
-        self.calibration: store.Calibration | None = store.load(self.data_folder)
+        self.calibration: store.Calibration | None = (
+            store.load(self.data_folder) if gaze_available() else None
+        )
         self.last_check: tuple | None = None
         """(point results, screen size, video rectangle) of the last accuracy check; memory only."""
         self.calibration_issue = ""
@@ -110,13 +113,15 @@ class GazeController(QObject):
     @property
     def wanted(self) -> bool:
         """The face worker and the engine are needed (otherwise nothing runs)."""
+        if not gaze_available():
+            return False  # Brief 013: a build without gaze runs none of it
         e = self.effects
         return e.gaze_view != "off" or e.gaze_share or self._busy
 
     def apply_settings(self) -> None:
         e = self.effects
         layer = self.layer
-        layer.view = e.gaze_view
+        layer.view = e.gaze_view if gaze_available() else "off"
         layer.opacity = e.gaze_heatmap_opacity
         layer.trail_s = e.gaze_trail_s
         layer.heatmap_view = e.gaze_heatmap_view
@@ -264,7 +269,11 @@ class GazeController(QObject):
     def _share(self, sample) -> None:  # type: ignore[no-untyped-def]
         """Guest in Doomscroll Together: the position relative to the marked shared Short."""
         services = self.window.services
-        if not self.effects.gaze_share or services.coop_status().role != "guest":
+        if (
+            not gaze_available()
+            or not self.effects.gaze_share
+            or services.coop_status().role != "guest"
+        ):
             return
         region = self.viewing_region
         if region is None:
@@ -364,7 +373,7 @@ class GazeController(QObject):
         return self._target_window is None
 
     def calibrate(self) -> bool:
-        if not self._ready():
+        if not gaze_available() or not self._ready():
             return False
         self._busy = True
         self.window._update_face_worker()
@@ -399,6 +408,8 @@ class GazeController(QObject):
         self._result_dialog(calibration)
 
     def check_accuracy(self) -> bool:
+        if not gaze_available():
+            return False
         if self.calibration is None:
             self.window.show_notice("Calibrate first (Settings, Eye tracking).")
             return False

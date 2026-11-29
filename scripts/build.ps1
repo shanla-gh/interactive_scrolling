@@ -1,5 +1,9 @@
 # Builds the one-folder Windows release (dist\InteractiveScrolling) and a zip of it.
 #     powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+#     powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -PublicBuild   (no gaze)
+# -PublicBuild (Brief 013): writes product_flags.json {"gaze": false} next to the executable,
+# so the build hides and runs none of the gaze research features.
+param([switch]$PublicBuild)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $python = ".venv\Scripts\python.exe"
@@ -16,7 +20,14 @@ New-Item -ItemType Directory -Force "$release\installer" | Out-Null
 Copy-Item packaging\installer\install.ps1, packaging\installer\uninstall.ps1 "$release\installer"
 Copy-Item packaging\installer\Install.cmd $release
 Set-Content -Encoding ascii "$release\VERSION" $version
-$zip = "dist\InteractiveScrolling-$version-windows-x64.zip"
+$flags = "$release\product_flags.json"
+if ($PublicBuild) {
+    Set-Content -Encoding ascii $flags '{"gaze": false}'
+    $zip = "dist\InteractiveScrolling-$version-public-windows-x64.zip"
+} else {
+    if (Test-Path $flags) { Remove-Item $flags }
+    $zip = "dist\InteractiveScrolling-$version-windows-x64.zip"
+}
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "dist\InteractiveScrolling" -DestinationPath $zip
 Write-Host "Built $zip"

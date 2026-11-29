@@ -58,6 +58,7 @@ from interactive_scrolling.config.settings import (
     TogetherSettings,
     WellbeingSettings,
 )
+from interactive_scrolling.product import gaze_available
 from interactive_scrolling.ui.settings_dialog import GestureSettingsDialog
 from interactive_scrolling.ui.sliding_toggle import theme_toggle
 from interactive_scrolling.ui.youtube_panel import EXTENSION_DIR
@@ -168,13 +169,34 @@ class Page(QScrollArea):
             self.body.addWidget(hint(intro))
         self.setWidget(content)
         self._end = False
+        self.sections: dict[str, tuple[QLabel, QVBoxLayout]] = {}
+
+    def hide_section(self, title: str) -> None:
+        """Hide a section's heading and everything in it (Brief 013: unavailable features)."""
+        found = self.sections.get(title)
+        if found is None:
+            return
+        label, layout = found
+        label.setVisible(False)
+
+        def hide(item_layout) -> None:  # type: ignore[no-untyped-def]
+            for i in range(item_layout.count()):
+                item = item_layout.itemAt(i)
+                if item.widget() is not None:
+                    item.widget().setVisible(False)
+                elif item.layout() is not None:
+                    hide(item.layout())
+
+        hide(layout)
 
     def section(self, title: str) -> QVBoxLayout:
         self.body.addSpacing(12)
-        self.body.addWidget(heading(title))
+        title_label = heading(title)
+        self.body.addWidget(title_label)
         layout = QVBoxLayout()
         layout.setSpacing(7)
         self.body.addLayout(layout)
+        self.sections[title] = (title_label, layout)
         return layout
 
     def finish(self) -> None:
@@ -594,10 +616,10 @@ class SettingsWindow(QDialog):
         layout = page.section("Where you look on the screen")
         layout.addWidget(
             hint(
-                "An estimate from the webcam, calibrated for you: look at 9 dots, then keep "
-                "looking at the centre while slowly moving your head (about 25 seconds). The "
-                "accuracy check then measures the estimate on 12 other points and inside the "
-                "Short (about 35 seconds). Sit as you normally watch; keep the camera running."
+                "An estimate from the webcam, calibrated for you: look at 13 dots, then keep "
+                "looking at the centre while slowly moving your head (about 26 seconds). The "
+                "accuracy check then measures the estimate on 8 other points and inside the "
+                "Short (about 30 seconds). Sit as you normally watch; keep the camera running."
             )
         )
         row = QHBoxLayout()
@@ -754,6 +776,13 @@ class SettingsWindow(QDialog):
             self.share_note.setText(w.gaze_share_status())
 
         page.load = load  # type: ignore[method-assign]
+        if not gaze_available():
+            # Brief 013 (CP 100.5): a build without gaze shows none of it.
+            for section in ("Where you look on the screen", "On the Short", "Doomscroll Together"):
+                page.hide_section(section)
+            page.body.addWidget(
+                hint("Screen gaze (where you look on the screen) is not part of this version.")
+            )
         return page
 
     def _delete_gaze_calibration(self) -> None:
