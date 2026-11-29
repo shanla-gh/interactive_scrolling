@@ -472,8 +472,35 @@ class EffectsSettings:
     """Result of the optional one-point calibration (``None``: not calibrated)."""
     eye_baseline_pitch: float | None = None
     eye_baseline_gaze: float | None = None
+    gaze_view: str = "off"
+    """Brief 011: what is drawn over the Short - off, point, trail, heatmap or point_heatmap.
+    Display only; needs a gaze calibration."""
+    gaze_heatmap_opacity: float = 0.55
+    gaze_trail_s: float = 1.5
+    gaze_heatmap_mode: str = "short"
+    """short: the current Short (cleared when the browser reports another Short); recent:
+    recent viewing with older time fading out."""
+    gaze_share: bool = False
+    """Doomscroll Together: send my estimated gaze position to my friend. Off by default and
+    never switched on by enabling eye tracking."""
+    gaze_show_friend: bool = True
+    gaze_heatmap_view: str = "mine"
+    """mine, friend or combined (Doomscroll Together)."""
 
     def __post_init__(self) -> None:
+        if self.gaze_view not in GAZE_VIEWS:
+            raise ConfigError(f"gaze_view must be one of {GAZE_VIEWS}, got {self.gaze_view!r}.")
+        if self.gaze_heatmap_mode not in ("short", "recent"):
+            raise ConfigError(
+                f"gaze_heatmap_mode must be short or recent, got {self.gaze_heatmap_mode!r}."
+            )
+        if self.gaze_heatmap_view not in ("mine", "friend", "combined"):
+            raise ConfigError(f"gaze_heatmap_view invalid: {self.gaze_heatmap_view!r}.")
+        for name, low, high in (("gaze_heatmap_opacity", 0.1, 0.9), ("gaze_trail_s", 0.3, 5.0)):
+            value = getattr(self, name)
+            number = not isinstance(value, bool) and isinstance(value, int | float)
+            if not number or not low <= value <= high:
+                raise ConfigError(f"{name} must be within [{low}, {high}], got {value!r}.")
         stages = (self.clown_stage1_min, self.clown_stage2_min, self.clown_stage3_min)
         for value in stages:
             if (
@@ -499,6 +526,9 @@ class EffectsSettings:
     @property
     def clown_thresholds(self) -> tuple[float, float, float]:
         return (self.clown_stage1_min, self.clown_stage2_min, self.clown_stage3_min)
+
+
+GAZE_VIEWS = ("off", "point", "trail", "heatmap", "point_heatmap")
 
 
 @dataclass(frozen=True)

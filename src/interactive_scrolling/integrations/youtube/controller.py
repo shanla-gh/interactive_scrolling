@@ -40,7 +40,9 @@ still needs the browser to be the active window. Stopping the preview revokes th
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -89,6 +91,9 @@ class YouTubeStatus:
     """A live preview of a Shorts tab is authorized (started by the user in the browser)."""
     via_preview: bool = False
     """Shorts commands currently go to the previewed tab (the app is the active window)."""
+    preview_short: str | None = None
+    """Brief 011: a short hash of the Short shown in the live preview (changes when the browser
+    reports another Short). Never the video id itself; not logged or exported."""
 
     @property
     def actively_scrolling(self) -> bool:
@@ -265,7 +270,18 @@ class YouTubeShortsController:
             browser_focused=client.context.browser_focused if client and client.context else None,
             preview=any(c.context is not None and c.context.preview is not None for c in clients),
             via_preview=target is not None and target.tab_id is not None,
+            preview_short=self._preview_short(clients),
         )
+
+    _salt = os.urandom(8)
+
+    def _preview_short(self, clients) -> str | None:  # type: ignore[no-untyped-def]
+        for client in clients:
+            preview = client.context.preview if client.context is not None else None
+            if preview is not None and preview.shorts is not None and preview.shorts.video_id:
+                digest = hashlib.sha256(self._salt + preview.shorts.video_id.encode())
+                return digest.hexdigest()[:12]
+        return None
 
     # ------------------------------------------------------------------ execution
 

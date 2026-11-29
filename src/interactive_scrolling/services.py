@@ -270,6 +270,9 @@ class ControlServices:
         if host is None:
             host = CoopHost(self.dispatcher, name, port)
             self._coop_host = host
+            host.on_gaze = self._remote_gaze
+            host.on_gaze_clear = self._remote_gaze_clear
+        host.set_gaze_consent(self.user_settings.effects.gaze_share)
         return host.start(name, port, bind)
 
     def renew_coop_invitation(self) -> str | None:
@@ -288,6 +291,7 @@ class ControlServices:
         self.end_coop()
         self.leave_coop()
         guest = CoopGuest(name)
+        guest.gaze.consent = self.user_settings.effects.gaze_share
         guest.connect(address, port, code)
         self._coop_guest = guest
         self._local_controller = self.dispatcher.set_controller(CoopGuestController(guest))
@@ -300,8 +304,78 @@ class ControlServices:
         self._coop_guest = None
         self.dispatcher.set_controller(getattr(self, "_local_controller", None))
 
+    # ------------------------------------------------------------------ gaze sharing
+
+    on_remote_gaze = None
+    """Set by the window: called (network thread) with a friend's validated position."""
+    on_remote_gaze_clear = None
+
+    def _remote_gaze(self, name: str, u, v, inside: bool) -> None:  # type: ignore[no-untyped-def]
+        if self.on_remote_gaze is not None:
+            self.on_remote_gaze(name, u, v, inside)
+
+    def _remote_gaze_clear(self) -> None:
+        if self.on_remote_gaze_clear is not None:
+            self.on_remote_gaze_clear()
+
+    def set_gaze_sharing(self, enabled: bool) -> None:
+        host = getattr(self, "_coop_host", None)
+        if host is not None:
+            host.set_gaze_consent(enabled)
+        guest = getattr(self, "_coop_guest", None)
+        if guest is not None:
+            guest.set_gaze_consent(enabled)
+
+    def set_gaze_context(self, context: str | None) -> None:
+        host = getattr(self, "_coop_host", None)
+        if host is not None and host.active:
+            host.set_gaze_context(context)
+
+    def share_gaze(self, u, v, inside: bool) -> int:  # type: ignore[no-untyped-def]
+        """Guest: send the newest position (relative to the shared Short) when allowed."""
+        guest = getattr(self, "_coop_guest", None)
+        if guest is None or not self.user_settings.effects.gaze_share:
+            return 0
+        return 1 if guest.send_gaze(u, v, inside) else 0
+
+    def gaze_share_state(self) -> str:
+        """One sentence for Settings: whether gaze sharing is running and why not."""
+        mine = self.user_settings.effects.gaze_share
+        host = getattr(self, "_coop_host", None)
+        guest = getattr(self, "_coop_guest", None)
+        if host is not None and host.active:
+            gz = host.gaze
+            if host.status().peer is None:
+                return "Sharing: no friend connected." if mine else "Sharing: off."
+            if not gz.secure:
+                return (
+                    "Sharing not possible: your friend is not connected over an encrypted "
+                    "private network (for example Tailscale)."
+                )
+            if not mine:
+                return "Sharing: off on your side."
+            if not gz.guest_consent:
+                return "Sharing: waiting for your friend to switch it on."
+            return f"Sharing: on with {host.status().peer} (encrypted private network)."
+        if guest is not None and guest.connected:
+            gz = guest.gaze
+            if not gz.secure:
+                return (
+                    "Sharing not possible: the connection is not over an encrypted private "
+                    "network (for example Tailscale)."
+                )
+            if not mine:
+                return "Sharing: off on your side."
+            if not gz.host_share:
+                return "Sharing: waiting for the host to switch it on."
+            return f"Sharing: on ({gz.sent} positions sent). Set where the shared Short is."
+        return "Sharing: only in a Doomscroll Together session."
+
     def apply_effects(self, settings) -> None:  # type: ignore[no-untyped-def]
+        sharing_changed = settings.gaze_share != self.user_settings.effects.gaze_share
         self.update_settings(effects=settings)
+        if sharing_changed:
+            self.set_gaze_sharing(settings.gaze_share)
         with self._eye_lock:
             self.eyes.baseline = self._eye_baseline()
 

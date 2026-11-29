@@ -40,6 +40,8 @@ class PreviewView(QWidget):
         self.status: PreviewStatus | None = None
         self.browser_connected = False
         self.decoded = 0
+        self.gaze_layer = None
+        """Brief 011: the gaze visualization drawn over the picture (``GazeLayer``)."""
         """Frames decoded (each new frame once; repeated paints reuse it)."""
 
     # ------------------------------------------------------------------ state
@@ -135,6 +137,9 @@ class PreviewView(QWidget):
                 rect.x() + (rect.width() - dw) / 2, rect.y() + (rect.height() - dh) / 2, dw, dh
             )
             painter.drawImage(target, img)
+            layer = self.gaze_layer
+            if layer is not None and layer.active:
+                layer.paint(painter, rect)
             painter.restore()
         else:
             painter.setPen(QPen(QColor(t.border), 1))

@@ -60,6 +60,7 @@ from interactive_scrolling.ui.console import DiagnosticsConsole
 from interactive_scrolling.ui.control_bar import ControlBar, SegmentedControl
 from interactive_scrolling.ui.creator_overlay import CreatorOverlay
 from interactive_scrolling.ui.effects_panel import CalibrationDialog, VisualBehaviorPanel
+from interactive_scrolling.ui.gaze_controller import GazeController
 from interactive_scrolling.ui.gesture_panels import GestureHistory, GesturePanel, outcome_banner
 from interactive_scrolling.ui.hotkey import GlobalHotkey
 from interactive_scrolling.ui.panels import MotionPanel, OverlayPanel, TrackingPanel
@@ -143,6 +144,8 @@ class _ControlSignals(QObject):
     record = Signal(object)
     mode = Signal(object, object, str)
     notice = Signal(object)
+    gaze = Signal(str, object, object, bool)
+    gaze_clear = Signal()
 
 
 def broadcast_counters(session_s: float, report) -> str:  # type: ignore[no-untyped-def]
@@ -292,6 +295,8 @@ class MainWindow(QMainWindow):
         appearance = user.appearance
         self.session_panel = SessionPanel(self.coop_panel, appearance.session_panel_expanded)
         self.session_panel.expanded_changed.connect(self._session_panel_toggled)
+        # Brief 011: passive gaze over the Short (needs the preview and camera widgets).
+        self.gaze_ui = GazeController(self)
         self.session_panel.browser.setup_requested.connect(self.open_browser_setup)
         self.session_panel.browser.stop_preview_requested.connect(self.stop_preview)
         self.session_panel.today.report_requested.connect(self.open_report)
@@ -345,6 +350,13 @@ class MainWindow(QMainWindow):
         self.today_panel.settings_requested.connect(self.open_wellbeing)
         self.today_panel.wrapped_requested.connect(self.open_wrapped)
         self.services.notice_listeners.append(self._control_signals.notice.emit)
+        # Brief 011: a friend's gaze arrives on the network thread; drawn on the UI thread.
+        self.services.on_remote_gaze = self._control_signals.gaze.emit
+        self.services.on_remote_gaze_clear = self._control_signals.gaze_clear.emit
+        self._control_signals.gaze.connect(
+            lambda name, u, v, inside: self.gaze_ui.remote(name, u, v, inside, 0.0), queued
+        )
+        self._control_signals.gaze_clear.connect(lambda: self.gaze_ui.clear_remote(), queued)
         self._control_signals.notice.connect(self._on_notice, queued)
         self.escape_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         self.escape_shortcut.activated.connect(self.emergency_disable)
@@ -831,6 +843,7 @@ class MainWindow(QMainWindow):
     def apply_effects(self, effects) -> None:  # type: ignore[no-untyped-def]
         self.services.apply_effects(effects)
         self._update_face_worker()
+        self.gaze_ui.apply_settings()
         self.control_bar.set_layers({"eyes": effects.eye_overlay})
         if effects.clown_preview_stage is not None:
             self.clown.jump_to_stage(effects.clown_preview_stage)
@@ -977,6 +990,7 @@ class MainWindow(QMainWindow):
         if frame.session != self._session or self._camera_state is not CameraState.RUNNING:
             return
         self._update_clown(frame)
+        self.gaze_ui.on_frame(frame)
         self.video.set_frame(frame)
         if self.creator.isVisible():
             self.creator.show_frame(frame)
@@ -1093,8 +1107,12 @@ class MainWindow(QMainWindow):
     def _update_face_worker(self) -> None:
         effects = self.services.user_settings.effects
         if self.face_worker is not None:
+            gaze = getattr(self, "gaze_ui", None)
             self.face_worker.set_enabled(
-                effects.clown_enabled or effects.eye_analytics_enabled or effects.eye_overlay
+                effects.clown_enabled
+                or effects.eye_analytics_enabled
+                or effects.eye_overlay
+                or (gaze is not None and gaze.wanted)
             )
         if not effects.eye_overlay:
             self.eyes.reset()
@@ -1172,58 +1190,37 @@ class MainWindow(QMainWindow):
             log.info("Eye analytics calibrated (%d samples).", result.samples)
         self.settings_window.refresh()
 
-    last_gaze_report: dict | None = None
+    def calibrate_gaze(self) -> bool:
+        """Settings -> Eye tracking -> Calibrate (screen gaze, Brief 011)."""
+        return self.gaze_ui.calibrate()
 
     def check_gaze_accuracy(self) -> bool:
-        """Settings -> Eye tracking: measure the passive gaze estimate on 8 separate screen
-        points (about 40 s). Keeps only aggregate numbers. Returns False if it cannot run."""
-        from interactive_scrolling.ui.gaze_check import GazeCheckWindow
-        from interactive_scrolling.wellbeing import gaze_calibration as gc
-        from interactive_scrolling.wellbeing.gaze import estimate_gaze
+        """Settings -> Eye tracking -> Accuracy check (points not used to calibrate)."""
+        return self.gaze_ui.check_accuracy()
 
-        worker = self.face_worker
-        if worker is None or self._camera_state is not CameraState.RUNNING:
-            self.show_notice("Start the camera first; face landmarks must be available.")
-            return False
-        was_enabled = worker.enabled
-        worker.set_enabled(True)
+    def set_viewing_region(self) -> None:
+        """Doomscroll Together guest: mark the shared Short on this screen."""
+        from interactive_scrolling.ui.region_selector import RegionSelector
 
-        def source():  # type: ignore[no-untyped-def]
-            result = worker.latest()
-            if result is None:
-                return None
-            estimate = estimate_gaze(result.value)
-            usable = estimate is not None and estimate.usable
-            return result.timestamp_ns, gc.features(estimate) if usable else None
+        selector = RegionSelector()
+        selector.setGeometry(self.screen().geometry())
+        selector.selected.connect(self._viewing_region_selected)
+        self._region_selector = selector
+        selector.show()
+        selector.activateWindow()
 
-        window = GazeCheckWindow(source)
+    def _viewing_region_selected(self, region) -> None:  # type: ignore[no-untyped-def]
+        self._region_selector = None
+        if region is not None:
+            self.gaze_ui.set_viewing_region(region)
+            log.info("Doomscroll Together: shared Short marked on the screen.")
+        self.settings_window.refresh()
 
-        def done(report) -> None:  # type: ignore[no-untyped-def]
-            worker.set_enabled(was_enabled)
-            self._update_face_worker()
-            if report is None:
-                log.info("Gaze accuracy check cancelled.")
-            else:
-                self.last_gaze_report = report
-                self._save_gaze_report(report)
-                log.info("Gaze accuracy check: %s", gc.summary(report))
-                self.show_notice(gc.summary(report))
-            self.settings_window.refresh()
-
-        window.finished.connect(done)
-        self._gaze_window = window
-        window.start()
-        return True
-
-    def _save_gaze_report(self, report: dict) -> None:
-        """Aggregate numbers only, next to the settings (never images or coordinates)."""
-        folder = self._data_folder() / "gaze_accuracy"
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            path = folder / f"gaze_accuracy_{datetime.now():%Y%m%d_%H%M%S}.json"
-            path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-        except OSError as exc:
-            log.warning("Could not save the gaze accuracy summary: %s", exc)
+    def gaze_share_status(self) -> str:
+        text = self.services.gaze_share_state()
+        if self.services.coop_status().role == "guest" and self.gaze_ui.viewing_region is None:
+            text += " The shared Short is not marked yet, so nothing is sent."
+        return text
 
     def wrapped_data(self, scope: str):  # type: ignore[no-untyped-def]
         """Real statistics for Doomscroll Wrapped, or ``None`` if none are available."""
@@ -1494,6 +1491,7 @@ class MainWindow(QMainWindow):
         self.session_panel.browser.show_status(status, preview)
         self.preview.set_status(preview, status is not None and status.connections > 0)
         self._show_preview_state(status, preview)
+        self.gaze_ui.on_status(status)
         # Reports are computed on the services' activity thread; the UI only displays them.
         services = self.services
         analytics = services.analytics
@@ -1707,17 +1705,8 @@ class MainWindow(QMainWindow):
             f"Features on     overlay {'yes' if effects.eye_overlay else 'no'}, analytics "
             f"{'yes' if effects.eye_analytics_enabled else 'no'}, clown "
             f"{'yes' if effects.clown_enabled else 'no'}",
-            "Calibration     "
-            + ("screen-facing baseline set" if effects.eye_baseline_yaw is not None else "none")
-            + "; screen gaze accuracy: "
-            + (
-                (
-                    f"median {self.last_gaze_report['affine_9']['evaluation']['median_px']} px "
-                    "(last check, this session)"
-                )
-                if self.last_gaze_report and "affine_9" in self.last_gaze_report
-                else "not measured in this session"
-            ),
+            "Baseline        "
+            + ("screen-facing baseline set" if effects.eye_baseline_yaw is not None else "none"),
         ]
         estimate = self.eyes.estimate if effects.eye_overlay else None
         if estimate is None:
@@ -1731,6 +1720,7 @@ class MainWindow(QMainWindow):
                 f"Quality         {estimate.quality:.2f} "
                 f"({'shown' if estimate.usable else 'hidden: below 0.35'})",
             ]
+        lines.append(self.gaze_ui.diagnostics())
         return chr(10).join(lines)
 
     def _show_hand_state(self, live: bool) -> None:

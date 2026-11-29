@@ -59,6 +59,7 @@ from interactive_scrolling.actions.types import (
     ControllerCheck,
 )
 from interactive_scrolling.gestures.types import GestureEvent, GestureType
+from interactive_scrolling.integrations.coop import gaze as g
 from interactive_scrolling.integrations.coop import protocol as p
 from interactive_scrolling.vision.landmarks import Handedness
 
@@ -279,6 +280,10 @@ class CoopHost:
         """Guests approved in this session; they may reconnect without a new approval."""
         self._action_times: deque[float] = deque(maxlen=MAX_ACTIONS_PER_S)
         self.refused_peers = 0
+        self.gaze = g.HostGaze()
+        self.on_gaze: Callable[[str, float | None, float | None, bool], None] | None = None
+        """Brief 011: a friend's validated gaze position (network thread)."""
+        self.on_gaze_clear: Callable[[], None] | None = None
         dispatcher.add_admission_check(self.admission)
         dispatcher.add_record_listener(self._on_record)
 
@@ -349,6 +354,7 @@ class CoopHost:
             self._approved = self._pending = False
             self.code = None
             self._key = None
+        self._end_gaze()
 
     def renew_invitation(self) -> str | None:
         """A new session code (the old invitation stops working); the session keeps running
@@ -394,6 +400,63 @@ class CoopHost:
         self._send({"type": "bye", "reason": "the host removed you from the session"})
         log.info("Co-op guest %s removed", name)
         self._close_guest("removed by the host")
+
+    # ------------------------------------------------------------------ gaze (Brief 011)
+
+    def set_gaze_consent(self, enabled: bool) -> None:
+        """The host's own agreement to gaze sharing (its "share my gaze" setting)."""
+        with self._lock:
+            changed = self.gaze.host_consent != enabled
+            self.gaze.host_consent = enabled
+            capable = self.gaze.guest_capable
+        if changed and capable:
+            self._send(self.gaze.state_payload())
+        if not enabled:
+            self._clear_gaze()
+
+    def set_gaze_context(self, context: str | None) -> None:
+        """The Short shown on the host changed (verified by the browser): positions from the
+        guest about the previous Short are no longer accepted."""
+        with self._lock:
+            self.gaze.context = (self.gaze.context + 1) % 2**31
+            self.gaze.context_since = self._clock()
+            capable = self.gaze.guest_capable
+        del context  # only the change matters; the Short's identity never leaves this computer
+        if capable:
+            self._send(self.gaze.state_payload())
+
+    def _clear_gaze(self) -> None:
+        if self.on_gaze_clear is not None:
+            with contextlib.suppress(Exception):
+                self.on_gaze_clear()
+
+    def _end_gaze(self) -> None:
+        with self._lock:
+            self.gaze.guest_consent = False
+            self.gaze.guest_capable = False
+            self.gaze.secure = False
+        self._clear_gaze()
+
+    def _guest_gaze_consent(self, data: dict[str, Any]) -> None:
+        share = data.get("share")
+        p.require(isinstance(share, bool), "bad gaze consent")
+        with self._lock:
+            self.gaze.guest_capable = True
+            self.gaze.guest_consent = share
+        self._send(self.gaze.state_payload())
+        if not share:
+            self._clear_gaze()
+
+    def _guest_gaze(self, data: dict[str, Any], now_ms: float) -> None:
+        ctx, u, v, inside = g.parse_position(data)
+        ms = data.get("ms")
+        p.require(p.is_int(ms), "bad clock")
+        with self._lock:
+            approved, name, offset = self._approved, self._guest_name, self._offset_ms or 0.0
+            ok = approved and self.gaze.accept(ctx, ms, self._clock(), now_ms, offset)
+        if ok and self.on_gaze is not None and name:
+            with contextlib.suppress(Exception):
+                self.on_gaze(name, u, v, inside)
 
     def set_shared_control(self, enabled: bool) -> None:
         """Immediately allow or block Guest control (the Host keeps controlling)."""
@@ -583,6 +646,9 @@ class CoopHost:
             self._guest = connection
             self._guest_name = name
             self._session_key = p.session_key(key, host_nonce, guest_nonce)
+            self.gaze.secure = g.secure_transport(network_kind(peer_ip))
+            self.gaze.guest_consent = False
+            self.gaze.guest_capable = False
             returning = name in self._approved_names
             self._approved = returning
             self._pending = not returning
@@ -623,6 +689,7 @@ class CoopHost:
                     self._guest = None
                     self._approved = self._pending = False
                     self._session_key = None
+            self._end_gaze()
             log.info("Co-op guest %s disconnected", name)
 
     def _dispatch(self, data: dict[str, Any]) -> None:
@@ -638,6 +705,11 @@ class CoopHost:
             self._send({"type": "pong", "echo": ms})
         elif kind == "action":
             self._guest_action(data, now_ms)
+        elif kind == "gaze_consent":
+            self._guest_gaze_consent(data)
+        elif kind == "gaze":
+            # Display data only: validated and handed to the UI; never to the dispatcher.
+            self._guest_gaze(data, now_ms)
         elif kind == "bye":
             self._close_guest("guest left")
         else:
@@ -725,6 +797,7 @@ class CoopGuest:
         self.last_confirm_ms: float | None = None
         """Request to Host result for the latest shared action (network and Host execution)."""
         self._sent_at: dict[str, float] = {}
+        self.gaze = g.GuestGaze()
 
     @property
     def connected(self) -> bool:
@@ -923,12 +996,24 @@ class CoopGuest:
         if kind == "approval":
             self.approved = data.get("approved") is True
             self.approved_once = self.approved_once or self.approved
+            if self.approved:
+                # Announce gaze support with the current agreement (also after a reconnect:
+                # the setting decides, a withdrawn agreement is never restored).
+                with contextlib.suppress(CoopError, ConnectionClosed, OSError):
+                    self._send({"type": "gaze_consent", "share": self.gaze.consent})
             self.denied = not self.approved
             self.state = (
                 f"connected to {self.host_name}" if self.approved else "the host did not approve"
             )
         elif kind == "control":
             self.shared_control = data.get("enabled") is True
+        elif kind == "gaze_state":
+            share, secure, ctx = data.get("share"), data.get("secure"), data.get("ctx")
+            p.require(
+                isinstance(share, bool) and isinstance(secure, bool) and p.is_int(ctx),
+                "bad gaze state",
+            )
+            self.gaze.host_share, self.gaze.secure, self.gaze.context = share, secure, ctx
         elif kind == "pong":
             echo = data.get("echo")
             if p.is_int(echo):
@@ -961,6 +1046,25 @@ class CoopGuest:
                 )
         else:
             raise p.CoopProtocolError(f"unexpected message type {kind!r}")
+
+    def set_gaze_consent(self, enabled: bool) -> None:
+        self.gaze.consent = enabled
+        if self.connected and self.approved:
+            with contextlib.suppress(CoopError, ConnectionClosed, OSError):
+                self._send({"type": "gaze_consent", "share": enabled})
+
+    def send_gaze(self, u: float | None, v: float | None, inside: bool) -> bool:
+        """Send the newest position if sharing is agreed and due (at most 10 per second)."""
+        now = self._clock()
+        if not (self.connected and self.approved and self.gaze.due(now)):
+            return False
+        self.gaze.last_sent = now
+        try:
+            self._send(g.position_payload(self.gaze.context, u, v, inside))
+        except (CoopError, ConnectionClosed, OSError):
+            return False
+        self.gaze.sent += 1
+        return True
 
     def request(self, action: ActionType, request_id: str, timeout_s: float) -> ActionResult:
         event = threading.Event()

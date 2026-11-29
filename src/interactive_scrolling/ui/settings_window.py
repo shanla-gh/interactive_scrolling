@@ -559,23 +559,18 @@ class SettingsWindow(QDialog):
     def _eyes(self, title: str) -> Page:
         page = Page(
             title,
-            "Passive only: eye features show and count, they never control anything - no "
-            "cursor, clicks, tabs, playback or gestures.",
+            "Passive only: eye features are shown and counted; they never control anything - no "
+            "cursor, clicks, tabs, playback or gestures. Gesture control does not need them.",
         )
         w = self.window_
-        layout = page.section("Eye and gaze overlay")
-        self.eye_overlay = QCheckBox("Show eye outlines, irises and estimated gaze direction")
+        gaze = w.gaze_ui
+
+        layout = page.section("Tracking")
+        self.eye_overlay = QCheckBox(
+            "On the camera image: eye outlines, irises and estimated gaze direction"
+        )
         self.eye_overlay.toggled.connect(w.set_eye_overlay)
         layout.addWidget(self.eye_overlay)
-        layout.addWidget(
-            hint(
-                "On the camera image and the Broadcast overlay. The arrows are an estimate "
-                "from head pose and iris position, not an exact line of sight; they are hidden "
-                "while you blink or turn far away.",
-                True,
-            )
-        )
-        layout = page.section("Eye analytics")
         self.eye_analytics = QCheckBox(
             "Estimate screen-facing time, looking-away time and blinks (daily totals)"
         )
@@ -583,55 +578,127 @@ class SettingsWindow(QDialog):
             lambda on: self._effects_change(eye_analytics_enabled=on)
         )
         layout.addWidget(self.eye_analytics)
-        self.eye_calibration = hint("")
+        self.eye_calibration = hint("", True)
         layout.addWidget(self.eye_calibration)
         row = QHBoxLayout()
         row.addWidget(
             button(
-                "Calibrate looking at the screen (3 s)...",
+                "Screen-facing baseline (3 s)...",
                 w.calibrate_eyes,
-                "Look at the middle of the screen for three seconds",
+                "For the daily totals: look at the middle of the screen for three seconds",
             )
         )
         row.addStretch(1)
         layout.addLayout(row)
+
+        layout = page.section("Where you look on the screen")
         layout.addWidget(
             hint(
-                "Screen-facing time is not attention, and nothing here measures engagement, "
-                "mood or health.",
-                True,
-            )
-        )
-        layout = page.section("Gaze accuracy")
-        layout.addWidget(
-            hint(
-                "Measures how well the estimate finds where you look on this screen: look at "
-                "18 dots, about 2 seconds each (40 s). 9 dots calibrate, 8 different dots are "
-                "used only to score, then the centre again for drift. Keep the camera running. "
-                "Only the resulting numbers are kept."
+                "An estimate from the webcam, calibrated for you: look at 9 dots, then keep "
+                "looking at the centre while slowly moving your head (about 25 seconds). The "
+                "accuracy check then measures the estimate on 12 other points and inside the "
+                "Short (about 35 seconds). Sit as you normally watch; keep the camera running."
             )
         )
         row = QHBoxLayout()
-        self.gaze_check_button = button("Measure gaze accuracy...", w.check_gaze_accuracy)
-        row.addWidget(self.gaze_check_button)
+        self.calibrate_button = button("Calibrate...", w.calibrate_gaze)
+        self.accuracy_button = button("Accuracy check...", w.check_gaze_accuracy)
+        self.forget_button = link("Delete the calibration", self._delete_gaze_calibration)
+        row.addWidget(self.calibrate_button)
+        row.addWidget(self.accuracy_button)
+        row.addSpacing(12)
+        row.addWidget(self.forget_button)
         row.addStretch(1)
         layout.addLayout(row)
         self.gaze_result = hint("", True)
         layout.addWidget(self.gaze_result)
-        layout = page.section("Gaze point on the screen")
+
+        layout = page.section("On the Short")
+        rows = form()
+        self.gaze_view = QComboBox()
+        for key, text in (
+            ("off", "Off"),
+            ("point", "Gaze point"),
+            ("trail", "Gaze point and trail"),
+            ("heatmap", "Heatmap"),
+            ("point_heatmap", "Gaze point and heatmap"),
+        ):
+            self.gaze_view.addItem(text, key)
+        self.gaze_view.activated.connect(
+            lambda _: self._effects_change(gaze_view=self.gaze_view.currentData())
+        )
+        rows.addRow("Show", self.gaze_view)
+        self.heat_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.heat_opacity.setRange(10, 90)
+        self.heat_opacity.valueChanged.connect(
+            lambda v: self._effects_change(gaze_heatmap_opacity=round(v / 100, 2))
+        )
+        rows.addRow("Heatmap opacity", self.heat_opacity)
+        self.trail_length = spin(0.3, 5.0, 0.1, 1, " s")
+        self.trail_length.valueChanged.connect(
+            lambda v: self._effects_change(gaze_trail_s=round(v, 1))
+        )
+        rows.addRow("Trail length", self.trail_length)
+        self.heat_mode = QComboBox()
+        self.heat_mode.addItem("The current Short (starts again with each new Short)", "short")
+        self.heat_mode.addItem("Recent viewing (older time fades out)", "recent")
+        self.heat_mode.activated.connect(
+            lambda _: self._effects_change(gaze_heatmap_mode=self.heat_mode.currentData())
+        )
+        rows.addRow("Heatmap covers", self.heat_mode)
+        layout.addLayout(rows)
+        row = QHBoxLayout()
+        row.addWidget(button("Reset heatmap", gaze.reset_heatmap))
+        row.addStretch(1)
+        layout.addLayout(row)
         layout.addWidget(
             hint(
-                "Not available. A passive gaze point and a gaze heatmap need measured accuracy "
-                "with real people first; until then they would show precision that does not "
-                "exist."
+                "The heatmap shows where the estimate placed your gaze, kept in memory only. It "
+                "does not show attention or interest, and because a Short moves, it cannot say "
+                "which object you looked at. Its blur matches the measured accuracy.",
+                True,
             )
         )
-        layout = page.section("Privacy")
+
+        layout = page.section("Doomscroll Together")
+        self.gaze_share = QCheckBox("Share my estimated gaze position with my friend")
+        self.gaze_share.toggled.connect(lambda on: self._effects_change(gaze_share=on))
+        layout.addWidget(self.gaze_share)
+        self.gaze_friend = QCheckBox("Show my friend's gaze when they share it")
+        self.gaze_friend.toggled.connect(lambda on: self._effects_change(gaze_show_friend=on))
+        layout.addWidget(self.gaze_friend)
+        rows = form()
+        self.heat_view = QComboBox()
+        for key, text in (
+            ("mine", "Mine"),
+            ("friend", "My friend's"),
+            ("combined", "Combined (each of us counts equally)"),
+        ):
+            self.heat_view.addItem(text, key)
+        self.heat_view.activated.connect(
+            lambda _: self._effects_change(gaze_heatmap_view=self.heat_view.currentData())
+        )
+        rows.addRow("Heatmap", self.heat_view)
+        layout.addLayout(rows)
+        row = QHBoxLayout()
+        self.region_button = button(
+            "Set where the shared Short is on my screen...",
+            w.set_viewing_region,
+            "Guests: mark the Short in your screen-sharing window",
+        )
+        row.addWidget(self.region_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+        self.share_note = hint("", True)
+        layout.addWidget(self.share_note)
         layout.addWidget(
             hint(
-                "Face landmarks are computed on this computer and only while one of these "
-                "features is on. No face images, landmarks or gaze coordinates are stored; "
-                "eye analytics keep daily totals only."
+                "Only a position on the Short (two numbers, about 10 times a second) is sent, "
+                "never camera images or eye data, and only while both of you have switched "
+                "sharing on. Sharing works only over an encrypted private network (for example "
+                "Tailscale) or on this computer; on an ordinary Wi-Fi it stays off. Either of "
+                "you can stop it at any time.",
+                True,
             )
         )
 
@@ -639,25 +706,59 @@ class SettingsWindow(QDialog):
             e = self.user.effects
             set_checked(self.eye_overlay, e.eye_overlay)
             set_checked(self.eye_analytics, e.eye_analytics_enabled)
+            set_checked(self.gaze_share, e.gaze_share)
+            set_checked(self.gaze_friend, e.gaze_show_friend)
+            for combo, value in (
+                (self.gaze_view, e.gaze_view),
+                (self.heat_mode, e.gaze_heatmap_mode),
+                (self.heat_view, e.gaze_heatmap_view),
+            ):
+                with QSignalBlocker(combo):
+                    combo.setCurrentIndex(max(0, combo.findData(value)))
+            with QSignalBlocker(self.heat_opacity):
+                self.heat_opacity.setValue(round(e.gaze_heatmap_opacity * 100))
+            with QSignalBlocker(self.trail_length):
+                self.trail_length.setValue(e.gaze_trail_s)
             self.eye_calibration.setText(
-                "Calibrated for your usual position."
+                "Screen-facing baseline set for your usual position."
                 if e.eye_baseline_yaw is not None
-                else "Not calibrated: the estimate assumes the camera sits on top of the screen."
+                else "No screen-facing baseline: the totals assume the camera sits on top of "
+                "the screen."
             )
             available = w.face_worker is not None
-            for box in (self.eye_overlay, self.eye_analytics, self.gaze_check_button):
-                box.setEnabled(available)
-            from interactive_scrolling.wellbeing.gaze_calibration import summary
+            for widget in (
+                self.eye_overlay,
+                self.eye_analytics,
+                self.calibrate_button,
+                self.accuracy_button,
+                self.gaze_view,
+                self.gaze_share,
+            ):
+                widget.setEnabled(available)
+            from interactive_scrolling.ui.gaze_controller import describe
 
-            report = w.last_gaze_report
-            self.gaze_result.setText(
-                f"Last check: {summary(report)}" if report else "Not measured in this session."
-            )
+            calibration = gaze.calibration
             if not available:
-                self.eye_calibration.setText("Face landmarks are not available in this build.")
+                self.gaze_result.setText("Face landmarks are not available in this build.")
+            elif calibration is None:
+                self.gaze_result.setText(
+                    "Not calibrated: the gaze point and heatmap need a calibration."
+                )
+            else:
+                text = describe(calibration)
+                if gaze.calibration_issue:
+                    text = f"Recalibrate: {gaze.calibration_issue}.\n\n" + text
+                self.gaze_result.setText(text)
+            self.accuracy_button.setEnabled(available and calibration is not None)
+            self.forget_button.setVisible(calibration is not None)
+            self.share_note.setText(w.gaze_share_status())
 
         page.load = load  # type: ignore[method-assign]
         return page
+
+    def _delete_gaze_calibration(self) -> None:
+        self.window_.gaze_ui.delete_calibration()
+        self.pages["eyes"].load()
 
     def _effects(self, title: str) -> Page:
         page = Page(title)
