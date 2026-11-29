@@ -98,6 +98,9 @@ class YouTubeStatus:
     browser_video: tuple | None = None
     """Brief 013: (video rectangle in viewport CSS px, window geometry) of the Shorts tab the
     commands go to, for mapping the user's gaze onto a Short watched in the browser."""
+    feed: tuple[str, bool | None, float | None] | None = None
+    """Brief 013 (Shared Feed, Host): (video id, paused, position) of the Short the commands go
+    to. In memory only: sent to an approved Guest only when the Host shares the feed."""
     browser_short: str | None = None
     """Brief 013: a short salted hash of that Short (heatmap resets); never the video id."""
     """Brief 011: a short hash of the Short shown in the live preview (changes when the browser
@@ -286,6 +289,9 @@ class YouTubeShortsController:
             if shorts is not None and shorts.video_rect and shorts.window
             else None,
             browser_short=self._hash(shorts.video_id) if shorts and shorts.video_id else None,
+            feed=(shorts.video_id, shorts.paused, shorts.position)
+            if shorts is not None and shorts.video_id
+            else None,
         )
 
     _salt = os.urandom(8)

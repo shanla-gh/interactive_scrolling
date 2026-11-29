@@ -71,6 +71,8 @@ class ShortsTab:
     larger value is a newer playback state, also across a page reload."""
     video_rect: tuple[float, float, float, float] | None = None
     """Brief 013: the visible Short in viewport CSS pixels (x, y, w, h)."""
+    position: float | None = None
+    """Brief 013: playback position in seconds (Shared Feed)."""
     window: tuple[float, float, float, float, float, float, float] | None = None
     """Brief 013: (screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight,
     devicePixelRatio) of the browser window."""
@@ -223,8 +225,16 @@ def _parse_shorts(shorts: Any) -> ShortsTab:
         can_next=_optional_bool(shorts, "can_next"),
         playback_seq=_optional_counter(shorts, "playback_seq"),
         video_rect=_rect(shorts.get("video_rect")),
+        position=_position(shorts.get("position")),
         window=_window(shorts.get("window")),
     )
+
+
+def _position(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) and 0 <= value <= 86400 else None
 
 
 def _rect(data: Any) -> tuple[float, float, float, float] | None:

@@ -59,6 +59,7 @@ from interactive_scrolling.actions.types import (
     ControllerCheck,
 )
 from interactive_scrolling.gestures.types import GestureEvent, GestureType
+from interactive_scrolling.integrations.coop import feed as fd
 from interactive_scrolling.integrations.coop import gaze as g
 from interactive_scrolling.integrations.coop import protocol as p
 from interactive_scrolling.vision.landmarks import Handedness
@@ -232,6 +233,8 @@ class CoopStatus:
     """Guest: time from sending a shared action to the Host's confirmed result."""
     reconnecting: bool = False
     invitation_expired: bool = False
+    feed_shared: bool = False
+    """Guest (Brief 013): the Host currently shares which Short plays."""
 
 
 # ====================================================================== host
@@ -457,6 +460,25 @@ class CoopHost:
         if ok and self.on_gaze is not None and name:
             with contextlib.suppress(Exception):
                 self.on_gaze(name, u, v, inside)
+
+    def send_feed(
+        self, video: str | None, paused: bool, position: float | None, force: bool = False
+    ) -> bool:
+        """Brief 013 (Shared Feed): tell the approved Guest which Short plays, if the Host
+        shares the feed. Sent on every change and at least every ``feed.HEARTBEAT_S``.
+        Returns whether a message was sent."""
+        with self._lock:
+            approved = self._guest is not None and self._approved
+        state = (video, paused)
+        now = self._clock()
+        last = getattr(self, "_feed_last", None)
+        changed = last is None or last[0] != state
+        if not approved or not (changed or force or now - last[1] >= fd.HEARTBEAT_S):
+            return False
+        self._feed_rev = getattr(self, "_feed_rev", 0) + 1
+        self._send(fd.payload(self._feed_rev, video, paused, position))
+        self._feed_last = (state, now)
+        return True
 
     def media_credentials(self) -> tuple[bytes, str, bool] | None:
         """Brief 012 (Doomscroll Studio media): (session key, guest address, encrypted
@@ -808,6 +830,8 @@ class CoopGuest:
         """Request to Host result for the latest shared action (network and Host execution)."""
         self._sent_at: dict[str, float] = {}
         self.gaze = g.GuestGaze()
+        self.feed: fd.FeedState | None = None
+        """Brief 013: the Host's shared playback state (None until the Host shares)."""
 
     @property
     def connected(self) -> bool:
@@ -1017,6 +1041,13 @@ class CoopGuest:
             )
         elif kind == "control":
             self.shared_control = data.get("enabled") is True
+        elif kind == "feed":
+            try:
+                state = fd.parse(data, self.feed.rev if self.feed else -1, self._clock())
+            except fd.FeedError as exc:
+                raise p.CoopProtocolError(str(exc)) from exc
+            if state is not None:
+                self.feed = state
         elif kind == "gaze_state":
             share, secure, ctx = data.get("share"), data.get("secure"), data.get("ctx")
             p.require(
@@ -1125,6 +1156,7 @@ class CoopGuest:
             last=self.last,
             confirm_ms=self.last_confirm_ms,
             reconnecting=self.reconnecting,
+            feed_shared=self.feed is not None and self.feed.video is not None,
         )
 
 

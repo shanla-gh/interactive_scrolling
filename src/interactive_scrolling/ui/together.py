@@ -186,6 +186,10 @@ class TogetherPanel(QWidget):
     renew_requested = Signal()
     studio_requested = Signal()
     """Brief 012: open the Doomscroll Studio workspace."""
+    feed_sharing_changed = Signal(bool)
+    """Brief 013 (Shared Feed, Host): tell the friend which Short plays."""
+    watch_requested = Signal()
+    """Brief 013 (Shared Feed, Guest): open the official YouTube player for the Host's Short."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -263,6 +267,14 @@ class TogetherPanel(QWidget):
         self.shared.setChecked(True)
         self.shared.toggled.connect(self.shared_control_changed)
         lay.addWidget(self.shared)
+        self.share_feed = QCheckBox("Let my friend play the same Short from YouTube")
+        self.share_feed.setToolTip(
+            "Sends only which Short plays, paused or playing, and its position. Your friend's "
+            "app plays it from YouTube in the official player; no picture or sound is sent."
+        )
+        self.share_feed.setChecked(False)
+        self.share_feed.toggled.connect(self.feed_sharing_changed)
+        lay.addWidget(self.share_feed)
         root.addWidget(host)
         self.pages.append(host)
 
@@ -272,6 +284,10 @@ class TogetherPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.guest_hint = _label("")
         lay.addWidget(self.guest_hint)
+        self.watch_button = QPushButton("Watch the same Short here")
+        self.watch_button.clicked.connect(self.watch_requested)
+        self.watch_button.setVisible(False)
+        lay.addWidget(self.watch_button)
         root.addWidget(guest)
         self.pages.append(guest)
 
@@ -348,6 +364,11 @@ class TogetherPanel(QWidget):
         elif guesting:
             if status.reconnecting:
                 hint = "The connection dropped; trying to resume."
+            elif status.approved and status.feed_shared:
+                hint = (
+                    f"Your next, previous and pause gestures go to {status.peer}'s feed. "
+                    f"{status.peer} shares which Short plays: watch it here from YouTube."
+                )
             elif status.approved:
                 hint = (
                     f"Your next, previous and pause gestures go to {status.peer}'s feed. "
@@ -356,6 +377,7 @@ class TogetherPanel(QWidget):
             else:
                 hint = f"{status.peer or 'The host'} needs to let you in."
             self.guest_hint.setText(hint)
+            self.watch_button.setVisible(status.approved and status.feed_shared)
         self.last.setText(describe_last(status))
         if status.participants:
             self.counts.setText(
@@ -376,6 +398,7 @@ class TogetherPanel(QWidget):
         self.deny.setEnabled(status.peer is not None)
         self.deny.setText("Decline" if status.pending_approval else "Remove")
         self.shared.setVisible(status.peer is not None and not status.pending_approval)
+        self.share_feed.setVisible(status.peer is not None and not status.pending_approval)
         if status.code:
             self.code.setText(status.code)
             address = self._address(status)

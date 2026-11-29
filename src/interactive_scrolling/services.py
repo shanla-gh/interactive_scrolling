@@ -305,6 +305,33 @@ class ControlServices:
         self._coop_guest = None
         self.dispatcher.set_controller(getattr(self, "_local_controller", None))
 
+    # ------------------------------------------------------------------ Shared Feed
+
+    feed_sharing = False
+    """Brief 013 (Host): share which Short plays with the approved Guest. Off by default and
+    for this session only (not saved)."""
+
+    def set_feed_sharing(self, enabled: bool) -> None:
+        was = self.feed_sharing
+        self.feed_sharing = enabled
+        host = getattr(self, "_coop_host", None)
+        if was and not enabled and host is not None and host.active:
+            host.send_feed(None, True, None, force=True)  # the Guest's player stops
+
+    def publish_feed(self, status) -> bool:  # type: ignore[no-untyped-def]
+        """Host: send the Short the commands go to (only the id, paused and position)."""
+        host = getattr(self, "_coop_host", None)
+        if not self.feed_sharing or host is None or not host.active:
+            return False
+        feed = getattr(status, "feed", None) if status is not None else None
+        video, paused, position = feed if feed is not None else (None, True, None)
+        return host.send_feed(video, paused is not False, position)
+
+    def shared_feed(self):  # type: ignore[no-untyped-def]
+        """Guest: the Host's latest shared playback state, or None."""
+        guest = getattr(self, "_coop_guest", None)
+        return guest.feed if guest is not None and guest.connected else None
+
     # ------------------------------------------------------------------ gaze sharing
 
     on_remote_gaze = None

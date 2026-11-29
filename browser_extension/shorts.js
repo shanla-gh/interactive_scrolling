@@ -109,6 +109,7 @@
       // site), so actions wait for HAVE_CURRENT_DATA.
       video_ready: video !== null && video.readyState >= 2,
       paused: video ? video.paused : null,
+      position: video && Number.isFinite(video.currentTime) ? Math.round(video.currentTime * 10) / 10 : null,
       playback_seq: playbackSeq,
       liked: like ? like.getAttribute("aria-pressed") === "true" : null,
       signed_in: id ? signedIn() : null,

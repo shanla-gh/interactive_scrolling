@@ -321,6 +321,9 @@ class MainWindow(QMainWindow):
         root.addWidget(self._build_console())
         self.setCentralWidget(central)
         self.coop_panel.studio_requested.connect(self.open_studio)
+        self.coop_panel.feed_sharing_changed.connect(self.services.set_feed_sharing)
+        self.coop_panel.watch_requested.connect(self.open_shared_feed)
+        self.shared_feed_window = None
         self.video.set_minimal(True)
         self._layout_timer = QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -1315,6 +1318,15 @@ class MainWindow(QMainWindow):
         else:
             host.remove_guest()  # "Remove" for a guest who was already let in
 
+    def open_shared_feed(self) -> None:
+        """Guest (Brief 013): play the Host's Short from YouTube in the official player."""
+        from interactive_scrolling.ui.shared_feed_window import SharedFeedWindow
+
+        if self.shared_feed_window is None:
+            self.shared_feed_window = SharedFeedWindow(self.services, self)
+        self.shared_feed_window.show()
+        self.shared_feed_window.raise_()
+
     def _set_shared_control(self, enabled: bool) -> None:
         host = getattr(self.services, "_coop_host", None)
         if host is not None:
@@ -1513,6 +1525,10 @@ class MainWindow(QMainWindow):
         self.preview.set_status(preview, status is not None and status.connections > 0)
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
+        try:
+            self.services.publish_feed(status)
+        except Exception:
+            log.debug("Shared Feed: could not send the state", exc_info=True)
         # Reports are computed on the services' activity thread; the UI only displays them.
         services = self.services
         analytics = services.analytics
