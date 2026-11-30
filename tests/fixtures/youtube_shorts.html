@@ -13,6 +13,7 @@
                   while the button stays enabled, as on the live site at the first Short
     load_ms=<n>   after a navigation the new Short's video needs n ms to load
     clock=1       the video shows the page's wall clock (Date.now() mod 65536 ms) as a 4x4 grid
+    media=file    a looping generated WAV file instead of the canvas stream (playback speed)
                   of black/white blocks, redrawn at 60 Hz, to measure the live preview delay
 -->
 <head>
@@ -128,7 +129,22 @@
         setInterval(() => { ctx.fillStyle = `hsl(${(frame++ * 7) % 360},60%,40%)`; ctx.fillRect(0, 0, 72, 128); }, 66);
       }
       const stream = canvas.captureStream(clock ? 60 : 15);
-      video.srcObject = stream;
+      if (params.get("media") === "file") {
+        // Brief 015: a looping generated WAV file instead of the stream. Browsers ignore the
+        // playback rate of live streams; YouTube's media (MediaSource) honours it like a file.
+        const rate = 8000, seconds = 2, n = rate * seconds;
+        const wav = new DataView(new ArrayBuffer(44 + n * 2));
+        const text = (o, t) => [...t].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
+        text(0, "RIFF"); wav.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt ");
+        wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+        wav.setUint32(24, rate, true); wav.setUint32(28, rate * 2, true);
+        wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); text(36, "data");
+        wav.setUint32(40, n * 2, true);
+        video.loop = true;
+        video.src = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+      } else {
+        video.srcObject = stream;
+      }
       render();
       video.play().catch(() => {});
     })();

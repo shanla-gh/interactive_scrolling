@@ -21,6 +21,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -49,6 +50,7 @@ from interactive_scrolling.core.pipeline import (
 from interactive_scrolling.core.stall_monitor import Stall, StallMonitor
 from interactive_scrolling.gestures.explain import event_label
 from interactive_scrolling.gestures.types import GestureEvent
+from interactive_scrolling.integrations.youtube.protocol import PLAYBACK_RATES
 from interactive_scrolling.research.recorder import RecorderError
 from interactive_scrolling.research.session import LiveResearchSession
 from interactive_scrolling.services import ControlServices, offline_services
@@ -166,6 +168,8 @@ def broadcast_counters(session_s: float, report) -> str:  # type: ignore[no-unty
 
 
 class MainWindow(QMainWindow):
+    speed_done = Signal(object, float)
+    """Brief 015: (ActionResult, requested rate) of a playback-speed change."""
     research_changed = Signal()
     """Brief 015: a research recording started, ticked or stopped."""
 
@@ -584,6 +588,18 @@ class MainWindow(QMainWindow):
         self.preview_info = ElidedLabel("")
         self.preview_info.setObjectName("hint")
         row.addWidget(self.preview_info, 1)
+        # Brief 015 (M124): the Short's speed in the browser, YouTube's own speeds only.
+        self.speed_combo = QComboBox()
+        self.speed_combo.setAccessibleName("Playback speed")
+        for rate in PLAYBACK_RATES:
+            self.speed_combo.addItem(f"{rate:g}x", rate)
+        self.speed_combo.setCurrentIndex(PLAYBACK_RATES.index(1.0))
+        self.speed_combo.setToolTip("Speed of the Short in your browser")
+        self.speed_combo.activated.connect(self._speed_chosen)
+        self._desired_rate = 1.0
+        self._rate_applied_for: str | None = None
+        self.speed_done.connect(self._speed_result)
+        row.addWidget(self.speed_combo)
         self.focus_button = QPushButton("Focus view")
         self.focus_button.setObjectName("flatButton")
         self.focus_button.setCheckable(True)
@@ -1644,6 +1660,7 @@ class MainWindow(QMainWindow):
         self.session_panel.browser.show_status(status, preview)
         self.preview.set_status(preview, status is not None and status.connections > 0)
         self._update_preview_capture(status)
+        self._follow_speed(status)
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
         try:
@@ -1685,6 +1702,56 @@ class MainWindow(QMainWindow):
             services.eye_report,
         )
         self._stats_tick += 1
+
+    # ------------------------------------------------------------------ playback speed
+
+    def _speed_chosen(self, index: int) -> None:
+        rate = float(self.speed_combo.itemData(index))
+        self._desired_rate = rate
+        self._rate_applied_for = None
+        self._apply_speed(rate)
+
+    def _apply_speed(self, rate: float) -> None:
+        controller = self.services.controller
+        if controller is None:
+            return
+        import uuid
+
+        def run() -> None:
+            try:
+                result = controller.set_playback_rate(rate, uuid.uuid4().hex)
+            except Exception as exc:
+                from interactive_scrolling.actions.types import ActionResult, ActionStatus
+
+                result = ActionResult(ActionStatus.FAILED, str(exc))
+            self.speed_done.emit(result, rate)
+
+        threading.Thread(target=run, name="playback-speed", daemon=True).start()
+
+    def _speed_result(self, result, rate: float) -> None:  # type: ignore[no-untyped-def]
+        if result.status.value in ("succeeded", "no change"):
+            log.info("Playback speed %gx (%s).", rate, result.detail or "confirmed")
+        else:
+            log.warning("Playback speed %gx: %s", rate, result.reason or result.status.value)
+
+    def _follow_speed(self, status) -> None:  # type: ignore[no-untyped-def]
+        """Show the speed YouTube really plays; re-apply the chosen speed once to each new
+        Short if YouTube started it at another speed."""
+        guest = self.services.coop_status().role == "guest"
+        rate = getattr(status, "rate", None) if status is not None else None
+        feed = getattr(status, "feed", None) if status is not None else None
+        self.speed_combo.setEnabled(not guest and rate is not None)
+        if guest:
+            self.speed_combo.setToolTip("Your friend's browser plays the feed")
+            return
+        if rate is None or feed is None:
+            self.speed_combo.setToolTip("Speed of the Short in your browser (no Short active)")
+            return
+        self.speed_combo.setToolTip(f"Speed of the Short in your browser: YouTube plays {rate:g}x")
+        video = feed[0]
+        if abs(rate - self._desired_rate) > 0.01 and video != self._rate_applied_for:
+            self._rate_applied_for = video
+            self._apply_speed(self._desired_rate)
 
     def _update_preview_capture(self, status) -> None:  # type: ignore[no-untyped-def]
         """Brief 015: ask the browser for preview frames as large as they are painted."""

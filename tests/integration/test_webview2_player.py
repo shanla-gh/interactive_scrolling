@@ -69,7 +69,13 @@ def test_player_starts_its_process_and_follows_the_host(qtbot, fake_child) -> No
     player.follow(VIDEO, False, 1.0)  # queued until the process has connected
     qtbot.waitUntil(lambda: player.state == "playing", timeout=5000)
     child = fake_child.last
-    assert child.commands[0] == {"cmd": "follow", "video": VIDEO, "paused": False, "position": 1.0}
+    assert child.commands[0] == {
+        "cmd": "follow",
+        "video": VIDEO,
+        "paused": False,
+        "position": 1.0,
+        "rate": 1.0,
+    }
     player.follow(VIDEO, True, 4.0)
     qtbot.waitUntil(lambda: player.state == "paused", timeout=5000)
     assert player.position == 3.0

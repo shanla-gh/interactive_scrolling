@@ -103,6 +103,8 @@ class YouTubeStatus:
     to. In memory only: sent to an approved Guest only when the Host shares the feed."""
     browser_short: str | None = None
     """Brief 013: a short salted hash of that Short (heatmap resets); never the video id."""
+    rate: float | None = None
+    """Brief 015: the playback rate the page reports for that Short (read back)."""
     """Brief 011: a short hash of the Short shown in the live preview (changes when the browser
     reports another Short). Never the video id itself; not logged or exported."""
 
@@ -292,6 +294,7 @@ class YouTubeShortsController:
             feed=(shorts.video_id, shorts.paused, shorts.position)
             if shorts is not None and shorts.video_id
             else None,
+            rate=shorts.rate if shorts is not None else None,
         )
 
     _salt = os.urandom(8)
@@ -367,6 +370,31 @@ class YouTubeShortsController:
                 self._clock(),
             )
         return self._to_result(response)
+
+    def set_playback_rate(
+        self, rate: float, request_id: str, timeout_s: float = 2.5
+    ) -> ActionResult:
+        """Brief 015: set the speed of the active Short (one of YouTube's own speeds). Not a
+        gesture action: the user picks it in the app. The result's detail is the rate read
+        back from the page, which is what the app shows."""
+        found, reason = self._target_for(ActionType.TOGGLE_PLAYBACK)
+        if found is None or not isinstance(found, _Target):
+            return ActionResult(ActionStatus.REJECTED, reason or "no YouTube Short is active")
+        response = self.bridge.request(
+            found.client.client_id,
+            request_id,
+            "set_playback_rate",
+            found.shorts.video_id,
+            timeout_s,
+            found.tab_id,
+            rate=rate,
+        )
+        if isinstance(response, str):
+            return ActionResult(ActionStatus.UNKNOWN, response)
+        result = self._to_result(response)
+        if response.rate is not None:
+            return ActionResult(result.status, result.reason, f"{response.rate:g}x")
+        return result
 
     @staticmethod
     def _to_result(response: CommandResult) -> ActionResult:

@@ -507,21 +507,26 @@ class CoopHost:
                 self.on_gaze(name, u, v, inside)
 
     def send_feed(
-        self, video: str | None, paused: bool, position: float | None, force: bool = False
+        self,
+        video: str | None,
+        paused: bool,
+        position: float | None,
+        force: bool = False,
+        rate: float | None = None,
     ) -> bool:
         """Brief 013 (Shared Feed): tell the approved Guest which Short plays, if the Host
         shares the feed. Sent on every change and at least every ``feed.HEARTBEAT_S``.
         Returns whether a message was sent."""
         with self._lock:
             approved = self._guest is not None and self._approved
-        state = (video, paused)
+        state = (video, paused, rate)
         now = self._clock()
         last = getattr(self, "_feed_last", None)
         changed = last is None or last[0] != state
         if not approved or not (changed or force or now - last[1] >= fd.HEARTBEAT_S):
             return False
         self._feed_rev = getattr(self, "_feed_rev", 0) + 1
-        self._send(fd.payload(self._feed_rev, video, paused, position))
+        self._send(fd.payload(self._feed_rev, video, paused, position, rate, self.name))
         self._feed_last = (state, now)
         return True
 

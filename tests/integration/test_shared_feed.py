@@ -70,7 +70,7 @@ def test_services_publish_only_with_the_hosts_agreement() -> None:
     class FakeHost:
         active = True
 
-        def send_feed(self, video, paused, position, force=False):  # type: ignore[no-untyped-def]
+        def send_feed(self, video, paused, position, force=False, rate=None):  # type: ignore[no-untyped-def]
             sent.append((video, paused, position, force))
             return True
 

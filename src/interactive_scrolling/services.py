@@ -345,7 +345,8 @@ class ControlServices:
             return False
         feed = getattr(status, "feed", None) if status is not None else None
         video, paused, position = feed if feed is not None else (None, True, None)
-        return host.send_feed(video, paused is not False, position)
+        rate = getattr(status, "rate", None) if status is not None else None
+        return host.send_feed(video, paused is not False, position, rate=rate)
 
     def shared_feed(self):  # type: ignore[no-untyped-def]
         """Guest: the Host's latest shared playback state, or None."""

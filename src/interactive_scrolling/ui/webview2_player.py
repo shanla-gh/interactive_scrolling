@@ -78,6 +78,8 @@ class WebView2Player(QObject):
         self.state = "idle"
         self.error: str | None = None
         self.position = -1.0
+        self.rate = 1.0
+        """Brief 015: the speed the player reports (YouTube does not guarantee a requested one)."""
         self._proc: subprocess.Popen | None = None
         self._conn: socket.socket | None = None
         self._listener: socket.socket | None = None
@@ -148,7 +150,9 @@ class WebView2Player(QObject):
 
     # ------------------------------------------------------------------ interface
 
-    def follow(self, video: str | None, paused: bool, position: float | None) -> None:
+    def follow(
+        self, video: str | None, paused: bool, position: float | None, rate: float = 1.0
+    ) -> None:
         if video is None or not VIDEO_ID.match(video):
             self.stop("Your friend is not sharing a Short right now.")
             return
@@ -159,7 +163,13 @@ class WebView2Player(QObject):
             self.state = "loading"
             self.error = None
             self.changed.emit("loading")
-        self._latest = {"cmd": "follow", "video": video, "paused": paused, "position": position}
+        self._latest = {
+            "cmd": "follow",
+            "video": video,
+            "paused": paused,
+            "position": position,
+            "rate": rate,
+        }
         self._send(self._latest)
 
     def stop(self, message: str) -> None:
@@ -201,6 +211,9 @@ class WebView2Player(QObject):
             return
         t = data.get("time")
         self.position = float(t) if isinstance(t, int | float) else -1.0
+        rate = data.get("rate")
+        if isinstance(rate, int | float) and not isinstance(rate, bool):
+            self.rate = float(rate)
         error = data.get("error")
         if isinstance(error, int):
             self.error = ERRORS.get(error, f"player error {error}")

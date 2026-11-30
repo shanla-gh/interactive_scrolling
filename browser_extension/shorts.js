@@ -110,6 +110,7 @@
       video_ready: video !== null && video.readyState >= 2,
       paused: video ? video.paused : null,
       position: video && Number.isFinite(video.currentTime) ? Math.round(video.currentTime * 10) / 10 : null,
+      rate: video && Number.isFinite(video.playbackRate) ? video.playbackRate : null,
       playback_seq: playbackSeq,
       liked: like ? like.getAttribute("aria-pressed") === "true" : null,
       signed_in: id ? signedIn() : null,
@@ -260,11 +261,30 @@
     return result("failed", "playback state did not change", { paused: video.paused, playback_seq: playbackSeq });
   }
 
+  const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+  async function setPlaybackRate(timeoutMs, rate) {
+    // Brief 015: the same speeds YouTube's own menu offers, on the active Short only. The
+    // answer carries the rate read back from the video element: YouTube may change it again.
+    if (!PLAYBACK_RATES.includes(rate)) return result("rejected", "unsupported playback rate");
+    const video = activeVideo();
+    if (!video) return result("rejected", "no active video");
+    if (adShowing(video)) return result("rejected", "an advertisement is playing");
+    if (video.playbackRate === rate) return result("no_change", "already at this speed", { rate });
+    video.playbackRate = rate;
+    const applied = await waitFor(() => video.playbackRate === rate, timeoutMs);
+    await sleep(250); // a player that resets the rate does so right away
+    const now = video.playbackRate;
+    if (applied && now === rate) return result("succeeded", "", { rate: now });
+    return result("failed", "the player did not keep this speed", { rate: now });
+  }
+
   const ACTIONS = {
     next_short: (t) => navigate("down", t),
     previous_short: (t) => navigate("up", t),
     like_short: (t) => like(t),
     toggle_playback: (t, o) => togglePlayback(t, o.expectPaused),
+    set_playback_rate: (t, o) => setPlaybackRate(t, o.rate),
   };
 
   async function perform(action, expectedVideoId, timeoutMs, options) {

@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;background:#000;height:100%;overflow:hidden}#p{width:100%;height:100%}
 </style></head><body><div id="p"></div><script>
-window.state = {ready: false, state: -1, error: null, time: -1, video: null};
+window.state = {ready: false, state: -1, error: null, time: -1, video: null, rate: 1};
 var tag = document.createElement('script');
 tag.src = 'https://www.youtube.com/iframe_api';
 document.head.appendChild(tag);
@@ -55,11 +55,13 @@ function cmd(name, a) {
   else if (name === 'play') player.playVideo();
   else if (name === 'pause') player.pauseVideo();
   else if (name === 'seek') player.seekTo(a, true);
+  else if (name === 'rate') player.setPlaybackRate(a);
   return true;
 }
 setInterval(function () {
   if (player && window.state.ready && player.getCurrentTime) {
     window.state.time = player.getCurrentTime();
+    if (player.getPlaybackRate) window.state.rate = player.getPlaybackRate();
   }
 }, 250);
 </script></body></html>"""
@@ -164,7 +166,9 @@ class EmbeddedPlayer(QWidget):
             else:
                 self.view.page().runJavaScript(code, 0, callback)
 
-    def follow(self, video: str | None, paused: bool, position: float | None) -> None:
+    def follow(
+        self, video: str | None, paused: bool, position: float | None, rate: float = 1.0
+    ) -> None:
         """Bring the player to the Host's state (called on every feed message)."""
         if video is None or not VIDEO_ID.match(video):
             self.stop("Your friend is not sharing a Short right now.")
@@ -176,14 +180,16 @@ class EmbeddedPlayer(QWidget):
             self.state = "loading"
             self.error = None
             self.changed.emit("loading")
-        self._pending = (video, paused, position)
+        self._pending = (video, paused, position, rate)
         self._apply()
 
     def _apply(self) -> None:
         pending = self._pending
         if pending is None:
             return
-        video, paused, position = pending
+        video, paused, position, rate = pending
+        # Brief 015: the Host's speed (YouTube may refuse it; the player reports what it plays).
+        self._js(f"window.state.rate === {float(rate)} ? true : cmd('rate', {float(rate)})")
         # ``video`` matched VIDEO_ID (letters, digits, - and _), so it is safe inside quotes.
         self._js(f"window.state.video === '{video}' ? true : cmd('load', '{video}')")
         self._js(f"cmd('{'pause' if paused else 'play'}')")

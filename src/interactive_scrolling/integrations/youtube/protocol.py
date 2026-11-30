@@ -31,7 +31,11 @@ PREVIEW_STATES = frozenset({"streaming", "hidden", "stopped"})
 _JPEG_MAGIC = b"\xff\xd8"
 BROWSERS = frozenset({"chrome", "edge", "chromium"})
 OUTCOMES = frozenset({"succeeded", "no_change", "rejected", "failed", "unknown"})
-SHORTS_COMMANDS = frozenset({"next_short", "previous_short", "like_short", "toggle_playback"})
+SHORTS_COMMANDS = frozenset(
+    {"next_short", "previous_short", "like_short", "toggle_playback", "set_playback_rate"}
+)
+PLAYBACK_RATES = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+"""Brief 015: the speeds YouTube's own player offers; nothing else is ever requested."""
 TAB_COMMANDS = frozenset({"next_browser_tab", "previous_browser_tab"})
 COMMAND_ACTIONS = SHORTS_COMMANDS | TAB_COMMANDS
 MAX_TABS = 10_000
@@ -73,6 +77,8 @@ class ShortsTab:
     """Brief 013: the visible Short in viewport CSS pixels (x, y, w, h)."""
     position: float | None = None
     """Brief 013: playback position in seconds (Shared Feed)."""
+    rate: float | None = None
+    """Brief 015: the playback rate the video element really has (read back, not requested)."""
     window: tuple[float, float, float, float, float, float, float] | None = None
     """Brief 013: (screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight,
     devicePixelRatio) of the browser window."""
@@ -126,6 +132,8 @@ class CommandResult:
     paused: bool | None = None
     playback_seq: int | None = None
     liked: bool | None = None
+    rate: float | None = None
+    """Brief 015 (``set_playback_rate``): the rate read back after the change."""
     tab_index_before: int | None = None
     tab_index_after: int | None = None
     tab_count: int | None = None
@@ -157,6 +165,17 @@ def _optional_video_id(data: dict[str, Any], key: str) -> str | None:
         return None
     _require(isinstance(value, str) and bool(_VIDEO_ID.match(value)), f"invalid {key}")
     return value
+
+
+def _rate(value: Any) -> float | None:
+    """A playback rate the page reports (YouTube allows 0.0625-16 on the element)."""
+    if value is None:
+        return None
+    _require(
+        isinstance(value, int | float) and not isinstance(value, bool) and 0.0625 <= value <= 16,
+        "invalid rate",
+    )
+    return float(value)
 
 
 def _optional_counter(data: dict[str, Any], key: str) -> int | None:
@@ -226,6 +245,7 @@ def _parse_shorts(shorts: Any) -> ShortsTab:
         playback_seq=_optional_counter(shorts, "playback_seq"),
         video_rect=_rect(shorts.get("video_rect")),
         position=_position(shorts.get("position")),
+        rate=_rate(shorts.get("rate")),
         window=_window(shorts.get("window")),
     )
 
@@ -337,6 +357,7 @@ def parse(raw: str | bytes) -> Message:
             paused=_optional_bool(data, "paused"),
             playback_seq=_optional_counter(data, "playback_seq"),
             liked=_optional_bool(data, "liked"),
+            rate=_rate(data.get("rate")),
             tab_index_before=_optional_index(data, "tab_index_before"),
             tab_index_after=_optional_index(data, "tab_index_after"),
             tab_count=_optional_index(data, "tab_count"),
@@ -353,6 +374,7 @@ def command_message(
     timeout_ms: int,
     tab_id: int | None = None,
     expect_paused: bool | None = None,
+    rate: float | None = None,
 ) -> str:
     """A command for the extension. ``tab_id`` addresses the authorized preview tab (Shorts
     commands only); the extension refuses any other tab. ``expect_paused`` (protocol 4,
@@ -377,6 +399,10 @@ def command_message(
         message["tab_id"] = int(tab_id)
     if expect_paused is not None and action == "toggle_playback":
         message["expect_paused"] = bool(expect_paused)
+    if action == "set_playback_rate":
+        if rate not in PLAYBACK_RATES:
+            raise ProtocolError(f"unsupported playback rate {rate!r}")
+        message["rate"] = float(rate)
     return json.dumps(message)
 
 

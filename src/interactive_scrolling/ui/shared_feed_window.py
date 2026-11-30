@@ -93,7 +93,7 @@ class SharedFeedWindow(QWidget):
             return
         self._rev = feed.rev
         # The Guest session's clock (wall time) stamped the message when it arrived.
-        self.player.follow(feed.video, feed.paused, feed.expected_position(time.time()))
+        self.player.follow(feed.video, feed.paused, feed.expected_position(time.time()), feed.rate)
 
     def _show_state(self, text: str) -> None:
         self.status.setText(f"Played from YouTube in the official player · {text}")

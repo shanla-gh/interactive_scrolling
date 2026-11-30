@@ -86,13 +86,16 @@ def run(port: int, token: str) -> int:
             visible = state["visible"]
         if pending is None:
             return
-        video, paused, position = pending
+        video, paused, position, rate = pending
         if state["video"] != video:
             if js(f"cmd('load', '{video}')"):
                 state["video"] = video
             else:
                 return
         js("cmd('pause')" if paused or not visible else "cmd('play')")
+        # Brief 015: follow the Host's speed (the IFrame API does not guarantee it; the
+        # report below carries what the player really plays).
+        js(f"window.state.rate === {rate} ? true : cmd('rate', {rate})")
         now = js("window.state.time")
         playing = js("window.state.state") == 1
         if (
@@ -155,8 +158,12 @@ def run(port: int, token: str) -> int:
                 position = msg.get("position")
                 if not isinstance(position, int | float) or isinstance(position, bool):
                     position = None
+                rate = msg.get("rate", 1.0)
+                if isinstance(rate, bool) or not isinstance(rate, int | float):
+                    rate = 1.0
+                rate = max(0.25, min(2.0, float(rate)))
                 with lock:
-                    state["pending"] = (video, msg.get("paused") is True, position)
+                    state["pending"] = (video, msg.get("paused") is True, position, rate)
                 apply()
         state["quit"] = True
         window.destroy()
@@ -171,6 +178,7 @@ def run(port: int, token: str) -> int:
             out = {
                 "state": data.get("state", -1),
                 "time": data.get("time", -1),
+                "rate": data.get("rate", 1),
                 "error": data.get("error"),
                 "video": state["video"],
                 "ready": bool(data.get("ready")),

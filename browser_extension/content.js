@@ -24,7 +24,10 @@
     }
     if (message.kind !== "command") return false;
     const { id, action, video_id: expected, timeout_ms: timeout } = message;
-    const options = { expectPaused: typeof message.expect_paused === "boolean" ? message.expect_paused : null };
+    const options = {
+      expectPaused: typeof message.expect_paused === "boolean" ? message.expect_paused : null,
+      rate: typeof message.rate === "number" ? message.rate : null,
+    };
     if (typeof id !== "string" || handled.has(id)) {
       sendResponse({ outcome: "rejected", reason: "duplicate command" });
       return false;
@@ -45,6 +48,7 @@
   window.addEventListener("yt-navigate-finish", () => report(true));
   document.addEventListener("play", () => report(false), true);
   document.addEventListener("pause", () => report(false), true);
+  document.addEventListener("ratechange", () => report(false), true);
   setInterval(() => report(false), 1000);
   window.addEventListener("resize", () => report(false));
   // Shorts navigation is a single-page transition: report the new Short as soon as the URL

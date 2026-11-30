@@ -197,10 +197,11 @@ class BridgeServer:
         timeout_s: float,
         tab_id: int | None = None,
         expect_paused: bool | None = None,
+        rate: float | None = None,
     ) -> CommandResult | str:
         """Send a command and wait for its result. Returns the result or an error string."""
         message = protocol.command_message(
-            request_id, action, video_id, int(timeout_s * 1000), tab_id, expect_paused
+            request_id, action, video_id, int(timeout_s * 1000), tab_id, expect_paused, rate
         )
         with self._lock:
             connection = self._connections.get(client_id)

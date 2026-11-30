@@ -32,7 +32,9 @@
 
 const DEFAULT_PORT = 47815;
 const PROTOCOL = 4;
-const SHORTS_ACTIONS = new Set(["next_short", "previous_short", "like_short", "toggle_playback"]);
+const SHORTS_ACTIONS = new Set(["next_short", "previous_short", "like_short", "toggle_playback", "set_playback_rate"]);
+// Brief 015: the speeds YouTube's own player offers; anything else is refused here too.
+const PLAYBACK_RATES = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
 const TAB_ACTIONS = new Set(["next_browser_tab", "previous_browser_tab"]);
 
 const tabStates = new Map(); // tabId -> { state, ts }
@@ -360,6 +362,7 @@ async function executeCommand(message) {
       video_id: videoId,
       timeout_ms: timeout,
       expect_paused: typeof message.expect_paused === "boolean" ? message.expect_paused : null,
+      rate: PLAYBACK_RATES.has(message.rate) ? message.rate : null,
     });
     if (!response || typeof response.outcome !== "string") return reply("unknown", "no response from the page");
     reply(response.outcome, response.reason, {
@@ -368,6 +371,7 @@ async function executeCommand(message) {
       paused: typeof response.paused === "boolean" ? response.paused : null,
       playback_seq: Number.isInteger(response.playback_seq) && response.playback_seq >= 0 ? response.playback_seq : null,
       liked: typeof response.liked === "boolean" ? response.liked : null,
+      rate: typeof response.rate === "number" && response.rate >= 0.0625 && response.rate <= 16 ? response.rate : null,
     });
   } catch (error) {
     reply("unknown", `page did not answer (${String(error).slice(0, 80)})`);
