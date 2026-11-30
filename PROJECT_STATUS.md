@@ -4,12 +4,48 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.15.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 015 implemented in part (see the report); **Director validation pending**; recommendation: Brief 015.2 |
-| Motion Engine | **unchanged and frozen in Brief 015** (targets still not met; H013-01 is spent); Computer Vision Evolution prepared (research lab, data collection guide) |
-| Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY, UI 2.0 AND TWO-COMPUTER VERIFICATION REQUIRED |
+| Version | 0.15.2b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 015.2 complete (see the report); **Director validation pending**; recommendation: the Director collects the Essential recordings, then Brief 016 |
+| Motion Engine | **unchanged and frozen in Briefs 015 and 015.2** (targets still not met; H013-01 is spent); research readiness gate passed (two questions depend on iPhone material) |
+| Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY AND TWO-COMPUTER VERIFICATION REQUIRED |
 | Repository | private development repository; public distribution undecided |
-| Last updated | 2026-11-30 |
+| Last updated | 2026-12-01 |
+
+## Brief 015.2 in one paragraph
+
+**Product.**
+* An action registry and router: every action has one description and one outcome bus.
+* **Auto Scroll** moves on after a Short has played through once, using YouTube's measured
+  looping, never a timer. It never acts during an ad and is off unless switched on.
+* **Refresh** reloads only your own browser.
+* Custom memes, GIFs and sounds play on confirmed results only.
+* Previous / next previews show only Shorts already seen.
+* Voice gains a level meter, push-to-talk, device loss and Reconnect.
+* **Watch Studio**: a shared queue and the official player in its own window, with the
+  brief's gesture routing. It is a development feature until the app identity exists.
+* **Room text chat**: plain text, memory only.
+* Dual Feed was redesigned from the evidence ("Focus and Glance") but not built.
+
+**Reliability.**
+* The Brief 015 browser-test intermittency had a root cause (Edge sync), now removed.
+* A simultaneous-join race was fixed.
+* The first effect sound froze the window for 1 s; fixed.
+
+**UI 2.0.**
+* Settings in six categories.
+* Workspace tabs and the app's own icons.
+* Rows that compact instead of cutting words at 175-200 %.
+* A smaller window minimum: 806 × 476.
+* A permanent accessibility test.
+* A 72-render review with five defects fixed.
+
+**Research.**
+* `repeated_failures` and `--unique-frames`.
+* The laptop camera delivered only 15 unique images per second in evening light.
+* The data collection guide is reviewed: 12 Essential recordings (60 min), and a pilot that
+  must pass first.
+
+**Recognition** is unchanged (gate: no regression ×5).
 
 ## Brief 015 in one paragraph
 
