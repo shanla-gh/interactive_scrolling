@@ -34,6 +34,12 @@ class ActionType(enum.Enum):
     TOGGLE_PLAYBACK = "toggle_playback"
     NEXT_BROWSER_TAB = "next_browser_tab"
     PREVIOUS_BROWSER_TAB = "previous_browser_tab"
+    REFRESH_FEED = "refresh_feed"
+    """Brief 015.2: reload the Shorts tab (the future circular gesture's action)."""
+    TOGGLE_SPEED = "toggle_speed"
+    """Brief 015.2: switch the Short between 1x and 1.5x (the future right Double Fist)."""
+    TOGGLE_AUTO_SCROLL = "toggle_auto_scroll"
+    """Brief 015.2: switch Auto Scroll on or off (the future left Double Fist)."""
 
     @property
     def label(self) -> str:
@@ -53,6 +59,9 @@ _ACTION_LABELS = {
     ActionType.TOGGLE_PLAYBACK: "Pause / resume",
     ActionType.NEXT_BROWSER_TAB: "Next browser tab",
     ActionType.PREVIOUS_BROWSER_TAB: "Previous browser tab",
+    ActionType.REFRESH_FEED: "Refresh",
+    ActionType.TOGGLE_SPEED: "Speed 1x / 1.5x",
+    ActionType.TOGGLE_AUTO_SCROLL: "Auto Scroll on / off",
 }
 
 SHORTS_ACTIONS = frozenset(
@@ -61,12 +70,16 @@ SHORTS_ACTIONS = frozenset(
         ActionType.PREVIOUS_SHORT,
         ActionType.LIKE_SHORT,
         ActionType.TOGGLE_PLAYBACK,
+        ActionType.REFRESH_FEED,
+        ActionType.TOGGLE_SPEED,
     }
 )
 """Actions that require a valid YouTube Shorts tab."""
 TAB_ACTIONS = frozenset({ActionType.NEXT_BROWSER_TAB, ActionType.PREVIOUS_BROWSER_TAB})
 """Actions that require the supported browser to be the active application."""
-AVAILABLE_ACTIONS = SHORTS_ACTIONS | TAB_ACTIONS
+APP_ACTIONS = frozenset({ActionType.TOGGLE_AUTO_SCROLL})
+"""Actions the application itself carries out (no browser command); see ``registry``."""
+AVAILABLE_ACTIONS = SHORTS_ACTIONS | TAB_ACTIONS | APP_ACTIONS
 YOUTUBE_ACTIONS = SHORTS_ACTIONS
 
 LEGACY_ACTION_NAMES = {

@@ -49,6 +49,8 @@
   document.addEventListener("play", () => report(false), true);
   document.addEventListener("pause", () => report(false), true);
   document.addEventListener("ratechange", () => report(false), true);
+  // Brief 015.2: a completed play-through (counted on "seeking") is reported at once.
+  document.addEventListener("seeked", () => report(false), true);
   setInterval(() => report(false), 1000);
   window.addEventListener("resize", () => report(false));
   // Shorts navigation is a single-page transition: report the new Short as soon as the URL

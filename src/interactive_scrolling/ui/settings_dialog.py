@@ -159,6 +159,9 @@ ACTION_ORDER = (
     ActionType.TOGGLE_PLAYBACK,
     ActionType.NEXT_BROWSER_TAB,
     ActionType.PREVIOUS_BROWSER_TAB,
+    ActionType.REFRESH_FEED,
+    ActionType.TOGGLE_SPEED,
+    ActionType.TOGGLE_AUTO_SCROLL,
 )
 assert set(ACTION_ORDER) == set(AVAILABLE_ACTIONS)
 PRESETS = (

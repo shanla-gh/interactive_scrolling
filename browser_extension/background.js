@@ -32,7 +32,7 @@
 
 const DEFAULT_PORT = 47815;
 const PROTOCOL = 4;
-const SHORTS_ACTIONS = new Set(["next_short", "previous_short", "like_short", "toggle_playback", "set_playback_rate"]);
+const SHORTS_ACTIONS = new Set(["next_short", "previous_short", "like_short", "toggle_playback", "set_playback_rate", "refresh_feed"]);
 // Brief 015: the speeds YouTube's own player offers; anything else is refused here too.
 const PLAYBACK_RATES = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
 const TAB_ACTIONS = new Set(["next_browser_tab", "previous_browser_tab"]);
@@ -325,6 +325,26 @@ async function switchTab(action, reply) {
   return reply("failed", "the tab did not become active", counts);
 }
 
+// Brief 015.2: Refresh reloads the Short's tab and succeeds only when the reloaded page reports
+// itself as a ready Short again (a reload does not promise new recommendations).
+async function refreshTab(tab, entry, timeoutMs, reply) {
+  const before = entry.state.video_id;
+  const started = Date.now();
+  try {
+    await chrome.tabs.reload(tab.id);
+  } catch (error) {
+    return reply("failed", `the tab could not be reloaded (${String(error).slice(0, 60)})`);
+  }
+  while (Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const now = tabStates.get(tab.id);
+    if (now && now.ts > started && now.state.is_shorts && now.state.video_ready) {
+      return reply("succeeded", "", { video_id_before: before || null, video_id_after: now.state.video_id || null });
+    }
+  }
+  return reply("unknown", "the page did not report back in time after reloading");
+}
+
 async function executeCommand(message) {
   const { id, action, video_id: videoId, timeout_ms: timeoutMs } = message;
   const reply = (outcome, reason, extra) =>
@@ -354,6 +374,7 @@ async function executeCommand(message) {
     return reply("rejected", "the active Short changed before the action");
   }
   const timeout = Math.max(200, Math.min(Number(timeoutMs) || 2500, 5000));
+  if (action === "refresh_feed") return refreshTab(tab, entry, Math.max(1000, Math.min(Number(timeoutMs) || 10000, 15000)), reply);
   try {
     const response = await chrome.tabs.sendMessage(tab.id, {
       kind: "command",

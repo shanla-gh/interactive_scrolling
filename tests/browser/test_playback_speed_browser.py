@@ -6,6 +6,7 @@ window tests made it (and them) depend on the order of the tests.
 
 from __future__ import annotations
 
+import time
 import uuid
 
 import pytest
@@ -35,3 +36,46 @@ def test_playback_speed_is_set_and_read_back(stack) -> None:  # noqa: F811
         controller.set_playback_rate(3.0, uuid.uuid4().hex)
     back = controller.set_playback_rate(1.0, uuid.uuid4().hex)
     assert back.status is ActionStatus.SUCCEEDED and back.detail == "1x"
+
+
+def test_each_play_through_of_a_looping_short_is_counted(stack) -> None:  # noqa: F811
+    """Brief 015.2 (Auto Scroll): Shorts loop instead of ending; the page counts a wrap from
+    the last second to the start of the same Short (the fixture's file loops every 2 s)."""
+    from interactive_scrolling.actions.types import ActionType
+
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1&media=file")
+    assert wait_until(lambda: controller.status().loops >= 2, timeout_s=10), controller.status()
+    status = controller.status()
+    assert status.duration == 2.0 and status.ad is False
+    paused = controller.execute(ActionType.TOGGLE_PLAYBACK, uuid.uuid4().hex, 2.0)
+    assert paused.detail == "paused"
+    loops = controller.status().loops
+    time.sleep(3)
+    assert controller.status().loops == loops  # a paused Short does not finish
+    controller.execute(ActionType.TOGGLE_PLAYBACK, uuid.uuid4().hex, 2.0)
+
+
+def test_refresh_reloads_the_page_and_confirms_the_short_again(stack) -> None:  # noqa: F811
+    from interactive_scrolling.actions.types import ActionType
+
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1&media=file")
+    page.eval("window.__marker = 42")
+    result = controller.execute(ActionType.REFRESH_FEED, uuid.uuid4().hex, 12.0)
+    assert result.status is ActionStatus.SUCCEEDED, result
+    assert page.eval("window.__marker === undefined")  # the page really reloaded
+    assert wait_until(lambda: controller.status().ready, timeout_s=5)
+
+
+def test_speed_toggle_switches_between_normal_and_one_and_a_half(stack) -> None:  # noqa: F811
+    from interactive_scrolling.actions.types import ActionType
+
+    _, _, controller, page = stack
+    open_short(page, controller, "?signed_in=1&media=file")
+    page.wait_for("document.querySelector('#shorts-player video').readyState >= 2")
+    first = controller.execute(ActionType.TOGGLE_SPEED, uuid.uuid4().hex, 3.0)
+    assert first.status is ActionStatus.SUCCEEDED and first.detail == "1.5x", first
+    assert wait_until(lambda: controller.status().rate == 1.5)
+    second = controller.execute(ActionType.TOGGLE_SPEED, uuid.uuid4().hex, 3.0)
+    assert second.detail == "1x"

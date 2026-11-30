@@ -24,7 +24,9 @@ from datetime import datetime
 from pathlib import Path
 
 from interactive_scrolling import __version__
+from interactive_scrolling.actions.auto_scroll import AutoScroll
 from interactive_scrolling.actions.dispatcher import ActionDispatcher
+from interactive_scrolling.actions.registry import SPECS, ActionRouter
 from interactive_scrolling.actions.types import (
     ActionRecord,
     ActionStatus,
@@ -120,6 +122,14 @@ class ControlServices:
         self.recorder = LandmarkRecorder()
         self.calibration = CalibrationCollector()
         self.dispatcher.add_record_listener(self._diagnose_record)
+        # Brief 015.2 (M141): buttons and Auto Scroll go through the action router with the
+        # same controller, safety rules and outcome reporting as gestures.
+        self.router = ActionRouter(self.dispatcher)
+        self.router.add_request_check(self._request_admission)
+        self.auto_scroll = AutoScroll(self.router.request)
+        self.router.register_app_handler(ActionType.TOGGLE_AUTO_SCROLL, self.auto_scroll.toggle)
+        self.router.add_outcome_listener(self.auto_scroll.on_outcome)
+        self.dispatcher.add_mode_listener(self._auto_scroll_mode)
 
     # ------------------------------------------------------------------ diagnostics
 
@@ -501,6 +511,19 @@ class ControlServices:
         if self.analytics is not None:
             self.analytics.record(_ACTIVITY_KINDS[event])
 
+    def _request_admission(self, action: ActionType, source: str) -> str | None:
+        """Rules for buttons and Auto Scroll (gestures have the dispatcher's checks)."""
+        if action in SCROLL_NAVIGATION and self.wellbeing.scrolling_paused:
+            return self.wellbeing.pause_reason
+        spec = SPECS.get(action)
+        if self.coop_status().role == "guest" and spec is not None and not spec.shareable:
+            return "your friend's browser plays the feed"
+        return None
+
+    def _auto_scroll_mode(self, previous, mode, reason: str) -> None:  # type: ignore[no-untyped-def]
+        if reason == "emergency disable":
+            self.auto_scroll.emergency_off("emergency stop")
+
     def _wellbeing_admission(self, record: ActionRecord) -> str | None:
         if record.action in SCROLL_NAVIGATION and self.wellbeing.scrolling_paused:
             return self.wellbeing.pause_reason
@@ -616,6 +639,7 @@ class ControlServices:
             self.activity.stop(self.wall_clock())
         self.flush_eyes()
         self.dispatcher.shutdown()
+        self.router.shutdown()
         if self.bridge is not None:
             self.bridge.stop()
         if self.analytics is not None:

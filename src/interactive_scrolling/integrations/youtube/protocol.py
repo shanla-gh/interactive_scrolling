@@ -32,7 +32,14 @@ _JPEG_MAGIC = b"\xff\xd8"
 BROWSERS = frozenset({"chrome", "edge", "chromium"})
 OUTCOMES = frozenset({"succeeded", "no_change", "rejected", "failed", "unknown"})
 SHORTS_COMMANDS = frozenset(
-    {"next_short", "previous_short", "like_short", "toggle_playback", "set_playback_rate"}
+    {
+        "next_short",
+        "previous_short",
+        "like_short",
+        "toggle_playback",
+        "set_playback_rate",
+        "refresh_feed",
+    }
 )
 PLAYBACK_RATES = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 """Brief 015: the speeds YouTube's own player offers; nothing else is ever requested."""
@@ -79,6 +86,12 @@ class ShortsTab:
     """Brief 013: playback position in seconds (Shared Feed)."""
     rate: float | None = None
     """Brief 015: the playback rate the video element really has (read back, not requested)."""
+    duration: float | None = None
+    """Brief 015.2: the Short's duration in seconds."""
+    loops: int = 0
+    """Brief 015.2: completed play-throughs of this Short (Shorts loop instead of ending)."""
+    ad: bool | None = None
+    """Brief 015.2: an advertisement is playing (Auto Scroll never advances past one)."""
     window: tuple[float, float, float, float, float, float, float] | None = None
     """Brief 013: (screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight,
     devicePixelRatio) of the browser window."""
@@ -167,6 +180,16 @@ def _optional_video_id(data: dict[str, Any], key: str) -> str | None:
     return value
 
 
+def _duration(value: Any) -> float | None:
+    if value is None:
+        return None
+    _require(
+        isinstance(value, int | float) and not isinstance(value, bool) and 0 < value <= 24 * 3600,
+        "invalid duration",
+    )
+    return float(value)
+
+
 def _rate(value: Any) -> float | None:
     """A playback rate the page reports (YouTube allows 0.0625-16 on the element)."""
     if value is None:
@@ -246,6 +269,9 @@ def _parse_shorts(shorts: Any) -> ShortsTab:
         video_rect=_rect(shorts.get("video_rect")),
         position=_position(shorts.get("position")),
         rate=_rate(shorts.get("rate")),
+        duration=_duration(shorts.get("duration")),
+        loops=_optional_counter(shorts, "loops") or 0,
+        ad=_optional_bool(shorts, "ad"),
         window=_window(shorts.get("window")),
     )
 

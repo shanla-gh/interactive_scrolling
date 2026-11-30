@@ -187,6 +187,22 @@ def test_real_youtube_shorts_end_to_end() -> None:
             f"rate on the next Short: {page.eval(video_rate)} (reported {controller.status().rate})"
         )
         controller.set_playback_rate(1.0, uuid.uuid4().hex)
+        # Brief 015.2 (Auto Scroll, Refresh): a completed play-through is counted on the real
+        # site, and Refresh reloads the page and confirms the Short again.
+        for _ in range(12):
+            duration = controller.status().duration
+            if duration is not None and duration < 30:
+                break
+            run(ActionType.NEXT_SHORT)
+            time.sleep(1.5)
+        duration = controller.status().duration
+        print(f"observing a Short of {duration} s")
+        assert duration is not None and duration < 30, "no Short under 30 s found"
+        assert wait_until(lambda: controller.status().loops >= 1, timeout_s=duration + 10)
+        print(f"play-through counted: loops={controller.status().loops}")
+        refreshed = controller.execute(ActionType.REFRESH_FEED, uuid.uuid4().hex, 12.0)
+        print(f"refresh_feed: {refreshed.status.value} {refreshed.reason}")
+        assert refreshed.status is ActionStatus.SUCCEEDED
     finally:
         browser.close()
         bridge.stop()

@@ -96,6 +96,34 @@
     };
   }
 
+  // Brief 015.2 (Auto Scroll): a Short does not end - YouTube sets loop=true and the video
+  // seeks back to 0 (measured on youtube.com, Nov 2026: no "ended" event, a seeking/seeked pair
+  // after a position within 0.2 s of the duration). A wrap from the last second to the start of
+  // the same Short counts as one completed play-through.
+  let loopVideo = null;
+  let loopCount = 0;
+  let lastTime = 0;
+  let lastDuration = 0;
+  document.addEventListener("timeupdate", (event) => {
+    const v = event.target;
+    if (!(v instanceof HTMLVideoElement) || v !== activeVideo()) return;
+    lastTime = v.currentTime;
+    lastDuration = v.duration;
+  }, true);
+  document.addEventListener("seeking", (event) => {
+    const v = event.target;
+    if (!(v instanceof HTMLVideoElement) || v !== activeVideo()) return;
+    const id = videoIdFromLocation();
+    if (id !== loopVideo) {
+      loopVideo = id;
+      loopCount = 0;
+    }
+    if (v.loop && Number.isFinite(lastDuration) && lastDuration > 0 && lastTime >= lastDuration - 1.0 && v.currentTime < 1.0) {
+      loopCount += 1;
+    }
+    lastTime = v.currentTime;
+  }, true);
+
   function readState() {
     const id = videoIdFromLocation();
     const video = id ? activeVideo() : null;
@@ -111,6 +139,9 @@
       paused: video ? video.paused : null,
       position: video && Number.isFinite(video.currentTime) ? Math.round(video.currentTime * 10) / 10 : null,
       rate: video && Number.isFinite(video.playbackRate) ? video.playbackRate : null,
+      duration: video && Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration * 100) / 100 : null,
+      loops: id !== null && id === loopVideo ? loopCount : 0,
+      ad: video ? adShowing(video) : null,
       playback_seq: playbackSeq,
       liked: like ? like.getAttribute("aria-pressed") === "true" : null,
       signed_in: id ? signedIn() : null,

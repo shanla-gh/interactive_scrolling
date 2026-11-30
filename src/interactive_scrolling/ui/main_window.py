@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from interactive_scrolling import __version__
-from interactive_scrolling.actions.types import ActionRecord, ActionStatus, ControlMode
+from interactive_scrolling.actions.types import ActionRecord, ActionStatus, ActionType, ControlMode
 from interactive_scrolling.config.settings import AppSettings, CameraSettings, TogetherSettings
 from interactive_scrolling.core.auxiliary import AuxiliaryWorker
 from interactive_scrolling.core.diagnostics import ResourceMonitor
@@ -169,6 +169,9 @@ def broadcast_counters(session_s: float, report) -> str:  # type: ignore[no-unty
 
 class MainWindow(QMainWindow):
     speed_done = Signal(object, float)
+    outcome = Signal(object)
+    """Brief 015.2: an ActionOutcome from the router (any thread -> UI thread)."""
+    auto_scroll_changed = Signal()
     """Brief 015: (ActionResult, requested rate) of a playback-speed change."""
     research_changed = Signal()
     """Brief 015: a research recording started, ticked or stopped."""
@@ -600,6 +603,26 @@ class MainWindow(QMainWindow):
         self._rate_applied_for: str | None = None
         self.speed_done.connect(self._speed_result)
         row.addWidget(self.speed_combo)
+        # Brief 015.2 (M141): Auto Scroll and Refresh, through the action router.
+        self.auto_scroll_button = QPushButton("Auto Scroll")
+        self.auto_scroll_button.setObjectName("flatButton")
+        self.auto_scroll_button.setCheckable(True)
+        self.auto_scroll_button.setAccessibleName("Auto Scroll")
+        self.auto_scroll_button.clicked.connect(
+            lambda on: self.services.auto_scroll.set_enabled(on, "button")
+        )
+        row.addWidget(self.auto_scroll_button)
+        self.refresh_button = QPushButton("Refresh")
+        self.refresh_button.setObjectName("flatButton")
+        self.refresh_button.setAccessibleName("Refresh the Short")
+        self.refresh_button.setToolTip("Reload the Short's page in your browser")
+        self.refresh_button.clicked.connect(self._refresh_clicked)
+        row.addWidget(self.refresh_button)
+        self.services.router.add_outcome_listener(self.outcome.emit)
+        self.services.auto_scroll.add_listener(self.auto_scroll_changed.emit)
+        self.outcome.connect(self._on_outcome)
+        self.auto_scroll_changed.connect(self._show_auto_scroll)
+        self._show_auto_scroll()
         self.focus_button = QPushButton("Focus view")
         self.focus_button.setObjectName("flatButton")
         self.focus_button.setCheckable(True)
@@ -1091,6 +1114,9 @@ class MainWindow(QMainWindow):
         self.control_bar.set_mode(self.services.dispatcher.mode)
 
     def emergency_disable(self) -> None:
+        # Auto Scroll does not depend on the gesture mode, so the stop always reaches it
+        # (Brief 015.2: with gestures off it would otherwise keep advancing).
+        self.services.auto_scroll.emergency_off("emergency stop")
         if self.services.dispatcher.mode is not ControlMode.TRACKING_ONLY:
             self.services.dispatcher.emergency_disable()
         self.control_bar.set_mode(ControlMode.TRACKING_ONLY)
@@ -1662,6 +1688,7 @@ class MainWindow(QMainWindow):
         self.preview.set_status(preview, status is not None and status.connections > 0)
         self._update_preview_capture(status)
         self._follow_speed(status)
+        self._follow_auto_scroll(status)
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
         try:
@@ -1734,6 +1761,46 @@ class MainWindow(QMainWindow):
             log.info("Playback speed %gx (%s).", rate, result.detail or "confirmed")
         else:
             log.warning("Playback speed %gx: %s", rate, result.reason or result.status.value)
+
+    # ------------------------------------------------------------------ Auto Scroll, Refresh
+
+    def _follow_auto_scroll(self, status) -> None:  # type: ignore[no-untyped-def]
+        auto = self.services.auto_scroll
+        auto.set_allowed(self.services.coop_status().role != "guest")
+        feed = getattr(status, "feed", None) if status is not None else None
+        auto.observe(
+            feed[0] if feed else None,
+            getattr(status, "loops", 0) or 0,
+            feed[1] if feed else None,
+            getattr(status, "ad", None),
+        )
+
+    def _show_auto_scroll(self) -> None:
+        auto = self.services.auto_scroll
+        self.auto_scroll_button.blockSignals(True)
+        self.auto_scroll_button.setChecked(auto.enabled)
+        self.auto_scroll_button.blockSignals(False)
+        self.auto_scroll_button.setText("Auto Scroll: on" if auto.enabled else "Auto Scroll")
+        self.auto_scroll_button.setEnabled(auto.allowed)
+        self.auto_scroll_button.setToolTip(auto.message)
+
+    def _refresh_clicked(self) -> None:
+        if self.refresh_button.text() == "Refreshing...":
+            return  # one refresh at a time
+        if self.services.router.request(ActionType.REFRESH_FEED, "button"):
+            self.refresh_button.setText("Refreshing...")
+
+    def _on_outcome(self, outcome) -> None:  # type: ignore[no-untyped-def]
+        if outcome.action is ActionType.REFRESH_FEED and outcome.source == "button":
+            self.refresh_button.setText("Refresh")
+            if outcome.succeeded:
+                log.info("Refreshed the Short's page.")
+            else:
+                log.warning("Refresh: %s", outcome.reason or outcome.status.value)
+        if outcome.action is ActionType.NEXT_SHORT and outcome.source == "auto":
+            log.info("Auto Scroll: %s %s", outcome.status.value, outcome.reason)
+        if outcome.action is ActionType.TOGGLE_AUTO_SCROLL:
+            self._show_auto_scroll()
 
     def _follow_speed(self, status) -> None:  # type: ignore[no-untyped-def]
         """Show the speed YouTube really plays; re-apply the chosen speed once to each new

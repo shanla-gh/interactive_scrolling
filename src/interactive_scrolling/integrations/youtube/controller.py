@@ -105,6 +105,10 @@ class YouTubeStatus:
     """Brief 013: a short salted hash of that Short (heatmap resets); never the video id."""
     rate: float | None = None
     """Brief 015: the playback rate the page reports for that Short (read back)."""
+    loops: int = 0
+    """Brief 015.2: completed play-throughs of that Short (Auto Scroll)."""
+    ad: bool | None = None
+    duration: float | None = None
     """Brief 011: a short hash of the Short shown in the live preview (changes when the browser
     reports another Short). Never the video id itself; not logged or exported."""
 
@@ -295,6 +299,9 @@ class YouTubeShortsController:
             if shorts is not None and shorts.video_id
             else None,
             rate=shorts.rate if shorts is not None else None,
+            loops=shorts.loops if shorts is not None else 0,
+            ad=shorts.ad if shorts is not None else None,
+            duration=shorts.duration if shorts is not None else None,
         )
 
     _salt = os.urandom(8)
@@ -313,6 +320,16 @@ class YouTubeShortsController:
     # ------------------------------------------------------------------ execution
 
     def execute(self, action: ActionType, request_id: str, timeout_s: float) -> ActionResult:
+        if action is ActionType.TOGGLE_SPEED:
+            # Brief 015.2: 1x <-> 1.5x, decided from the rate the page reports.
+            found, reason = self._target_for(action)
+            if found is None or not isinstance(found, _Target):
+                return ActionResult(ActionStatus.REJECTED, reason or "no YouTube Short is active")
+            current = found.shorts.rate
+            if current is None:
+                return ActionResult(ActionStatus.REJECTED, "playback speed unknown")
+            target = 1.0 if abs(current - 1.5) < 0.01 else 1.5
+            return self.set_playback_rate(target, request_id, timeout_s)
         found, reason = self._target_for(action)
         if found is None:
             return ActionResult(ActionStatus.REJECTED, reason)

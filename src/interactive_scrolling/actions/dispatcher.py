@@ -60,6 +60,8 @@ ACTION_TIMEOUT_S = {
     ActionType.TOGGLE_PLAYBACK: 2.0,
     ActionType.NEXT_BROWSER_TAB: 2.0,
     ActionType.PREVIOUS_BROWSER_TAB: 2.0,
+    ActionType.REFRESH_FEED: 12.0,  # a page reload until the Short reports again
+    ActionType.TOGGLE_SPEED: 3.0,
 }
 
 
@@ -84,6 +86,8 @@ class ActionDispatcher:
         self._record_listeners: list[RecordListener] = []
         self._mode_listeners: list[ModeListener] = []
         self._admission: list[AdmissionCheck] = []
+        self._app_handlers: dict[ActionType, Callable[[ActionRecord], ActionResult]] = {}
+        """Brief 015.2: actions the application carries out itself (``registry``)."""
         self._worker = threading.Thread(target=self._run, name="action-dispatcher", daemon=True)
         self._stopped = False
         self._worker.start()
@@ -157,6 +161,15 @@ class ActionDispatcher:
 
     # ------------------------------------------------------------------ submission
 
+    @property
+    def controller(self) -> ActionController | None:
+        return self._controller
+
+    def set_app_handler(
+        self, action: ActionType, handler: Callable[[ActionRecord], ActionResult]
+    ) -> None:
+        self._app_handlers[action] = handler
+
     def set_controller(self, controller: ActionController | None) -> ActionController | None:
         """Replace the controller (co-op guest forwarding); returns the previous one. Pending
         requests are abandoned first so nothing runs against the wrong controller."""
@@ -202,7 +215,7 @@ class ActionDispatcher:
             return self._finish(
                 record, ActionStatus.NOT_EXECUTED, "action not available in this version"
             )
-        if self._controller is None:
+        if self._controller is None and action not in self._app_handlers:
             return self._finish(record, ActionStatus.REJECTED, "browser connection not available")
         for check in list(self._admission):
             try:
@@ -246,7 +259,6 @@ class ActionDispatcher:
 
     def _execute(self, record: ActionRecord, generation: int) -> None:
         controller = self._controller
-        assert controller is not None
         with self._lock:
             current_generation = self._generation
             mode = self._mode
@@ -259,6 +271,19 @@ class ActionDispatcher:
             limit = max(limit, int(QUEUED_MAX_AGE_S * NS_PER_S))
         if age > limit:
             self._finish(record, ActionStatus.REJECTED, f"stale gesture ({age / 1e6:.0f} ms old)")
+            return
+        app = self._app_handlers.get(record.action)
+        if app is not None:
+            # Brief 015.2: an application action (no browser command).
+            dispatched = replace(
+                record, status=ActionStatus.DISPATCHED, dispatched_ns=self._clock()
+            )
+            self._emit(dispatched)
+            result = app(record)
+            self._finish(dispatched, result.status, result.reason, result.detail)
+            return
+        if controller is None:
+            self._finish(record, ActionStatus.REJECTED, "browser connection not available")
             return
         check = controller.check(record.action)
         # A transient state (the Short is changing or loading after the previous action) is
