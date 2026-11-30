@@ -619,6 +619,13 @@ class MainWindow(QMainWindow):
         self.refresh_button.clicked.connect(self._refresh_clicked)
         row.addWidget(self.refresh_button)
         self.services.router.add_outcome_listener(self.outcome.emit)
+        # Brief 015.2 (M143): the user's own memes, GIFs and sounds, on confirmed results only.
+        from interactive_scrolling.effects.custom import EffectStore
+        from interactive_scrolling.ui.effect_player import EffectPlayer
+
+        self.effect_store = EffectStore.load(self._data_folder() / "effects")
+        self.effect_player = EffectPlayer(self.effect_store, self.preview)
+        self.outcome.connect(self.effect_player.on_outcome)
         self.services.auto_scroll.add_listener(self.auto_scroll_changed.emit)
         self.outcome.connect(self._on_outcome)
         self.auto_scroll_changed.connect(self._show_auto_scroll)
@@ -2061,6 +2068,7 @@ class MainWindow(QMainWindow):
         if self.research.active:
             self.stop_research_recording("application closed")
         self.voice.shutdown()
+        self.effect_player.shutdown()
         self.creator.close()
         self.preview_timer.stop()
         for dialog in self._dialogs.values():

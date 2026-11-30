@@ -846,6 +846,11 @@ class SettingsWindow(QDialog):
     def _effects(self, title: str) -> Page:
         page = Page(title)
         w = self.window_
+        from interactive_scrolling.ui.effects_settings import EffectsSection
+
+        layout = page.section("Custom memes, GIFs and sounds")
+        self.custom_effects = EffectsSection(w.effect_store, w.effect_player)
+        layout.addWidget(self.custom_effects)
         layout = page.section("Hand tracking layers (camera image)")
         for name, box in w.overlay_panel.checkboxes.items():
             del name

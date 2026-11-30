@@ -64,8 +64,11 @@ def test_two_people_talk_over_the_session(pair, qtbot, tmp_path, monkeypatch) ->
         qtbot.waitUntil(
             lambda: (vg.status.get("levels") or {}).get("remote", 0) > 0.01, timeout=15_000
         )
-        assert vh.status.get("micActive") is True
-        assert (vh.status.get("levels") or {}).get("local", 0) > 0  # the input meter has a level
+        # The Host's own report arrives every 250 ms: the Guest may hear it first.
+        qtbot.waitUntil(lambda: vh.status.get("micActive") is True, timeout=5000)
+        # The input meter shows a level (after its first 50 ms tick; the Host's microphone
+        # uses noise suppression, which damps the steady test tone, so only "above zero").
+        qtbot.waitUntil(lambda: (vh.status.get("levels") or {}).get("local", 0) > 0, timeout=5000)
         # Brief 015.2: push-to-talk - silence until the button is held.
         vh.push_to_talk(True)
         qtbot.waitUntil(
