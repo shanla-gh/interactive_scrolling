@@ -68,6 +68,15 @@ from interactive_scrolling.vision.landmarks import Handedness
 
 log = logging.getLogger(__name__)
 
+
+def _serve_quietly(server) -> None:  # type: ignore[no-untyped-def]
+    """``serve_forever`` that ends quietly on an intentional stop. On Windows, shutting down
+    closes the listening socket; if that happens while ``select()`` waits on it, websockets
+    raises WinError 10038 outside its own guard (the browser bridge handles it the same way)."""
+    with contextlib.suppress(OSError, ValueError):
+        server.serve_forever()
+
+
 DEFAULT_PORT = 47816
 HANDSHAKE_TIMEOUT_S = 5.0
 MAX_FAILED_AUTH = 5
@@ -252,6 +261,23 @@ WATCH_OPS = frozenset({"add", "remove", "move", "select", "state", "control", "p
 ``watch.queue`` and the Watch controller."""
 
 
+CHAT_MAX_PER_S = 3
+CHAT_MAX_CHARS = 300
+
+
+def _chat_check(data: dict[str, Any], times: deque[float], now: float) -> dict[str, Any]:
+    """Brief 015.2 (M146): plain text only, short, no control characters; never stored."""
+    if len(times) == times.maxlen and now - times[0] < 1.0:
+        raise p.CoopProtocolError("too many chat messages")
+    times.append(now)
+    text = data.get("text")
+    if not isinstance(text, str) or not 0 < len(text) <= CHAT_MAX_CHARS:
+        raise p.CoopProtocolError("bad chat message")
+    if any(ord(c) < 32 or 0x7F <= ord(c) < 0xA0 for c in text):
+        raise p.CoopProtocolError("control characters in a chat message")
+    return {"text": text}
+
+
 def _watch_check(data: dict[str, Any], times: deque[float], now: float) -> dict[str, Any]:
     if len(times) == times.maxlen and now - times[0] < 1.0:
         raise p.CoopProtocolError("too many watch messages")
@@ -326,6 +352,8 @@ class CoopHost:
         self.on_watch: Callable[[dict[str, Any]], None] | None = None
         """Brief 015.2: a Watch Studio message from the approved Guest (network thread)."""
         self._watch_times: deque[float] = deque(maxlen=WATCH_MAX_PER_S)
+        self.on_chat: Callable[[dict[str, Any]], None] | None = None
+        self._chat_times: deque[float] = deque(maxlen=CHAT_MAX_PER_S)
         dispatcher.add_admission_check(self.admission)
         dispatcher.add_record_listener(self._on_record)
 
@@ -381,7 +409,7 @@ class CoopHost:
         )
         self.port = self._server.socket.getsockname()[1]
         self._thread = threading.Thread(
-            target=self._server.serve_forever, name="coop-host", daemon=True
+            target=_serve_quietly, args=(self._server,), name="coop-host", daemon=True
         )
         self._thread.start()
         log.info("Co-op session created on port %d", self.port)
@@ -494,6 +522,17 @@ class CoopHost:
         if self.on_voice is not None:
             with contextlib.suppress(Exception):
                 self.on_voice(msg)
+
+    def send_chat(self, text: str) -> bool:
+        """A chat line to the approved Guest."""
+        return self.send_watch_like({"type": "chat", "text": text})
+
+    def send_watch_like(self, payload: dict[str, Any]) -> bool:
+        with self._lock:
+            ok = self._approved and self._guest is not None
+        if ok:
+            self._send(payload)
+        return ok
 
     def send_watch(self, payload: dict[str, Any]) -> bool:
         """A Watch Studio message to the approved Guest."""
@@ -843,6 +882,14 @@ class CoopHost:
             if self.on_watch is not None:
                 with contextlib.suppress(Exception):
                     self.on_watch(msg)
+        elif kind == "chat":
+            with self._lock:
+                approved = self._approved
+            p.require(approved, "chat before approval")
+            msg = _chat_check(data, self._chat_times, self._clock())
+            if self.on_chat is not None:
+                with contextlib.suppress(Exception):
+                    self.on_chat(msg)
         elif kind == "bye":
             self._close_guest("guest left")
         else:
@@ -936,6 +983,8 @@ class CoopGuest:
         self._voice_times: deque[float] = deque(maxlen=VOICE_MAX_PER_S)
         self.on_watch: Callable[[dict[str, Any]], None] | None = None
         self._watch_times: deque[float] = deque(maxlen=WATCH_MAX_PER_S)
+        self.on_chat: Callable[[dict[str, Any]], None] | None = None
+        self._chat_times: deque[float] = deque(maxlen=CHAT_MAX_PER_S)
         self.encrypted: str | None = None
         """Brief 014: the negotiated TLS cipher of the session connection."""
         self.feed: fd.FeedState | None = None
@@ -1220,6 +1269,12 @@ class CoopGuest:
             if self.on_watch is not None:
                 with contextlib.suppress(Exception):
                     self.on_watch(msg)
+        elif kind == "chat":
+            p.require(self.approved, "chat before approval")
+            msg = _chat_check(data, self._chat_times, self._clock())
+            if self.on_chat is not None:
+                with contextlib.suppress(Exception):
+                    self.on_chat(msg)
         elif kind == "shared":
             if data.get("action") in p.SHARED_ACTIONS and data.get("outcome") in p.OUTCOMES:
                 self.last = p.SharedAction(
@@ -1232,6 +1287,16 @@ class CoopGuest:
                 )
         else:
             raise p.CoopProtocolError(f"unexpected message type {kind!r}")
+
+    def send_chat(self, text: str) -> bool:
+        """A chat line to the Host, once approved."""
+        if not (self.connected and self.approved):
+            return False
+        try:
+            self._send({"type": "chat", "text": text})
+            return True
+        except (CoopError, ConnectionClosed, OSError):
+            return False
 
     def send_watch(self, payload: dict[str, Any]) -> bool:
         """A Watch Studio message to the Host, once approved."""

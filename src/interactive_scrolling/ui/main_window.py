@@ -304,6 +304,13 @@ class MainWindow(QMainWindow):
         self.services.on_voice = self.voice.on_session_message
         self.voice_panel = VoicePanel(self.voice)
         self.coop_panel.add_voice(self.voice_panel)
+        # Brief 015.2 (M146): room text chat, in memory for the session only.
+        from interactive_scrolling.ui.chat_panel import ChatController, ChatPanel
+
+        self.chat = ChatController(parent=self)
+        self.services.on_chat = self.chat.on_session_message
+        self.chat_panel = ChatPanel(self.chat)
+        self.coop_panel.add_voice(self.chat_panel)
         self.coop_panel.player_name = user.together.player_name or "Player 1"
         self.coop_panel.host_port = user.together.host_port
         self.coop_panel.renew_requested.connect(self._renew_invitation)
@@ -1939,6 +1946,8 @@ class MainWindow(QMainWindow):
 
     def _follow_watch(self) -> None:
         coop = self.services.coop_status()
+        active = coop.role in ("host", "guest") and coop.approved
+        self.chat.sync_session(active, coop.peer, self.services.chat_send() if active else None)
         name = self.services.user_settings.together.player_name or "Player 1"
         self.watch.sync_session(
             coop.role, coop.approved, name, coop.peer, self.services.watch_send()

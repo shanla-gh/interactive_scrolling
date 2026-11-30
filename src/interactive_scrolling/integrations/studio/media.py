@@ -57,6 +57,15 @@ from interactive_scrolling.integrations.studio import media_tls
 
 log = logging.getLogger(__name__)
 
+
+def _serve_quietly(server) -> None:  # type: ignore[no-untyped-def]
+    """``serve_forever`` that ends quietly on an intentional stop. On Windows, shutting down
+    closes the listening socket; if that happens while ``select()`` waits on it, websockets
+    raises WinError 10038 outside its own guard (the browser bridge handles it the same way)."""
+    with contextlib.suppress(OSError, ValueError):
+        server.serve_forever()
+
+
 MAGIC = b"ISM1"
 KIND_FRAME = 1
 KIND_STATE = 2
@@ -466,7 +475,7 @@ class MediaServer:
         )
         self.port = self._server.socket.getsockname()[1]
         self._thread = threading.Thread(
-            target=self._server.serve_forever, name="studio-media-host", daemon=True
+            target=_serve_quietly, args=(self._server,), name="studio-media-host", daemon=True
         )
         self._thread.start()
         return self.port
