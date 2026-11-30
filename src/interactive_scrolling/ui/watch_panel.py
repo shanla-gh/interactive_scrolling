@@ -1,4 +1,3 @@
-
 """Watch Studio workspace panel (Brief 015.2, M144): queue, playback and the player window.
 
 The video plays in the official YouTube player in its own 16:9 window (WebView2): the app

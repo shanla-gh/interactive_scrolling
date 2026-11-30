@@ -732,16 +732,6 @@ class CoopHost:
                 with contextlib.suppress(Exception):
                     connection.close(CLOSE_WRONG_CODE, "wrong session code")
                 return
-            connection.send(
-                json.dumps(
-                    {
-                        "type": "welcome",
-                        "v": p.PROTOCOL,
-                        "host": self.name,
-                        "mac": p.mac(key, "host", guest_nonce, host_nonce, fp),
-                    }
-                )
-            )
         except (TimeoutError, p.CoopProtocolError, ConnectionClosed) as exc:
             log.warning("Co-op guest refused: %s", exc)
             with contextlib.suppress(Exception):
@@ -766,6 +756,26 @@ class CoopHost:
             self._offset_ms = float(hello["ms"]) - self._clock() * 1000
             if name not in self.participants:
                 self.participants[name] = Participant(name, "guest")
+        # Brief 015.2 (M147): the slot is claimed *before* the welcome, so of several guests
+        # authenticating at the same moment only one is welcomed; the others are told the
+        # session is full instead of first being told they joined.
+        try:
+            connection.send(
+                json.dumps(
+                    {
+                        "type": "welcome",
+                        "v": p.PROTOCOL,
+                        "host": self.name,
+                        "mac": p.mac(key, "host", guest_nonce, host_nonce, fp),
+                    }
+                )
+            )
+        except (ConnectionClosed, OSError):
+            with self._lock:
+                if self._guest is connection:
+                    self._guest = None
+                    self._approved = self._pending = False
+            return
         if returning:
             log.info("Co-op guest %s reconnected (approved earlier in this session)", name)
             self._send({"type": "approval", "approved": True})

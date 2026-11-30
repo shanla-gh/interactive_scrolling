@@ -72,6 +72,41 @@ waiting/connected, join dialog, error) are rendered with two real sessions on lo
 Not verified: two physical computers on a real network (Wi-Fi latency, firewall prompts,
 router client isolation, Tailscale). This is in `docs/milestones/BRIEF_008_VALIDATION.md`.
 
+## Reliability and connectivity (Brief 015.2, M147)
+
+New automated cases (`tests/integration/test_coop_reliability.py`, loopback):
+
+* **Simultaneous joins.** Five guests with the right code connect at the same instant; exactly
+  one is admitted and the four others are told "The session already has a guest". This test
+  found a defect: the Host sent its `welcome` *before* claiming the guest slot, so every racer
+  was first told it had joined and was then closed (1013). The slot is now claimed under the
+  lock before the `welcome` is sent, and released if that send fails. Without the fix the test
+  fails; with it, 3/3 runs pass.
+* **Session end under traffic.** The Host ends the session while the Guest sends Watch and
+  voice messages every 60 ms: the Guest sees the disconnect within 5 s; later sends return
+  `False` and never raise, on both sides.
+* **Revoked shared control.** A Guest's action succeeds, is refused after the Host switches
+  shared control off (the session stays connected and Watch messages still cross), and
+  succeeds again after it is switched back on.
+* Watch Studio messages (`test_coop_watch.py`) wait for approval, have a fixed set of
+  operations and a rate cap, and a full 25-entry queue fits the unchanged 2 KB message limit.
+
+Already covered since Briefs 008-015: wrong, malformed and expired invitations, the
+five-attempt lockout, name in use, other versions, unreachable Hosts, a second guest, Host
+shutdown, dropped connections and reconnects without a new approval, removal without
+reconnection, rate limits, forged and replayed messages, and voice consent and device loss.
+
+**Connectivity (unchanged, stated plainly).** A session is a direct encrypted connection
+from the Guest to the Host's private address. It works on the same local network, or over a
+private VPN both people already use (for example a mesh VPN in 100.64.0.0/10). It does
+**not** work between two home networks over the internet without such a VPN: both computers
+are usually behind NAT, and reaching them would need port forwarding (refused by design:
+public peers are closed before the handshake) or a relay. The app provides no relay,
+matchmaking, accounts or public server, and never changes firewall or router settings; this
+brief adds none (no paid or public infrastructure). Voice uses the same direct path (WebRTC
+host candidates only, no STUN/TURN). Networks with client isolation (some guest Wi-Fi) block
+sessions; the join error then says the Host could not be reached.
+
 ## Duo Wrapped
 
 The Host can export a session card (Doomscroll Together panel, *Duo Wrapped*) with the session duration,
