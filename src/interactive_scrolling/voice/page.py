@@ -119,6 +119,15 @@ window.voice = {
       if (deviceId) audioRequest.deviceId = {exact: deviceId};
       V.stream = await navigator.mediaDevices.getUserMedia({audio: audioRequest, video: false});
       V.track = V.stream.getAudioTracks()[0];
+      // Brief 015.2: a microphone that disappears (unplugged, taken by the system) ends the
+      // track; capture is over and the app is told, never silently resumed.
+      V.track.addEventListener("ended", () => {
+        if (!V.track) return;
+        V.micError = "device removed";
+        if (V.transceiver) V.transceiver.sender.replaceTrack(null);
+        V.track = null; V.stream = null; V.levels.local = 0; V.speaking.local = false;
+        log("mic_lost");
+      });
       V.track.enabled = !V.muted && (!V.ptt || V.pttDown);
       if (V.transceiver) await V.transceiver.sender.replaceTrack(V.track);
       meter("local", V.stream);

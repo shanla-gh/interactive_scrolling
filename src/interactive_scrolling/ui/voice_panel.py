@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QHBoxLayout,
     QLabel,
     QMenu,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QSlider,
     QVBoxLayout,
@@ -71,6 +73,28 @@ class VoicePanel(QWidget):
         row.addWidget(self.devices_button)
         row.addStretch(1)
         root.addLayout(row)
+        row = QHBoxLayout()
+        # Brief 015.2: what the microphone hears (level), push-to-talk, and a way back after a
+        # lost connection.
+        self.level = QProgressBar()
+        self.level.setRange(0, 100)
+        self.level.setTextVisible(False)
+        self.level.setFixedHeight(6)
+        self.level.setAccessibleName("Microphone level")
+        self.ptt_box = QCheckBox("Push-to-talk")
+        self.ptt_box.setToolTip("Your friend hears you only while you hold Hold to talk")
+        self.ptt_box.toggled.connect(controller.push_to_talk)
+        self.talk_button = QPushButton("Hold to talk")
+        self.talk_button.setAccessibleName("Hold to talk")
+        self.talk_button.pressed.connect(lambda: controller.talk(True))
+        self.talk_button.released.connect(lambda: controller.talk(False))
+        self.reconnect_button = QPushButton("Reconnect")
+        self.reconnect_button.clicked.connect(self._reconnect)
+        row.addWidget(self.level, 1)
+        row.addWidget(self.ptt_box)
+        row.addWidget(self.talk_button)
+        row.addWidget(self.reconnect_button)
+        root.addLayout(row)
         self.state = QLabel()
         self.state.setObjectName("dimHint")
         self.state.setWordWrap(True)
@@ -100,6 +124,13 @@ class VoicePanel(QWidget):
             w.setEnabled(c.voice_on)
         st = c.status or {}
         speaking = st.get("speaking") or {}
+        local = ((st.get("levels") or {}).get("local") or 0.0) if c.mic_on else 0.0
+        self.level.setValue(int(min(1.0, local * 4.0) * 100))  # RMS 0.25 fills the bar
+        self.level.setEnabled(c.mic_on)
+        self.ptt_box.setEnabled(c.voice_on)
+        self.talk_button.setVisible(c.ptt)
+        self.talk_button.setEnabled(c.mic_on and not c.muted)
+        self.reconnect_button.setVisible(c.connection_lost)
         parts = []
         if c.voice_on and st.get("connection") == "connected":
             me = "muted" if c.muted else ("speaking" if speaking.get("local") else "quiet")
@@ -112,6 +143,12 @@ class VoicePanel(QWidget):
             parts.append(f"{c.peer}: {friend}")
         text = " · ".join(parts)
         self.state.setText(f"{c.message} {text}".strip())
+
+    def _reconnect(self) -> None:
+        error = self.controller.reconnect()
+        if error:
+            QMessageBox.information(self, "Voice", error)
+        self.refresh()
 
     def _voice_toggled(self, on: bool) -> None:
         error = self.controller.set_voice(on)

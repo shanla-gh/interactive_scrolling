@@ -42,6 +42,7 @@ class VoiceController(QObject):
         self.mic_on = False
         self.muted = False
         self.friend_muted = False
+        self.ptt = False
         self.volume = 1.0
         self.status: dict = {}
         self.devices: list[dict] = []
@@ -131,6 +132,8 @@ class VoiceController(QObject):
             self.process = None
             return "The voice process could not start."
         self.process.volume(self.volume)
+        if self.ptt:
+            self.process.send({"cmd": "ptt", "on": True})
         self.voice_on = True
         self.message = f"Waiting for {self.peer} to turn voice on."
         self._out(self.link.turn_on())
@@ -179,6 +182,28 @@ class VoiceController(QObject):
     def set_speaker(self, device: str) -> None:
         if self.process is not None:
             self.process.speaker(device)
+
+    @property
+    def connection_lost(self) -> bool:
+        return self.voice_on and (self.status or {}).get("connection") in ("failed", "disconnected")
+
+    def reconnect(self) -> str | None:
+        """After a lost connection: leave and rejoin the call (both people stay on). The
+        microphone is not turned back on by itself; consent is asked again with its switch."""
+        if not self.voice_on or self.link is None:
+            return "Voice is off."
+        self.set_voice(False)
+        return self.set_voice(True)
+
+    def push_to_talk(self, on: bool) -> None:
+        self.ptt = on
+        if self.process is not None:
+            self.process.send({"cmd": "ptt", "on": on})
+        self.changed.emit()
+
+    def talk(self, down: bool) -> None:
+        if self.process is not None and self.ptt:
+            self.process.send({"cmd": "talk", "down": down})
 
     def shutdown(self) -> None:
         if self.link is not None and self.voice_on:
@@ -249,10 +274,16 @@ class VoiceController(QObject):
             self._connection = connection
             if connection == "connected":
                 self.message = f"Voice connected with {self.peer}."
-            elif connection == "failed":
-                self.message = "Voice could not connect (the private network may block it)."
+            elif connection in ("failed", "disconnected"):
+                self.message = (
+                    "The voice connection was lost. Use Reconnect, or turn voice off and on."
+                )
         if self.mic_on and not status.get("micActive") and status.get("micError"):
             self.mic_on = False
+            if status.get("micError") == "device removed":
+                self.message = (
+                    "The microphone was disconnected. Choose another one and turn it on again."
+                )
         self.changed.emit()
 
     def _on_mic(self, result: dict) -> None:

@@ -13,6 +13,7 @@ clicked except the cookie consent's "Reject all". Prints and optionally saves a 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import socket
 import sys
@@ -67,13 +68,21 @@ def main() -> int:
     p.add_argument("--json", type=Path)
     args = p.parse_args()
     executable = find_browser(prefer_extension_support=True)
-    browser = Browser(executable, free_port(), extension=False, headless=False, extra_args=("--disable-features=CalculateNativeWinOcclusion",))
+    browser = Browser(
+        executable,
+        free_port(),
+        extension=False,
+        headless=False,
+        extra_args=("--disable-features=CalculateNativeWinOcclusion",),
+    )
     try:
         page = browser.new_tab()
         page.call("Page.navigate", url="https://www.youtube.com/shorts")
         time.sleep(5)
         if "consent." in page.eval("location.host"):
-            page.eval("[...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Reject all').click()")
+            page.eval(
+                "[...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Reject all').click()"
+            )
             time.sleep(5)
         browser.activate(page)
         print("start:", page.eval("location.pathname"), page.eval(INSTALL))
@@ -81,13 +90,23 @@ def main() -> int:
         duration = None
         for _ in range(20):
             time.sleep(2.5)
-            duration = page.eval("(() => { const v = [...document.querySelectorAll('video')].find(v => v.offsetParent !== null); return v ? v.duration : null; })()")
+            duration = page.eval(
+                "(() => { const v = [...document.querySelectorAll('video')].find(v => v.offsetParent !== null); return v ? v.duration : null; })()"
+            )
             if isinstance(duration, int | float) and 5 < duration < 40:
                 break
             for kind in ("keyDown", "keyUp"):
-                page.call("Input.dispatchKeyEvent", type=kind, key="ArrowDown", code="ArrowDown", windowsVirtualKeyCode=40)
+                page.call(
+                    "Input.dispatchKeyEvent",
+                    type=kind,
+                    key="ArrowDown",
+                    code="ArrowDown",
+                    windowsVirtualKeyCode=40,
+                )
         print("observing a Short of", duration, "s at", page.eval("location.pathname"))
-        page.eval("window.__probe && window.__probe.push({t: -1, kind: 'observe_start', path: location.pathname})")
+        page.eval(
+            "window.__probe && window.__probe.push({t: -1, kind: 'observe_start', path: location.pathname})"
+        )
         if isinstance(duration, int | float) and duration < 40:
             args.seconds = max(args.seconds, 2.2 * duration + 5)
         end = time.monotonic() + args.seconds
@@ -98,19 +117,30 @@ def main() -> int:
     finally:
         browser.close()
     positions = [e for e in events if e["kind"] == "pos"]
-    wraps = [
-        (a, b) for a, b in zip(positions, positions[1:], strict=False)
-        if b["pos"] + 1.0 < a["pos"]
-    ]
+    wraps = [(a, b) for a, b in itertools.pairwise(positions) if b["pos"] + 1.0 < a["pos"]]
     summary = {
         "videos": [e for e in events if e["kind"] == "video"],
         "media_events": [e for e in events if e["kind"] not in ("pos", "video")],
-        "position_wraps": [{"t": round(b["t"] / 1000, 2), "from": round(a["pos"], 2), "to": round(b["pos"], 2), "duration": a["duration"]} for a, b in wraps],
+        "position_wraps": [
+            {
+                "t": round(b["t"] / 1000, 2),
+                "from": round(a["pos"], 2),
+                "to": round(b["pos"], 2),
+                "duration": a["duration"],
+            }
+            for a, b in wraps
+        ],
         "samples": len(positions),
         "first_last_positions": [positions[:3], positions[-3:]] if positions else [],
     }
     print(json.dumps({k: v for k, v in summary.items() if k != "media_events"}, indent=1))
-    print("media events:", [(round(e["t"] / 1000, 2), e["kind"], round(e.get("pos") or 0, 2)) for e in summary["media_events"]][:40])
+    print(
+        "media events:",
+        [
+            (round(e["t"] / 1000, 2), e["kind"], round(e.get("pos") or 0, 2))
+            for e in summary["media_events"]
+        ][:40],
+    )
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(summary, indent=1), encoding="utf-8")

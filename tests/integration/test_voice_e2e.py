@@ -65,6 +65,24 @@ def test_two_people_talk_over_the_session(pair, qtbot, tmp_path, monkeypatch) ->
             lambda: (vg.status.get("levels") or {}).get("remote", 0) > 0.01, timeout=15_000
         )
         assert vh.status.get("micActive") is True
+        assert (vh.status.get("levels") or {}).get("local", 0) > 0  # the input meter has a level
+        # Brief 015.2: push-to-talk - silence until the button is held.
+        vh.push_to_talk(True)
+        qtbot.waitUntil(
+            lambda: (vg.status.get("levels") or {}).get("remote", 1) < 0.005, timeout=10_000
+        )
+        vh.talk(True)
+        qtbot.waitUntil(
+            lambda: (vg.status.get("levels") or {}).get("remote", 0) > 0.01, timeout=10_000
+        )
+        vh.talk(False)
+        qtbot.waitUntil(
+            lambda: (vg.status.get("levels") or {}).get("remote", 1) < 0.005, timeout=10_000
+        )
+        vh.push_to_talk(False)
+        qtbot.waitUntil(
+            lambda: (vg.status.get("levels") or {}).get("remote", 0) > 0.01, timeout=10_000
+        )
         # The Guest turns voice off: the Host's microphone stops.
         vg.set_voice(False)
         qtbot.waitUntil(lambda: not vh.status.get("micActive"), timeout=10_000)

@@ -55,6 +55,9 @@ def test_voice_consent_encryption_mute_and_revocation(tmp_path) -> None:  # type
     assert steps["revoke"]["state"] == "ended" and steps["after_revoke_A"]["micActive"] is False
     assert steps["re_enable_without_consent"]["ok"] is False
     assert steps["mic_selected"]["device_matches"] is True
+    # Brief 015.2: a microphone that disappears stops capture and is reported.
+    assert steps["after_device_removed_A"] == {"micActive": False, "micError": "device removed"}
+    assert steps["device_removed_to_silence_s"] is not None
     assert steps["leave_to_friend_closed_s"] is not None
     # Only the microphone was ever asked for, and only granted while consent was on.
     assert {kind for kind, _ in report["permission_decisions"]} == {"Microphone"}

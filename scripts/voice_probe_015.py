@@ -289,6 +289,18 @@ def main() -> int:
                     "requested": outputs[0]["label"],
                     **call("B", "speaker", outputs[0]["id"]),
                 }
+            # 6b. Brief 015.2: the microphone disappears mid-call (the track's "ended" event, as
+            # when a USB microphone is unplugged): capture stops, the app is told, the friend
+            # hears silence.
+            js("A", "V.track && V.track.dispatchEvent(new Event('ended'))")
+            report["steps"]["device_removed_to_silence_s"] = wait(
+                lambda: (status("B").get("levels") or {}).get("remote", 1) < 0.005, 5
+            )
+            report["steps"]["after_device_removed_A"] = {
+                k: status("A").get(k) for k in ("micActive", "micError")
+            }
+            call("A", "enableMic", "", False)  # the user turns it on again (consent still on)
+            wait(lambda: (status("B").get("levels") or {}).get("remote", 0) > 0.01, 5)
             # 7. Consent revoked: capture stops now.
             consent.clear()
             report["steps"]["revoke"] = call("A", "revoke")
