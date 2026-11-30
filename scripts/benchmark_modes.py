@@ -132,6 +132,7 @@ SCENARIOS = {
     # Brief 012: Doomscroll Studio with both cameras shared (loopback friend, synthetic
     # friend picture), with and without gaze.
     "studio_media": {"ui": "developer", "preview": True, "studio": True},
+    "research_recording": {"ui": "developer", "preview": True, "research": True},
     "studio_media_gaze": {
         "ui": "developer",
         "preview": True,
@@ -459,6 +460,15 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
         remote_timer.timeout.connect(remote)
         remote_timer.start()
     studio = start_studio(window, services) if spec.get("studio") else None
+    research_dir = None
+    if spec.get("research"):
+        # Brief 015: the live research recording (raw frames to MJPG) during the replay. The
+        # synthetic camera image is recorded (no person); written to a temporary folder.
+        import tempfile
+
+        research_dir = Path(tempfile.mkdtemp(prefix="bench_research_", dir="E:/is_tmp"))
+        window.research.root = research_dir
+        window.research.start(consent=True, max_minutes=10, camera={"size": [1280, 720], "fps": 30})
     stop_preview = threading.Event()
     if spec.get("preview"):
         jpeg = args.preview_jpeg.read_bytes()
@@ -492,6 +502,13 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
         remote_timer.stop()
     stop_preview.set()
     studio_stats = stop_studio(window, services, studio) if studio is not None else None
+    research_stats = window.research.stop("benchmark end") if research_dir is not None else None
+    if research_stats:
+        print(
+            f"  research recording: {research_stats.get('frames_written')} written, "
+            f"{research_stats.get('frames_dropped')} dropped, {research_stats.get('measured_fps')} fps, "
+            f"{sum(f['bytes'] for f in research_stats['files'].values()) / 2**20:.0f} MB"
+        )
     seg = (window.segmenter.processed - seg0) if window.segmenter else 0
     face = (window.face_worker.processed - face0) if window.face_worker else 0
     metrics = window.pipeline.metrics()
