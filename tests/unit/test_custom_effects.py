@@ -131,3 +131,51 @@ def test_player_plays_once_per_result_respects_cooldown_and_never_blocks_the_mou
     assert player.on_outcome(rejected) == []
     qtbot.waitUntil(lambda: not player.layer.isVisibleTo(host), timeout=effect.duration_ms + 2000)
     player.shutdown()
+
+
+def test_the_first_effect_sound_never_freezes_the_window(tmp_path, qtbot) -> None:  # type: ignore[no-untyped-def]
+    """Brief 015.2: opening the audio device took about 1 s on the UI thread the first time."""
+    import time
+
+    from PySide6.QtCore import QTimer
+    from PySide6.QtMultimedia import QMediaDevices
+    from PySide6.QtWidgets import QWidget
+
+    from interactive_scrolling.effects.custom import CustomEffect
+    from interactive_scrolling.ui.effect_player import EffectPlayer
+
+    if not QMediaDevices.audioOutputs():
+        pytest.skip("no audio output on this computer")
+    store = EffectStore.load(tmp_path / "effects")
+    effect = store.add(
+        CustomEffect(
+            id="s",
+            name="s",
+            trigger="next_short",
+            image=None,
+            sound=store.import_file(wav(tmp_path / "a.wav"), "sound"),
+            enabled=True,
+        )
+    )
+    host = QWidget()
+    qtbot.addWidget(host)
+    player = EffectPlayer(store, host)
+    gaps: list[float] = []
+    last = [time.perf_counter()]
+
+    def tick() -> None:
+        now = time.perf_counter()
+        gaps.append(now - last[0])
+        last[0] = now
+
+    timer = QTimer()
+    timer.timeout.connect(tick)
+    timer.start(10)
+    qtbot.wait(300)
+    gaps.clear()
+    player._play_sound(effect)
+    qtbot.wait(2000)
+    timer.stop()
+    player.shutdown()
+    assert player.sounds_requested == 1
+    assert max(gaps) < 0.3, f"the window froze for {max(gaps) * 1000:.0f} ms"

@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QObject, QSize, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QMovie, QPixmap
 from PySide6.QtWidgets import QLabel, QWidget
 
@@ -31,6 +31,38 @@ class EffectLayer(QLabel):
         self.hide()
 
 
+class _SoundWorker(QObject):
+    """Plays effect sounds in its own thread. Measured (Brief 015.2): the first sound opens
+    the Windows audio device synchronously, about 1 s; on the UI thread that froze the
+    window once per session. Later sounds take about 13 ms."""
+
+    @Slot(str, float)
+    def play(self, path: str, volume: float) -> None:
+        from PySide6.QtMultimedia import QSoundEffect
+
+        old = getattr(self, "sound", None)
+        if old is not None:
+            old.stop()
+        sound = QSoundEffect(self)
+        sound.setSource(QUrl.fromLocalFile(path))
+        sound.setVolume(volume)
+        sound.play()
+        self.sound = sound
+        if old is not None:
+            old.deleteLater()
+
+    @Slot()
+    def stop(self) -> None:
+        sound = getattr(self, "sound", None)
+        if sound is not None:
+            sound.stop()
+
+
+class _SoundBus(QObject):
+    play = Signal(str, float)
+    stop = Signal()
+
+
 class EffectPlayer:
     def __init__(self, store: EffectStore, host: QWidget, clock=time.monotonic) -> None:  # type: ignore[no-untyped-def]
         self.store = store
@@ -44,6 +76,7 @@ class EffectPlayer:
         self._hide = QTimer()
         self._hide.setSingleShot(True)
         self._hide.timeout.connect(self.stop)
+        self.sounds_requested = 0
         self.played: list[str] = []
         """Effect ids played (diagnostics and tests)."""
 
@@ -117,15 +150,20 @@ class EffectPlayer:
         self._hide.start(effect.duration_ms)
 
     def _play_sound(self, effect: CustomEffect) -> None:
-        from PySide6.QtMultimedia import QSoundEffect
-
-        if self._sound is not None:
-            self._sound.stop()
-        sound = QSoundEffect()
-        sound.setSource(QUrl.fromLocalFile(str(Path(self.store.folder) / str(effect.sound))))
-        sound.setVolume(effect.volume)
-        sound.play()
-        self._sound = sound
+        if self._sound is None:
+            thread = QThread()
+            thread.setObjectName("effect-sound")
+            worker = _SoundWorker()
+            worker.moveToThread(thread)
+            bus = _SoundBus()
+            bus.play.connect(worker.play)
+            bus.stop.connect(worker.stop)
+            thread.start()
+            self._sound = (thread, worker, bus)
+        self._sound[2].play.emit(
+            str(Path(self.store.folder) / str(effect.sound)), float(effect.volume)
+        )
+        self.sounds_requested += 1
 
     def stop_image(self) -> None:
         self._hide.stop()
@@ -141,5 +179,9 @@ class EffectPlayer:
     def shutdown(self) -> None:
         self.stop()
         if self._sound is not None:
-            self._sound.stop()
+            thread, worker, bus = self._sound
+            bus.stop.emit()
+            thread.quit()
+            thread.wait(2000)
+            worker.deleteLater()
             self._sound = None
