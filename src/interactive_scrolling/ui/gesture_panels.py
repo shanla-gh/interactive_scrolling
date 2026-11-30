@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QProgressBar,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QWidget,
@@ -88,20 +87,9 @@ class GesturePanel(Card):
         self.hint = self.add_row("Hint")
         for label in (self.rejection, self.action, self.last, self.hint):
             label.setWordWrap(True)
-        practice = QPushButton("Practice and calibrate...")
-        practice.setToolTip("Learn the gestures with live feedback; no browser actions.")
-        practice.clicked.connect(self.practice_requested)
-        self.add_widget(practice)
-        button = QPushButton("Gesture settings...")
-        button.clicked.connect(self.settings_requested)
-        self.add_widget(button)
-        diagnostics = QPushButton("Copy diagnostics")
-        diagnostics.setToolTip(
-            "Copy recent recognition decisions and browser results (no images, no page "
-            "addresses) to the clipboard and save them as a file."
-        )
-        diagnostics.clicked.connect(self.diagnostics_requested)
-        self.add_widget(diagnostics)
+        # Brief 015 (CP 134.7): this panel lives in Diagnostics, which only observes. Practice,
+        # gesture settings and copying are reached from the window's Open row, Settings and
+        # the Diagnostics strip.
         self.show_frame(None, enabled=False)
 
     def show_frame(self, frame: GestureFrame | None, enabled: bool) -> None:

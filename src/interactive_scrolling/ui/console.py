@@ -8,7 +8,7 @@ both states; the gesture safety state is always visible in the strip under the c
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -53,6 +53,7 @@ class DiagnosticsConsole(QFrame):
         performance: list[QWidget],
         connections: list[QWidget],
         expanded: bool = False,
+        tracking: list[QWidget] | None = None,
         camera: list[QWidget] | None = None,
         eyes: list[QWidget] | None = None,
         parent: QWidget | None = None,
@@ -95,21 +96,26 @@ class DiagnosticsConsole(QFrame):
         self.activity_log.setObjectName("activityLog")
         self.activity_log.setReadOnly(True)
         self.activity_log.setMaximumBlockCount(500)
-        activity = QSplitter(Qt.Orientation.Horizontal)
-        activity.setChildrenCollapsible(False)
-        activity.addWidget(history)
-        activity.addWidget(self.activity_log)
-        activity.setSizes([500, 500])
+        # Brief 015 (CP 134.7): three tabs, observation only (no configuration here).
+        # Tracking: what the camera, hand, motion, gaze and recognition do, with the events.
+        tracking_page = QSplitter(Qt.Orientation.Horizontal)
+        tracking_page.setChildrenCollapsible(False)
+        tracking_page.addWidget(history)
+        tracking_page.addWidget(
+            _scroll([recognition, *(tracking or []), *(camera or []), *(eyes or [])])
+        )
+        tracking_page.setSizes([450, 550])
+        # System & Logs: the application log and the browser / session connections.
+        system_page = QSplitter(Qt.Orientation.Horizontal)
+        system_page.setChildrenCollapsible(False)
+        system_page.addWidget(self.activity_log)
+        system_page.addWidget(_scroll(connections))
+        system_page.setSizes([600, 400])
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(activity, "Activity")
-        self.tabs.addTab(_scroll([recognition]), "Recognition")
-        if camera:
-            self.tabs.addTab(_scroll(camera), "Camera")
+        self.tabs.addTab(tracking_page, "Tracking")
         self.tabs.addTab(_scroll(performance, horizontal=True), "Performance")
-        if eyes:
-            self.tabs.addTab(_scroll(eyes), "Eye tracking")
-        self.tabs.addTab(_scroll(connections, horizontal=True), "Browser and Together")
+        self.tabs.addTab(system_page, "System && Logs")
         root.addWidget(self.tabs)
         self.expanded = not expanded
         self.set_expanded(expanded, notify=False)
@@ -136,6 +142,23 @@ class DiagnosticsConsole(QFrame):
             self.expanded_height = height
             if self.expanded:
                 self.setFixedHeight(height)
+
+    def _fit_collapsed(self) -> None:
+        if not self.expanded:
+            height = self.sizeHint().height()
+            if height != self.height():
+                self.setFixedHeight(height)
+
+    def showEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().showEvent(event)
+        self._fit_collapsed()
+
+    def changeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        # Brief 015 review: the collapsed height was fixed before the theme's padding applied,
+        # clipping the strip's text; re-fit after every style or font change (themes, DPI).
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            QTimer.singleShot(0, self._fit_collapsed)
 
     def fit_summary(self) -> None:
         """Show as many summary figures as fit, in order of importance (narrow windows drop

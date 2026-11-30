@@ -831,11 +831,12 @@ class MainWindow(QMainWindow):
             [label for label, _ in labels],
             self.history,
             self.gesture_panel,
-            [self.performance_panel, self.tracking_panel, self.motion_panel],
+            [self.performance_panel],
             [self.connection_details],
             expanded=self.services.user_settings.appearance.console_expanded,
             camera=[self.camera_details],
             eyes=[self.eye_details],
+            tracking=[self.tracking_panel, self.motion_panel],
         )
         self.activity_log = self.console.activity_log
         self.console.copy_requested.connect(self.copy_diagnostics)
