@@ -148,3 +148,77 @@ def test_a_video_file_imports_as_a_research_recording(tmp_path) -> None:  # type
     assert Dataset(out).recordings["I1"]["role"] == "development"
     assert clip.is_file()  # the source is never moved or deleted
     reader.close()
+
+
+@pytest.mark.skipif(FFMPEG is None, reason="ffmpeg not installed")
+def test_rotation_mirroring_and_damaged_files(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Brief 015.2 (CP 148.3): a portrait iPhone video (rotation metadata) arrives upright, a
+    front-camera mirror image can be flipped back, and a damaged file fails cleanly."""
+    import sys
+    from pathlib import Path
+
+    from interactive_scrolling.research.replay import RecordingError, RecordingReader
+
+    base, rotated = tmp_path / "base.mov", tmp_path / "rotated.mov"
+
+    def run(*args: str) -> None:
+        subprocess.run(
+            [FFMPEG, "-hide_banner", "-loglevel", "error", "-y", *args],
+            capture_output=True,
+            timeout=120,
+            check=True,
+        )
+
+    run(
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=640x360:rate=30",
+        "-t",
+        "0.5",
+        "-c:v",
+        "mpeg4",
+        str(base),
+    )
+    run("-display_rotation", "90", "-i", str(base), "-c", "copy", str(rotated))
+    b = next(iter(iter_video(base))).image_rgb.astype(int)
+    r = next(iter(iter_video(rotated))).image_rgb.astype(int)
+    assert r.shape[:2] == (640, 360)  # portrait, as the phone shows it
+    assert np.abs(np.rot90(b, 1) - r).mean() < 1.0
+    damaged = tmp_path / "damaged.mov"
+    damaged.write_bytes(base.read_bytes()[:2000])
+    with pytest.raises(RecordingError):
+        list(iter_video(damaged))
+    script = Path(__file__).resolve().parents[2] / "scripts" / "research_import_015.py"
+    out = tmp_path / "rec"
+    done = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            str(base),
+            "--id",
+            "M1",
+            "--mirrored",
+            "--out",
+            str(out),
+            "--consent",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    reader = RecordingReader(out / "M1")
+    assert reader.meta["camera"]["flipped_on_import"] is True
+    first = reader.frame(reader.written[0]).astype(int)
+    assert np.abs(first[:, ::-1] - b).mean() < 12  # flipped back (MJPG is lossy)
+    reader.close()
+    bad = subprocess.run(
+        [sys.executable, str(script), str(damaged), "--id", "M2", "--out", str(out), "--consent"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert bad.returncode != 0 and not (out / "M2").exists()

@@ -51,6 +51,12 @@ def main() -> int:
     )
     p.add_argument("--out", type=Path, default=ROOT / "research_recordings")
     p.add_argument(
+        "--mirrored",
+        action="store_true",
+        help="the video is a mirror image (iPhone front camera with 'Mirror Front Camera' on): "
+        "flip it back so left and right match the app's unmirrored camera frames",
+    )
+    p.add_argument(
         "--consent",
         action="store_true",
         help="the video shows you; you agree to keep it for research",
@@ -102,7 +108,17 @@ def main() -> int:
         "size": [width, height],
         "fps": nominal,
         "note": "imported offline; capture_ns are the file's presentation times from 0",
+        "flipped_on_import": bool(args.mirrored),
+        "orientation": "rotation metadata applied by the decoder (as the phone displays it)",
     }
+    # A damaged file must fail before anything is created (no half-made recording).
+    from interactive_scrolling.research.replay import RecordingError
+
+    try:
+        next(iter(iter_video(args.video)))
+    except (RecordingError, StopIteration) as exc:
+        print(f"{args.video.name} cannot be read as a video: {exc or 'no frames'}")
+        return 2
     recorder = ResearchRecorder(
         args.out,
         f"{args.protocol or 'video'}: imported video file",
@@ -114,8 +130,15 @@ def main() -> int:
     recorder.event(
         "protocol", id=args.protocol, imported=True, role=args.role, conditions=args.conditions
     )
+
+    def frames():  # type: ignore[no-untyped-def]
+        for f in iter_video(args.video):
+            if args.mirrored:
+                f = type(f)(f.index, f.t_ns, cv2.flip(f.image_rgb, 1), f.source_record)
+            yield f
+
     stream = process_frames(
-        iter_video(args.video),
+        frames(),
         lambda: MediaPipeHandTracker(TrackingSettings(), default_model_path()),
         lambda: GestureEngine(GestureSettings()),
     )
