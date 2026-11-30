@@ -47,10 +47,11 @@ HAND_CHANGE_S = 1.0
 CLIP_PAD_S = 1.5
 REPEAT_N = 3
 """Brief 015.2: this many rejections of one stroke within ``SERIES_S`` is a repeated failure."""
-DUPLICATE_DIFF = 0.1
-"""Mean absolute grey difference (0-255, full resolution) under which a frame repeats the last.
-Measured on the laptop camera (Brief 015.2): driver repeats differ by exactly 0, new frames of
-a still scene by 0.3-1.5 (sensor noise). Downscaling would average the noise away."""
+DUPLICATE_MAX = 2
+"""A frame repeats the last when no grey pixel (0-255, full resolution) differs by more than
+this. Measured on the laptop camera (Brief 015.2): driver repeats differ by exactly 0, while
+new frames of a still scene carry sensor noise across the whole image. A maximum (not a mean)
+also keeps a small moving hand on a still, denoised background from counting as a repeat."""
 MATCH_PAD_S = 0.6
 NS = 1_000_000_000
 MISS_CODES = ("too_short", "pose", "not_armed", "diagonal", "too_long", "too_slow", "tracking_lost")
@@ -288,8 +289,8 @@ def unique_frames(frames) -> dict:  # type: ignore[no-untyped-def]
 
     A camera set to 60 fps may deliver repeated images (the driver duplicates frames when the
     sensor runs slower, for example in low light). ``frames`` yields ``(t_ns, rgb)``; a frame
-    whose grey image differs from the previous one by less than
-    ``DUPLICATE_DIFF`` on average counts as a repeat."""
+    whose grey image differs from the previous one by at most
+    ``DUPLICATE_MAX`` in every pixel counts as a repeat."""
     import cv2
     import numpy as np
 
@@ -298,7 +299,7 @@ def unique_frames(frames) -> dict:  # type: ignore[no-untyped-def]
     first_ns = last_ns = None
     for t_ns, rgb in frames:
         grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.int16)
-        if last is not None and float(np.abs(grey - last).mean()) < DUPLICATE_DIFF:
+        if last is not None and int(np.abs(grey - last).max()) <= DUPLICATE_MAX:
             repeats += 1
         last = grey
         total += 1

@@ -257,9 +257,10 @@ These are the first checks of Brief 016 (guide section "Session 0").
   * unique fps;
   * repeated frames.
 
-  Repeats are frames whose full-resolution grey image differs from the previous one by less
-  than 0.1 on average. Driver repeats differ by exactly 0. New frames of a still scene
-  differ by 0.3–1.5 (sensor noise), which downscaling would hide.
+  A repeat is a frame where no full-resolution grey pixel differs from the previous frame
+  by more than 2. Driver repeats differ by exactly 0. New camera frames carry sensor noise
+  across the whole image. Using a maximum rather than a mean keeps a small moving hand on a
+  still, denoised background from counting as a repeat.
 * **Import**:
   * rotation metadata is applied (exact match with a 90° rotation);
   * `--mirrored` undoes a mirrored front-camera video and records that it did;

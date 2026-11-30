@@ -177,14 +177,15 @@ Order, with breaks:
 
    ```powershell
    .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-01
-   .venv\Scripts\python.exe scripts\research_analyze_015.py research_recordings\D016-01
+   .venv\Scripts\python.exe scripts\research_analyze_015.py research_recordings\D016-01 --unique-frames
    .venv\Scripts\python.exe scripts\research_annotate_015.py research_recordings\D016-01
    ```
 
    Continue only if all of these hold:
 
    * `verify` says `ok`;
-   * the analysis reports about 30 fps;
+   * the analysis reports `"unique_fps"` of at least 25 under `"unique_frames"` (fewer means
+     the camera is repeating frames for lack of light: add light and record the pilot again);
    * in the annotation window your hand and the green skeleton are visible during the
      prompted strokes.
 
