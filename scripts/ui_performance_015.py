@@ -56,13 +56,24 @@ def main() -> int:
 
     report: dict = {"imports_ms": round(imports_ms)}
     t0 = time.perf_counter()
-    window = MainWindow(AppSettings(), camera_factory=camera_factory(), tracker_factory=lambda: ScriptedTracker(), services=offline_services())
+    window = MainWindow(
+        AppSettings(),
+        camera_factory=camera_factory(),
+        tracker_factory=lambda: ScriptedTracker(),
+        services=offline_services(),
+    )
     report["construct_ms"] = round((time.perf_counter() - t0) * 1000)
     window.resize(1366, 768)
     report["first_show_ms"] = round(timed(window.show))
     window.start_camera()
     wait(1500)
-    results: dict[str, list[float]] = {"theme_switch": [], "diagnostics_open": [], "diagnostics_close": [], "resize": [], "settings_search": []}
+    results: dict[str, list[float]] = {
+        "theme_switch": [],
+        "diagnostics_open": [],
+        "diagnostics_close": [],
+        "resize": [],
+        "settings_search": [],
+    }
     frames_before = window.pipeline.metrics().frames_processed
     stalls_before = len(window.stall_monitor.stalls)
     t_ops = time.perf_counter()
@@ -74,16 +85,26 @@ def main() -> int:
         for size in ((1920, 1050), (1024, 700), (1366, 768)):
             results["resize"].append(timed(lambda s=size: window.resize(*s)))
         if i == 0:
-            report["settings_first_open_ms"] = round(timed(lambda: window.settings_window.open_page("camera")))
-        results["settings_search"].append(timed(lambda: window.settings_window.search.setText("camera")))
+            report["settings_first_open_ms"] = round(
+                timed(lambda: window.settings_window.open_page("camera"))
+            )
+        results["settings_search"].append(
+            timed(lambda: window.settings_window.search.setText("camera"))
+        )
         window.settings_window.search.clear()
         wait(100)
     ops_s = time.perf_counter() - t_ops
     for key, values in results.items():
-        report[key] = {"median_ms": round(statistics.median(values), 1), "max_ms": round(max(values), 1), "n": len(values)}
+        report[key] = {
+            "median_ms": round(statistics.median(values), 1),
+            "max_ms": round(max(values), 1),
+            "n": len(values),
+        }
     stalls = list(window.stall_monitor.stalls)[stalls_before:]
     report["ui_stalls_during_ops"] = [s.summary() for s in stalls]
-    report["camera_frames_per_s_during_ops"] = round((window.pipeline.metrics().frames_processed - frames_before) / ops_s, 1)
+    report["camera_frames_per_s_during_ops"] = round(
+        (window.pipeline.metrics().frames_processed - frames_before) / ops_s, 1
+    )
     report["camera_frames_per_s_idle"] = round(window.pipeline.metrics().processing_fps, 1)
     window.close()
     text = json.dumps(report, indent=1)

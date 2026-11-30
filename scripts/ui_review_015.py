@@ -35,7 +35,7 @@ def main() -> int:
     from interactive_scrolling.services import offline_services
     from interactive_scrolling.ui.main_window import MainWindow
 
-    app = QApplication(sys.argv[:1])
+    _app = QApplication(sys.argv[:1])  # must exist for the widgets
 
     def wait(ms: int) -> None:
         loop = QEventLoop()
