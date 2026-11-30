@@ -49,7 +49,7 @@ JPEG_QUALITY = 95
 QUEUE_FRAMES = 90
 """About 3 s at 30 fps: absorbs disk hiccups; beyond that frames are dropped and counted."""
 MIN_FREE_GB = 5.0
-MB_PER_MINUTE_720P = 120.0
+MB_PER_MINUTE_720P = 300.0  # measured: 286 MB/min for real 720p30 webcam frames (b15)
 """Measured: MJPG quality 95 of 1280 x 720 camera content, about 64 KB per frame at 30 fps."""
 FORMAT_VERSION = 1
 

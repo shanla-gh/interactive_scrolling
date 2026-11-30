@@ -11,6 +11,8 @@ such as iPhone bridges): the requested mode, what the driver claims, and what is
   (a driver timestamp, not optical latency);
 * hand-model inference time at the delivered size (processing latency of this computer);
 * process CPU and memory while reading;
+* the storage a research recording of this mode needs (frames JPEG-encoded at the recorder's
+  quality in memory, sizes averaged, images discarded);
 * image indicators: mean brightness, and the noise of a still scene estimated from frame
   differences (a rough exposure / gain indicator).
 
@@ -78,7 +80,7 @@ def measure(
     proc.cpu_percent(None)
     arrivals, samples, uniques, repeats = [], [], 0, 0
     prev = None
-    diffs, brightness, sizes, infer = [], [], set(), []
+    diffs, brightness, sizes, infer, jpeg = [], [], set(), [], []
     end = time.perf_counter() + seconds
     while time.perf_counter() < end:
         ok, frame = cap.read()
@@ -99,6 +101,10 @@ def measure(
                 diffs.append(float(np.abs(small - prev).mean()))
         prev = small
         brightness.append(float(small.mean()))
+        if len(jpeg) < 60 and len(arrivals) % 3 == 0:
+            # Research recordings store MJPG at quality 95: the encoded size of real frames
+            # gives the storage need. Encoded in memory and discarded.
+            jpeg.append(len(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 95])[1]))
         if tracker is not None and len(infer) < 60:
             t0 = time.perf_counter()
             tracker.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), t // 1_000_000)
@@ -136,6 +142,9 @@ def measure(
             "p95": round(sorted(infer)[int(0.95 * (len(infer) - 1))], 1),
         },
         "cpu_percent_of_machine": round(cpu, 2),
+        "research_mb_per_minute": round(statistics.mean(jpeg) * (uniques / dur) * 60 / 2**20)
+        if jpeg and dur
+        else None,
         "rss_mb": round(proc.memory_info().rss / 2**20),
         "brightness_mean": round(statistics.mean(brightness), 1) if brightness else None,
         "frame_diff_mean": round(statistics.median(diffs), 2) if diffs else None,
@@ -175,7 +184,7 @@ def main() -> int:
             r = measure(args.index, args.backend, w, h, float(fps), args.seconds, tracker)
             report["modes"].append(r)
             print(
-                f"{mode:16s} claimed {r.get('claimed')} delivered {r.get('delivered_sizes')} {r.get('delivered_fps')} fps, unique {r.get('unique_fps')} fps, repeats {r.get('repeated_frames')}, interval p95 {r.get('arrival_interval_ms', {}).get('p95')} ms, inference {r.get('inference_ms')}"
+                f"{mode:16s} claimed {r.get('claimed')} delivered {r.get('delivered_sizes')} {r.get('delivered_fps')} fps, unique {r.get('unique_fps')} fps, repeats {r.get('repeated_frames')}, interval p95 {r.get('arrival_interval_ms', {}).get('p95')} ms, inference {r.get('inference_ms')}, research {r.get('research_mb_per_minute')} MB/min"
             )
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
