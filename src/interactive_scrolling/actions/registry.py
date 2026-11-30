@@ -83,20 +83,26 @@ def spec(action: ActionType) -> ActionSpec | None:
 
 def mapping_for(workspace: str, user_mapping: dict, watch_mode: str = "queue") -> dict:
     """The gesture -> action mapping of a workspace. Doomscroll uses the user's mapping; Watch
-    uses the fixed routing of the brief (no recognition change, only another meaning)."""
-    from interactive_scrolling.gestures.types import GestureType as G
+    uses the approved fixed routing (Brief 012 ``studio.permissions`` tables, the single source:
+    no recognition change, only another meaning)."""
+    from interactive_scrolling.integrations.studio.permissions import (
+        QUEUE,
+        SINGLE_VIDEO,
+        WatchAction,
+    )
 
     if workspace != "watch":
         return dict(user_mapping)
-    queue = watch_mode == "queue"
-    return {
-        G.INDEX_SWIPE_UP: ActionType.WATCH_NEXT if queue else ActionType.NONE,
-        G.INDEX_SWIPE_DOWN: ActionType.WATCH_PREVIOUS if queue else ActionType.NONE,
-        G.INDEX_SWIPE_RIGHT: ActionType.WATCH_SEEK_FORWARD,
-        G.INDEX_SWIPE_LEFT: ActionType.WATCH_SEEK_BACK,
-        G.STOP_GESTURE: ActionType.WATCH_TOGGLE_PLAYBACK,
-        G.HALF_HEART: ActionType.NONE,
+    meaning = {
+        WatchAction.NONE: ActionType.NONE,
+        WatchAction.FORWARD_10: ActionType.WATCH_SEEK_FORWARD,
+        WatchAction.BACK_10: ActionType.WATCH_SEEK_BACK,
+        WatchAction.TOGGLE: ActionType.WATCH_TOGGLE_PLAYBACK,
+        WatchAction.NEXT_QUEUED: ActionType.WATCH_NEXT,
+        WatchAction.PREVIOUS: ActionType.WATCH_PREVIOUS,
     }
+    table = QUEUE if watch_mode == "queue" else SINGLE_VIDEO
+    return {gesture: meaning[action] for gesture, action in table.items()}
 
 
 def check_consistency() -> list[str]:

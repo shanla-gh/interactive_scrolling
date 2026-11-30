@@ -19,6 +19,8 @@ import re
 import uuid
 from dataclasses import dataclass, field
 
+from interactive_scrolling.integrations.studio.permissions import Grants, QueueEntry, QueueRules
+
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _URL_ID = re.compile(
     r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})"
@@ -79,13 +81,13 @@ class WatchQueue:
             raise QueueError("the playing video cannot be removed")
         if i < self.current:
             raise QueueError("only pending entries can be removed")
-        if not (by == self.host or entry.added_by == by or self.guest_manage):
+        if not self._rules().can_remove(by, QueueEntry(entry.video, entry.added_by)):
             raise QueueError("only the Host (or the person who added it) can remove this")
         del self.entries[i]
         self._changed()
 
     def move(self, entry_id: str, to: int, by: str) -> None:
-        if not (by == self.host or self.guest_manage):
+        if not self._rules().can_reorder(by):
             raise QueueError("only the Host can reorder the queue")
         i = self._index(entry_id)
         if i <= self.current:
@@ -117,6 +119,10 @@ class WatchQueue:
     @property
     def playing(self) -> Entry | None:
         return self.entries[self.current] if 0 <= self.current < len(self.entries) else None
+
+    def _rules(self) -> QueueRules:
+        """The approved Brief 012 queue permissions (the single source of these rules)."""
+        return QueueRules(self.host, Grants(manage_queue=self.guest_manage))
 
     def _index(self, entry_id: str) -> int:
         for i, e in enumerate(self.entries):
