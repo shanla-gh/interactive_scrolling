@@ -35,23 +35,30 @@ from interactive_scrolling.config.settings import (
     GestureSettings,
 )
 from interactive_scrolling.core.timing import NS_PER_S
+from interactive_scrolling.gestures.cycle import ArbiterOptions, CycleArbiter
 from interactive_scrolling.gestures.pose import PoseLabel, analyze_pose, matches_personal_heart
 from interactive_scrolling.gestures.recognizers import (
     FIST,
     HAND,
     PALM,
     STOP_MAX_DRIFT_PALMS,
+    SWIPE_DIRECTIONS,
     DirectionalSwipeRecognizer,
     HandSample,
     RecognizerOptions,
     StaticPoseRecognizer,
     Step,
+    any_pose,
     fist,
     half_heart,
+    hand_any_shape,
     hand_shape,
+    hand_shape_or_palm,
     open_hand,
     pointing,
+    pointing_or_other,
     stop_pose,
+    swipe_distance,
 )
 from interactive_scrolling.gestures.types import (
     ControlStatus,
@@ -115,6 +122,15 @@ class GestureEngine:
         """Recent frame intervals in ms (about 30 s at 30 fps), for the diagnostics."""
         self.frames_seen = 0
         self.frames_with_control_hand = 0
+        o = self.options
+        self.arbiter = CycleArbiter(
+            ArbiterOptions(
+                enabled=o.arbiter,
+                speed_ratio=o.arbiter_speed_ratio,
+                pause_s=o.arbiter_pause_s,
+                min_amp_fraction=o.arbiter_min_amp,
+            )
+        )
 
     @property
     def settings(self) -> GestureSettings:
@@ -128,7 +144,14 @@ class GestureEngine:
     def _build(self) -> None:
         s = self._settings
         o = self.options
-        self.swipes = DirectionalSwipeRecognizer(s, pose_ok=pointing, pose_fraction=0.6, options=o)
+        finger_pose = {
+            "pointing": pointing,
+            "pointing_or_other": pointing_or_other,
+            "any": any_pose,
+        }[o.finger_pose]
+        self.swipes = DirectionalSwipeRecognizer(
+            s, pose_ok=finger_pose, pose_fraction=0.6, options=o
+        )
         # Brief 005: the same motion engine with the palm centre as reference, activated by a
         # briefly held fist (default on in hybrid/fist style) or open hand (experimental).
         self.fist_swipes = DirectionalSwipeRecognizer(s, pose_ok=fist, options=o, detector=FIST)
@@ -136,7 +159,14 @@ class GestureEngine:
             s, pose_ok=open_hand, options=o, detector=PALM
         )
         self.hand_swipes = DirectionalSwipeRecognizer(
-            s, pose_ok=hand_shape, options=o, detector=HAND
+            s,
+            pose_ok=hand_any_shape
+            if o.hand_any_onset
+            else self._hand_open_palm_ok
+            if o.hand_open_palm
+            else hand_shape,
+            options=o,
+            detector=HAND,
         )
         self.heart = StaticPoseRecognizer(
             GestureType.HALF_HEART,
@@ -251,6 +281,7 @@ class GestureEngine:
         self._control_track = None
         self._labels.clear()
         self._last_seen_ns = None
+        self.arbiter.reset()
         for recognizer in self._all():
             recognizer.reset(rearm=isinstance(recognizer, DirectionalSwipeRecognizer))
 
@@ -419,6 +450,8 @@ class GestureEngine:
             lowest_y=float(observation.landmarks[:, 1].max()),
         )
 
+        self.arbiter.observe(ts, hand.track_id, hand.fingertip.position_px, length)
+
         if hand.track_duration_s < self._settings.min_track_age_s:
             if self.options.static_while_stabilizing:
                 # A held pose proves its own stability through the hold time, so static poses
@@ -439,6 +472,9 @@ class GestureEngine:
                 hand_scale_px=pose.scale_px,
             )
 
+        self._now_ns = ts
+        if self.stop.phase is not GesturePhase.IDLE:
+            self._stop_active_ns = ts
         steps: list[tuple[DirectionalSwipeRecognizer | StaticPoseRecognizer, Step]] = []
         enabled = self._enabled()
         for recognizer in enabled:
@@ -463,6 +499,17 @@ class GestureEngine:
                 if cancelled.rejection is not None:
                     rejection = cancelled.rejection
                 continue
+            if (
+                step.event is not None
+                and event is None
+                and ts >= self._blocked_until_ns
+                and isinstance(recognizer, DirectionalSwipeRecognizer)
+                and step.event.gesture in SWIPE_DIRECTIONS
+            ):
+                allowed, why = self._arbitrate(step.event, recognizer)
+                if not allowed:
+                    rejection = GestureRejection(step.event.gesture, why, ts, RejectCode.RETURN)
+                    continue
             if step.event is not None and event is None and ts >= self._blocked_until_ns:
                 event = step.event
                 source = recognizer
@@ -506,6 +553,31 @@ class GestureEngine:
             hand_scale_px=pose.scale_px,
             motion=self._trace(sample, enabled),
         )
+
+    STOP_RELEASE_S = 1.0
+    """Brief 014 (X1): after the stop pose was held (or being held), an open-palm movement is
+    a release of that pose for this long, never a whole-hand swipe."""
+
+    def _hand_open_palm_ok(self, pose) -> bool:  # type: ignore[no-untyped-def]
+        if not hand_shape_or_palm(pose):
+            return False
+        if pose.is_stop_pose:
+            since = getattr(self, "_now_ns", 0) - getattr(self, "_stop_active_ns", -(10**18))
+            return since > self.STOP_RELEASE_S * NS_PER_S
+        return True
+
+    def _arbitrate(
+        self, event: GestureEvent, recognizer: DirectionalSwipeRecognizer
+    ) -> tuple[bool, str]:
+        """Brief 014: may this swipe be emitted, given the hand's recent movements?"""
+        vx, vy = SWIPE_DIRECTIONS[event.gesture]
+        axis, sign = (0, int(vx)) if vx else (1, int(vy))
+        # The arbiter follows the fingertip, so the finger distance is the reference.
+        distance = swipe_distance(self._settings, event.gesture)
+        allowed, why = self.arbiter.allow(axis, sign, distance, event.timestamp_ns)
+        if allowed:
+            self.arbiter.mark_emitted(axis)
+        return allowed, why
 
     def _trace(self, sample: HandSample, enabled) -> MotionTrace | None:  # type: ignore[no-untyped-def]
         traces = [

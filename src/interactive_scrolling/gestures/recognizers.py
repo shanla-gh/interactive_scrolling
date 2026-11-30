@@ -205,6 +205,27 @@ class RecognizerOptions:
     measured frame rate of the control hand (median of recent frame intervals) is at least this
     (0 = always). At low frame rates speed estimates are coarse and the waits prevent duplicate
     and reversal errors (measured at 15 fps)."""
+    recommit: bool = False
+    """Brief 014 (X5): a stroke whose displacement turns out clearly dominated by another axis
+    is re-committed to that direction (same start) instead of being rejected as diagonal. The
+    direction is otherwise committed at the onset, and a vertical stroke that began with a
+    small sideways movement was lost (about 40 such rejections in the Brief 013 sessions)."""
+    recommit_min_palms: float = 0.4
+    finger_pose: str = "pointing"
+    """Brief 014 (X3): which poses the fingertip detector accepts - ``pointing`` (0.13),
+    ``pointing_or_other`` (also the unclassified shapes fast motion produces) or ``any``."""
+    hand_open_palm: bool = False
+    hand_any_onset: bool = False
+    """Brief 014 (X6): the whole-hand detector also follows strokes that start pointing (the
+    palm path catches a hand or wrist stroke when the finger detector loses the pose)."""
+    """Brief 014 (X1): the whole-hand detector also follows strokes that start with an open
+    palm, unless the stop pose was being held just before (a release, not a swipe)."""
+    arbiter: bool = False
+    """Brief 014: the movement-history arbiter (``gestures/cycle.py``) may hold back a swipe
+    that is the return of a faster movement which was not recognized (phase-lock recovery)."""
+    arbiter_speed_ratio: float = 1.0
+    arbiter_pause_s: float = 0.35
+    arbiter_min_amp: float = 0.5
     partial_return: float = 0.5
     """Brief 013 candidate (E1): an outward stroke that was *rejected* (too short, reversed
     early, pose not held, too slow or too long) after travelling at least this fraction of its
@@ -885,6 +906,21 @@ class DirectionalSwipeRecognizer:
             step_palms = math.dist(self._pos(sample), stroke.last_pos) / scale
         stroke.last_pos = self._pos(sample)
         d = self._displacement(self._pos(sample), stroke.start_pos, scale)
+        if self.options.recommit and not stroke.observed:
+            better = max(SWIPE_DIRECTIONS, key=lambda g: _dot(d, SWIPE_DIRECTIONS[g]))
+            along = _dot(d, SWIPE_DIRECTIONS[better])
+            if (
+                better is not gesture
+                and along >= self.options.recommit_min_palms
+                and along >= 1.5 * abs(_across(d, SWIPE_DIRECTIONS[better]))
+            ):
+                stroke.gesture = gesture = better
+                stroke.direction = direction = SWIPE_DIRECTIONS[better]
+                stroke.is_return = self._is_return(better, ts)
+                stroke.peak_px = max(0.0, _dot(v_user, direction) * scale)
+                stroke.turn = (0.0, stroke.start_pos, stroke.start_ns)
+                v_axis = _dot(v_user, direction)
+                peak = stroke.peak_px / scale
         d_axis = _dot(d, direction)
         d_cross = _across(d, direction)
         if d_axis > stroke.turn[0]:
@@ -1473,6 +1509,25 @@ def fist(pose: HandPose) -> bool:
 
 def open_hand(pose: HandPose) -> bool:
     return pose.label is PoseLabel.OPEN_PALM
+
+
+def pointing_or_other(pose: HandPose) -> bool:
+    return pose.label in (PoseLabel.POINTING, PoseLabel.OTHER)
+
+
+def any_pose(pose: HandPose) -> bool:
+    return pose.label is not PoseLabel.HALF_HEART
+
+
+def hand_shape_or_palm(pose: HandPose) -> bool:
+    """Brief 014 X1: like ``hand_shape`` but an open palm may start a whole-hand stroke (the
+    engine holds such strokes back right after a stop-pose hold)."""
+    return pose.label not in (PoseLabel.POINTING, PoseLabel.HALF_HEART)
+
+
+def hand_any_shape(pose: HandPose) -> bool:
+    """Brief 014 X6: every shape except the half-heart (a static gesture)."""
+    return pose.label is not PoseLabel.HALF_HEART
 
 
 def hand_shape(pose: HandPose) -> bool:

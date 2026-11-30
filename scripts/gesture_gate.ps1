@@ -5,7 +5,14 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $python = ".venv\Scripts\python.exe"
-$recordings = Get-ChildItem recordings\gestures_*.json | ForEach-Object { $_.FullName }
+# The four recordings the frozen baselines were made on. A glob would silently add newer
+# recordings (Brief 014: the two Brief 013 sessions) and compare different datasets.
+$recordings = @(
+    "gestures_20261126_053533.json",
+    "gestures_20261126_054657.json",
+    "gestures_s5_left_20261127_135337.json",
+    "gestures_s5_right_20261127_135040.json"
+) | ForEach-Object { (Resolve-Path (Join-Path "recordings" $_)).Path }
 $base = "docs\benchmarks\baselines\v0.6.0b1"
 $runs = @(
     @{ name = "recorded"; extra = @() },
