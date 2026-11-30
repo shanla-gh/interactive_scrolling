@@ -298,13 +298,22 @@ def test_eye_layer_shortcut_and_settings_agree(qtbot) -> None:
 
 
 def test_every_settings_page_opens(qtbot) -> None:
-    from interactive_scrolling.ui.settings_window import PAGES
+    """Brief 015.2: every section opens inside its category, scrolled into view."""
+    from interactive_scrolling.ui.settings_window import CATEGORIES, CATEGORY_OF, PAGES
 
     window = make_window(qtbot)
-    for key, title in PAGES:
+    titles = {c: t for c, t, _k in CATEGORIES}
+    for key, _title in PAGES:
         window.open_settings(key)
-        assert window.settings_window.current_key == key
-        assert window.settings_window.nav.currentItem().text() == title
+        settings = window.settings_window
+        assert settings.current_key == key
+        assert settings.nav.currentItem().text() == titles[CATEGORY_OF[key]]
+        area = settings.categories[CATEGORY_OF[key]]
+        content = settings.pages[key].content
+        assert area.verticalScrollBar().value() == min(
+            content.y(), area.verticalScrollBar().maximum()
+        )
+    assert settings.nav.count() == 6
 
 
 def test_gesture_page_applies_validated_settings(qtbot) -> None:

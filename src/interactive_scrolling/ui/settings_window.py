@@ -82,7 +82,21 @@ PAGES: tuple[tuple[str, str], ...] = (
     ("together", "Doomscroll Together"),
     ("analytics", "Analytics & Wrapped"),
     ("privacy", "Privacy & system"),
+    ("research", "Research recording"),
 )
+"""Sections (Brief 015.2: each lives inside one of the ``CATEGORIES``). ``open_settings(key)``
+opens a section's category and scrolls to it."""
+
+CATEGORIES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("general_category", "General", ("general", "privacy", "analytics")),
+    ("appearance_category", "Appearance", ("appearance", "effects")),
+    ("camera_category", "Camera & Tracking", ("camera", "eyes")),
+    ("gestures_category", "Gestures & Playback", ("gestures",)),
+    ("together_category", "Together & Audio", ("together",)),
+    ("advanced_category", "Advanced", ("browser", "broadcast", "research")),
+)
+"""Brief 015.2 (CP 150.6): Settings 2.0 - six categories instead of eleven pages."""
+CATEGORY_OF = {key: cat for cat, _t, keys in CATEGORIES for key in keys}
 THEME_OPTIONS = (
     ("black", "Black", "Dark theme"),
     ("gray", "Gray", "Neutral gray theme"),
@@ -171,6 +185,8 @@ class Page(QScrollArea):
         if intro:
             self.body.addWidget(hint(intro))
         self.setWidget(content)
+        self.content = content
+        """The page's content (Brief 015.2: shown inside its category page)."""
         self._end = False
         self.sections: dict[str, tuple[QLabel, QVBoxLayout]] = {}
 
@@ -331,13 +347,36 @@ class SettingsWindow(QDialog):
             "together": self._together,
             "analytics": self._analytics,
             "privacy": self._privacy,
+            "research": self._research,
         }
         for key, title in PAGES:
-            self.nav.addItem(title)
             page = builders[key](title)
             page.finish()
             self.pages[key] = page
-            self.stack.addWidget(page)
+        # Brief 015.2 (CP 150.6): the sections are stacked inside six category pages.
+        self.categories: dict[str, QScrollArea] = {}
+        for cat_key, cat_title, keys in CATEGORIES:
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            area.setFrameShape(QFrame.Shape.NoFrame)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            body = QWidget()
+            column = QVBoxLayout(body)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(0)
+            for key in keys:
+                content = self.pages[key].takeWidget()
+                column.addWidget(content)
+                divider = QFrame()
+                divider.setObjectName("settingsDivider")
+                divider.setFrameShape(QFrame.Shape.HLine)
+                column.addWidget(divider)
+            column.addStretch(1)
+            area.setWidget(body)
+            self.categories[cat_key] = area
+            self.nav.addItem(cat_title)
+            self.stack.addWidget(area)
+        self._current_key = CATEGORIES[0][2][0]
         self.nav.currentRowChanged.connect(self._show_row)
         right = QVBoxLayout()
         right.setContentsMargins(0, 0, 0, 0)
@@ -385,15 +424,25 @@ class SettingsWindow(QDialog):
 
     @property
     def current_key(self) -> str:
-        return PAGES[max(0, self.nav.currentRow())][0]
+        """The section last opened (a key of ``PAGES``)."""
+        return self._current_key
+
+    @property
+    def current_category(self) -> str:
+        return CATEGORIES[max(0, self.nav.currentRow())][0]
 
     def open_page(self, key: str) -> None:
-        keys = [k for k, _ in PAGES]
-        row = keys.index(key) if key in keys else 0
+        """Open a section (or a category) and scroll to it."""
+        if key not in self.pages:
+            key = next((keys[0] for c, _t, keys in CATEGORIES if c == key), "general")
+        row = [c for c, _t, _k in CATEGORIES].index(CATEGORY_OF[key])
         if self.nav.currentRow() != row:
             self.nav.setCurrentRow(row)
         else:
-            self.pages[key].load()
+            for k in CATEGORIES[row][2]:
+                self.pages[k].load()
+        self._current_key = key
+        self._scroll_to(key)
         self.fit_to_screen()
         self.show()
         self.raise_()
@@ -402,8 +451,8 @@ class SettingsWindow(QDialog):
     def _search_changed(self, text: str) -> None:
         from interactive_scrolling.ui.settings_search import build_index, search
 
-        titles = dict(PAGES)
-        self._hits = search(build_index(self.pages, titles), text) if text.strip() else []
+        titles = {c: t for c, t, _k in CATEGORIES}
+        self._hits = search(build_index(self.categories, titles), text) if text.strip() else []
         searching = bool(text.strip())
         self.results.setVisible(searching)
         self.nav.setVisible(not searching)
@@ -420,20 +469,33 @@ class SettingsWindow(QDialog):
         if not 0 <= row < len(self._hits):
             return
         hit = self._hits[row]
-        keys = [k for k, _ in PAGES]
-        self.nav.setCurrentRow(keys.index(hit.page))
-        page = self.pages[hit.page]
-        if hit.widget is not page:
-            reveal(hit.widget, page)
+        self.nav.setCurrentRow([c for c, _t, _k in CATEGORIES].index(hit.page))
+        area = self.categories[hit.page]
+        for key in CATEGORIES[self.nav.currentRow()][2]:
+            if self.pages[key].content.isAncestorOf(hit.widget):
+                self._current_key = key
+        if hit.widget is not area:
+            reveal(hit.widget, area)
 
     def _show_row(self, row: int) -> None:
         self.stack.setCurrentIndex(row)
-        self.pages[PAGES[row][0]].load()
+        keys = CATEGORIES[row][2]
+        for key in keys:
+            self.pages[key].load()
+        self._current_key = keys[0]
+        self.categories[CATEGORIES[row][0]].verticalScrollBar().setValue(0)
+
+    def _scroll_to(self, key: str) -> None:
+        area = self.categories[CATEGORY_OF[key]]
+        content = self.pages[key].content
+        area.widget().layout().activate()
+        area.verticalScrollBar().setValue(content.y())
 
     def refresh(self) -> None:
-        """Re-read the visible page (a shortcut elsewhere changed a setting)."""
+        """Re-read the visible category (a shortcut elsewhere changed a setting)."""
         if self.isVisible():
-            self.pages[self.current_key].load()
+            for key in CATEGORIES[max(0, self.nav.currentRow())][2]:
+                self.pages[key].load()
 
     def fit_to_screen(self) -> None:
         screen = self.screen() or QGuiApplication.primaryScreen()
@@ -1341,12 +1403,12 @@ class SettingsWindow(QDialog):
             hint(
                 "Camera images, hand and face landmarks are processed in memory on this "
                 "computer and never sent anywhere. They are never saved either, unless you "
-                "start a research recording yourself (below). The live preview travels from "
+                "start a research recording yourself (Advanced, Research recording). The live "
+                "preview travels from "
                 "your browser to this app over this computer only. Doomscroll Together sends "
                 "only gesture actions and names, over your private network."
             )
         )
-        self._research_section(page)
         layout = page.section("Your data")
         self.data_folder = hint("", True)
         layout.addWidget(self.data_folder)
@@ -1524,6 +1586,20 @@ class SettingsWindow(QDialog):
         folder = self.window_.research_folder()
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def _research(self, title: str) -> Page:
+        page = Page(
+            title,
+            "For Computer Vision research: records this session's raw camera video with what the "
+            "app recognized. Off unless you start it, with your consent each time.",
+        )
+        self._research_section(page)
+
+        def load() -> None:
+            self.refresh_research()
+
+        page.load = load  # type: ignore[method-assign]
+        return page
 
     def _open_data_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.window_._data_folder())))

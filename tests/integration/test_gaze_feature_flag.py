@@ -51,7 +51,7 @@ def test_development_build_keeps_gaze(qtbot, monkeypatch) -> None:  # type: igno
     window.open_settings("eyes")
     page = window.settings_window.pages["eyes"]
     label, _ = page.sections["Where you look on the screen"]
-    assert label.isVisibleTo(page)
+    assert label.isVisibleTo(page.content)
 
 
 def test_public_build_hides_and_runs_no_gaze(qtbot, no_gaze) -> None:  # type: ignore[no-untyped-def]
@@ -70,9 +70,9 @@ def test_public_build_hides_and_runs_no_gaze(qtbot, no_gaze) -> None:  # type: i
     page = window.settings_window.pages["eyes"]
     for title in ("Where you look on the screen", "On the Short", "Doomscroll Together"):
         label, _ = page.sections[title]
-        assert not label.isVisibleTo(page)
+        assert not label.isVisibleTo(page.content)
     tracking, _ = page.sections["Tracking"]
-    assert tracking.isVisibleTo(page)  # eye analytics and overlay stay
+    assert tracking.isVisibleTo(page.content)  # eye analytics and overlay stay
     # A host never shares or accepts gaze consent in such a build.
     window.services.host_coop("Host", 0, "127.0.0.1")
     try:

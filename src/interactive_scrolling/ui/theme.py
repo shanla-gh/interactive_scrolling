@@ -344,6 +344,9 @@ QListWidget#settingsNav::item:selected {{
 }}
 #settingsPageTitle {{ font-size: 13pt; font-weight: 600; color: {t.text}; }}
 QLineEdit#settingsSearch {{ margin: 8px 6px 2px 6px; }}
+QFrame#settingsDivider {{
+    color: {t.divider}; background: {t.divider}; max-height: 1px; margin: 4px 28px;
+}}
 QListWidget#settingsResults {{
     background-color: {t.surface_alt}; border: none; border-right: 1px solid {t.divider};
     padding: 4px 6px; outline: none;

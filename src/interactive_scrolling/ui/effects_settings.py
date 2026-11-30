@@ -1,4 +1,3 @@
-
 """Settings for custom memes, GIFs and sounds (Brief 015.2, M143)."""
 
 from __future__ import annotations
