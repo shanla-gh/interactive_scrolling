@@ -84,3 +84,53 @@ signing certificate. **Blocked on the Director:**
 **Still not read verbatim:** Developer Policies III.E, III.F, III.G and III.I (the fetch tool
 returns only the first 40 % of that page; the rest came as a summary). They must be read by a
 person before any public release. **The app is not described as compliant.**
+
+---
+
+## Brief 015.2 (M139): identity lifecycle and policy review
+
+**Sources read** (30 November 2026):
+
+* *Required Minimum Functionality* (RMF): read in full.
+* *Developer Policies*: sections III.A–III.D read verbatim. III.E–III.I only as an
+  automatically extracted summary, because the page is longer than the reading tool returns.
+  **The verbatim text of III.E, III.F, III.G and III.I, and the 21 items of III.I, still
+  needs a manual reading.** Nothing here claims compliance with what was not read.
+
+**Identity, end to end:**
+
+| Step | State |
+|---|---|
+| Requirement (RMF, "API Client Identity and Credentials") | the embedded player's requests must carry `Referer: https://<app id>/`. For a Windows app outside the Store, the app id is the `Name` of the package identity. `noreferrer` and Referrer-Policy values that suppress the Referer are not allowed |
+| What happens without it | RMF: "might result in reduced functionality in the YouTube embedded player". This is not a refusal. Today the Shared Feed player has the local page origin as its Referer: the identity is missing, and the player is a development feature |
+| Where the identity comes from | `product.app_identity()`: `product_flags.json` `youtube_app_id`, written by an identity-packaged build, or `INTERACTIVE_SCROLLING_APP_ID`. Validated; never invented |
+| Sending it | the WebView2 player process sets the header on every request to youtube.com and youtube-nocookie.com (`player_host`), the mechanism the RMF names for .NET / WebView2 (`CoreWebView2HttpRequestHeaders.SetHeader`). Verified locally (`verify_player_identity_015.py`): sent when set, absent when not |
+| Getting a real package identity without the Store | a sparse package ("packaging with external location") gives the existing executable a package identity. It must be **signed with a certificate the computer trusts**. A self-signed certificate works only after it is installed into the machine's *Trusted People* store |
+| Free development route | self-signed certificate + sparse package + `Add-AppxPackage -ExternalLocation`. **Not done**: installing a trust certificate into the Director's system is a machine-wide security change the brief does not authorise. Even then it proves only the mechanism, not YouTube's production acceptance |
+| Production route | a certificate from a trusted CA, or a paid signing service (Azure Trusted Signing). Requires a purchase and an account: the Director's decision |
+
+**Exact remaining steps** (when the Director authorises them):
+
+1. Choose the package `Name` (reverse-DNS form, e.g. `com.<owner>.interactivescrolling`)
+   and the publisher.
+2. Install the Windows SDK (for `makeappx` / `signtool`; free).
+3. Development: create a self-signed certificate, trust it on this computer only, build and
+   sign the sparse package, register it with the app's folder as the external location, set
+   `youtube_app_id`, and run the Shared Feed. Expected result: the player's requests carry
+   the identity. Security implication: a certificate the machine trusts for packages; remove
+   it after the test.
+4. Production: sign with the trusted certificate instead, then repeat the same check on a
+   clean computer.
+
+**Policy points applied in this run:**
+
+| Rule (source) | Consequence for the product |
+|---|---|
+| No overlays, frames or other visual elements in front of any part of an embedded player (RMF "Overlays and frames") | effects, previews and controls are placed outside the player area; nothing is drawn over the Shared Feed or Watch player |
+| A viewport of at least 200 × 200 px, large enough for its controls (RMF) | the player windows keep their minimum size (240 × 420) |
+| Autoplay only when more than half the player is visible; never two simultaneously autoplaying players on one screen (RMF "Autoplay and scripted playbacks") | the Shared Feed never plays while minimised (Brief 014). **Dual Feed cannot have two playing embedded players at once** (M145) |
+| Only changes described by the API documentation (RMF "YouTube Player attributes") | the player is driven only through documented IFrame API calls: load, play, pause, seek, `setPlaybackRate` |
+| Actions on YouTube resources clearly initiated by the user (Developer Policies III.C.2, verbatim) | Shared Feed playback follows the Host's own playback; the Guest opens the player themselves. Auto Scroll acts in the user's own browser, switched on explicitly |
+| No interfering with ads (III.I, summary) | Auto Scroll never advances past an advertisement; speed changes are refused during ads; nothing hides or skips ads |
+| No accessing data through non-API technology (III.I, summary); no modifying content (III.C.5) | previous / next previews use no fetched YouTube images or recommendations (M142) |
+| No storing of audiovisual content (III.E.1, summary) | the live preview stays in memory; research recordings contain the camera, never YouTube |
