@@ -17,6 +17,7 @@ Rules (Brief 015, research data):
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -24,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 from interactive_scrolling.config.settings import RESEARCH_MAX_MINUTES
-from interactive_scrolling.research.dataset import Dataset, DatasetError
+from interactive_scrolling.research.dataset import ROLES, Dataset, DatasetError
 from interactive_scrolling.research.recorder import RecorderError, ResearchRecorder, preflight
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ class LiveResearchSession:
         self.actions = 0
         self.last_result: dict | None = None
         self.last_dir: Path | None = None
+        self._role = "development"
 
     # ------------------------------------------------------------------ state
 
@@ -81,9 +83,22 @@ class LiveResearchSession:
         max_minutes: int = DEFAULT_MAX_MINUTES,
         camera: dict | None = None,
         conditions: str = "",
+        role: str = "development",
+        recording_id: str = "",
     ) -> Path:
         if self.active:
             raise RecorderError("A research recording is already running.")
+        if role not in ROLES:
+            raise RecorderError(f"The dataset role must be one of {ROLES}.")
+        recording_id = recording_id.strip()
+        if recording_id and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_\-]{1,39}", recording_id):
+            raise RecorderError("A recording id may use letters, digits, - and _ (2-40).")
+        if role == "holdout" and not recording_id:
+            raise RecorderError(
+                "An independent evaluation (holdout) needs a fresh id, e.g. H016-05."
+            )
+        if recording_id and (self.root / recording_id).exists():
+            raise RecorderError(f"{recording_id} already exists: use a fresh id.")
         if max_minutes not in MAX_MINUTES:
             raise RecorderError(f"The length limit must be one of {MAX_MINUTES} minutes.")
         cam = dict(camera or {})
@@ -100,12 +115,18 @@ class LiveResearchSession:
             "S01: natural session (live application)",
             consent_video=consent,  # raises without consent
             camera=cam,
-            recording_id=f"S01_live_{datetime.now():%Y%m%d_%H%M%S}",
+            recording_id=recording_id or f"S01_live_{datetime.now():%Y%m%d_%H%M%S}",
         )
         path = recorder.start()
         recorder.event(
-            "protocol", id="S01", live=True, conditions=conditions, max_minutes=max_minutes
+            "protocol",
+            id="S01",
+            live=True,
+            role=role,
+            conditions=conditions,
+            max_minutes=max_minutes,
         )
+        self._role = role
         self.markers = self.actions = 0
         self._started = self._clock()
         self._deadline = self._started + max_minutes * 60
@@ -125,7 +146,7 @@ class LiveResearchSession:
         try:
             Dataset(self.root).register(
                 recorder.id,
-                "development",
+                self._role,
                 datetime.now().strftime("%Y%m%d"),
                 {"protocol": "S01", "live": True, "stop_reason": reason},
             )

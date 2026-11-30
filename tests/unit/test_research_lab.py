@@ -346,3 +346,24 @@ def test_blocking_submit_waits_for_the_writer_but_not_for_a_stopped_one(
     t0 = time.perf_counter()
     assert stalled.submit(_frames(1)[0], block=True) is False  # ... and a blocked submit returns
     assert time.perf_counter() - t0 < 2.0
+
+
+def test_live_session_can_be_an_independent_holdout_with_a_fresh_id(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from interactive_scrolling.research.dataset import holdout_of
+
+    now = [0.0]
+    live = _live(tmp_path, monkeypatch, now)
+    with pytest.raises(RecorderError):  # a holdout needs its own id
+        live.start(consent=True, role="holdout")
+    with pytest.raises(RecorderError):
+        live.start(consent=True, role="holdout", recording_id="../escape")
+    with pytest.raises(RecorderError):
+        live.start(consent=True, role="training")
+    path = live.start(consent=True, role="holdout", recording_id="H016-05")
+    assert path.name == "H016-05"
+    live.observe(_frames(1)[0])
+    live.stop("stopped by you")
+    assert Dataset(tmp_path).recordings["H016-05"]["role"] == "holdout"
+    assert holdout_of(path)
+    with pytest.raises(RecorderError):  # never reuse an id
+        live.start(consent=True, role="holdout", recording_id="H016-05")

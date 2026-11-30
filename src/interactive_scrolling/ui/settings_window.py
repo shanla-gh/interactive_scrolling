@@ -1354,6 +1354,20 @@ class SettingsWindow(QDialog):
         self.research_conditions.setPlaceholderText("Optional, e.g. evening, desk lamp, glasses")
         self.research_conditions.setMaxLength(120)
         grid.addRow("Conditions", self.research_conditions)
+        self.research_role = QComboBox()
+        for text, role in (
+            ("Development data", "development"),
+            ("Validation data", "validation"),
+            ("Independent evaluation (holdout)", "holdout"),
+        ):
+            self.research_role.addItem(text, role)
+        self.research_role.currentIndexChanged.connect(lambda _i: self.refresh_research())
+        grid.addRow("Use as", self.research_role)
+        self.research_id = QLineEdit()
+        self.research_id.setPlaceholderText("Optional; required for a holdout, e.g. H016-05")
+        self.research_id.setMaxLength(40)
+        self.research_id.textChanged.connect(lambda _t: self.refresh_research())
+        grid.addRow("Recording id", self.research_id)
         layout.addLayout(grid)
         self.research_consent = QCheckBox(
             "I agree to record raw camera video of myself for this one recording"
@@ -1385,11 +1399,18 @@ class SettingsWindow(QDialog):
             self.research_limit.setCurrentIndex(max(0, index))
         self.research_limit.setEnabled(not active)
         self.research_conditions.setEnabled(not active)
+        self.research_role.setEnabled(not active)
+        self.research_id.setEnabled(not active)
+        needs_id = (
+            self.research_role.currentData() == "holdout" and not self.research_id.text().strip()
+        )
         self.research_consent.setEnabled(not active)
         self.research_button.setText(
             "Stop research recording" if active else "Start research recording"
         )
-        self.research_button.setEnabled(active or self.research_consent.isChecked())
+        self.research_button.setEnabled(
+            active or (self.research_consent.isChecked() and not needs_id)
+        )
         if active:
             r = w.research
             self.research_status.setText(
@@ -1412,8 +1433,13 @@ class SettingsWindow(QDialog):
             w.stop_research_recording("stopped by you")
         else:
             error = w.start_research_recording(
-                self.research_consent.isChecked(), self.research_conditions.text().strip()
+                self.research_consent.isChecked(),
+                self.research_conditions.text().strip(),
+                role=str(self.research_role.currentData()),
+                recording_id=self.research_id.text().strip(),
             )
+            if not error:
+                self.research_id.clear()  # an id is used once
             # Consent covers one recording only: it is asked again next time.
             set_checked(self.research_consent, False)
             if error:

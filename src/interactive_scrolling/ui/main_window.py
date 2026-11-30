@@ -1424,7 +1424,13 @@ class MainWindow(QMainWindow):
         folder = self.services.user_settings.research.folder
         return Path(folder) if folder else self._data_folder() / "research_recordings"
 
-    def start_research_recording(self, consent: bool, conditions: str = "") -> str | None:
+    def start_research_recording(
+        self,
+        consent: bool,
+        conditions: str = "",
+        role: str = "development",
+        recording_id: str = "",
+    ) -> str | None:
         """Start recording this live session for Computer Vision research. Returns an error
         text, or None when recording started."""
         if self._camera_state is not CameraState.RUNNING:
@@ -1446,6 +1452,8 @@ class MainWindow(QMainWindow):
                 max_minutes=self.services.user_settings.research.max_minutes,
                 camera=camera,
                 conditions=conditions,
+                role=role,
+                recording_id=recording_id,
             )
         except (RecorderError, OSError) as exc:
             return str(exc)
