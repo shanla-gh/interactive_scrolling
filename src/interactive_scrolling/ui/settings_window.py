@@ -352,7 +352,30 @@ class SettingsWindow(QDialog):
         close.clicked.connect(self.close)
         bottom.addWidget(close)
         right.addLayout(bottom)
-        root.addWidget(self.nav)
+        # Brief 015 (CP 134.6): search above the pages; results replace the list while searching.
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(0)
+        self.search = QLineEdit()
+        self.search.setObjectName("settingsSearch")
+        self.search.setPlaceholderText("Search settings")
+        self.search.setAccessibleName("Search settings")
+        self.search.setClearButtonEnabled(True)
+        self.search.setFixedWidth(196)
+        self.search.textChanged.connect(self._search_changed)
+        self.search.returnPressed.connect(lambda: self._open_result(0))
+        self.results = QListWidget()
+        self.results.setObjectName("settingsResults")
+        self.results.setFixedWidth(196)
+        self.results.setAccessibleName("Search results")
+        self.results.setVisible(False)
+        self.results.itemActivated.connect(lambda item: self._open_result(self.results.row(item)))
+        self.results.itemClicked.connect(lambda item: self._open_result(self.results.row(item)))
+        self._hits: list = []
+        left.addWidget(self.search)
+        left.addWidget(self.results, 1)
+        left.addWidget(self.nav, 1)
+        root.addLayout(left)
         root.addLayout(right, 1)
         self.nav.setCurrentRow(0)
         self.resize(900, 640)
@@ -374,6 +397,33 @@ class SettingsWindow(QDialog):
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def _search_changed(self, text: str) -> None:
+        from interactive_scrolling.ui.settings_search import build_index, search
+
+        titles = dict(PAGES)
+        self._hits = search(build_index(self.pages, titles), text) if text.strip() else []
+        searching = bool(text.strip())
+        self.results.setVisible(searching)
+        self.nav.setVisible(not searching)
+        self.results.clear()
+        for hit in self._hits:
+            self.results.addItem(f"{hit.text}\n{hit.page_title}")
+        if searching and not self._hits:
+            self.results.addItem("No matching setting")
+            self.results.item(0).setFlags(Qt.ItemFlag.NoItemFlags)
+
+    def _open_result(self, row: int) -> None:
+        from interactive_scrolling.ui.settings_search import reveal
+
+        if not 0 <= row < len(self._hits):
+            return
+        hit = self._hits[row]
+        keys = [k for k, _ in PAGES]
+        self.nav.setCurrentRow(keys.index(hit.page))
+        page = self.pages[hit.page]
+        if hit.widget is not page:
+            reveal(hit.widget, page)
 
     def _show_row(self, row: int) -> None:
         self.stack.setCurrentIndex(row)

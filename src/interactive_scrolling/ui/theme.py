@@ -343,6 +343,14 @@ QListWidget#settingsNav::item:selected {{
     background-color: {t.selected}; color: {t.text}; font-weight: 600;
 }}
 #settingsPageTitle {{ font-size: 13pt; font-weight: 600; color: {t.text}; }}
+QLineEdit#settingsSearch {{ margin: 8px 6px 2px 6px; }}
+QListWidget#settingsResults {{
+    background-color: {t.surface_alt}; border: none; border-right: 1px solid {t.divider};
+    padding: 4px 6px; outline: none;
+}}
+QListWidget#settingsResults::item {{ padding: 6px 8px; border-radius: 5px; color: {t.text}; }}
+QListWidget#settingsResults::item:selected {{ background-color: {t.selected}; }}
+*[searchHit="true"] {{ border: 2px solid {t.focus}; border-radius: 5px; }}
 
 /* console */
 #console {{ background-color: {t.surface_alt}; border-top: 1px solid {t.divider}; }}
