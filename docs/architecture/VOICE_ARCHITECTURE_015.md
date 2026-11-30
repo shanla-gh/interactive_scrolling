@@ -132,3 +132,37 @@ are upper bounds for the stack, not the network.
 | Push-to-talk control | needs a hold-to-talk key design (global hotkeys report no key release) |
 | Remembered devices | WebView2 private mode gives per-session device ids; matching by label is possible later |
 | Internet calls | no STUN / TURN by design; see the connectivity document |
+
+## 5. Brief 015.2 (M140): voice evolution
+
+| Addition | Behaviour | Verification |
+|---|---|---|
+| **Input meter** | The voice panel shows your microphone's level while it is on. | `test_voice_e2e.py` (the local level rises with the generated tone) |
+| **Push-to-talk** | A switch in the voice panel, then a **Hold to talk** button: silence until the button is held. The setting is applied again when voice restarts. | `test_voice_e2e.py`: between two controllers over a real session, the friend hears nothing until the button is held |
+| **Microphone removed mid-call** | The track's `ended` event stops capture at once: the sender is set to nothing, the app reports "device removed", and nothing resumes by itself. | `voice_probe_015.py` (device-removed step: the friend hears silence), `test_voice_webview2.py` |
+| **Lost connection** | A **Reconnect** button appears. It rejoins the call; the microphone is not switched back on by itself. | `test_voice_e2e.py` |
+| **Mute in the strip** (UI 2.0) | While your microphone is on, Mute / Unmute is also available under the Short. Switching the microphone **on** stays in the Together panel, with its confirmation. | `test_accessibility.py`, `main_window._follow_mic_button` |
+| **Effect sounds stay out of the call** | Custom effect sounds play locally through their own audio output. They are never added to the voice track, and YouTube audio is never routed into it. | by construction: the voice page's only track is `getUserMedia`'s microphone |
+
+**Echo, noise and gain.** The browser's own processing (`echoCancellation`,
+`noiseSuppression`, `autoGainControl`) is requested, and the browser confirms it is applied.
+This is Chromium's acoustic echo cancellation, not amplitude gating. Its effect cannot be shown
+on one computer with generated audio: there is no path from a speaker back into a
+microphone. Conversational quality, latency with people and echo in a real room therefore
+remain **unvalidated**, and need the two-computer protocol.
+
+**Consent (unchanged).** Joining a room never opens the microphone. Each person turns voice
+on, then the microphone on, with a confirmation. Capture stops on mute-off, on revocation,
+when the device disappears and when the session ends. Nothing is recorded.
+
+**Combined cost** (`benchmark_combined_0152.py`, physical webcam, 20 s per phase): with two
+voice peers running next to the app, Diagnostics open and an effect twice a second, the app
+processed 30.8 frames per second with a median capture-to-result latency of 12.8 ms. There
+were no dropped frames and no UI stalls. The baseline was 30.7 fps and 12.7 ms.
+
+**Still not done:**
+
+* ducking;
+* remembered devices;
+* internet calls (no STUN / TURN, by design);
+* a two-computer validation.
