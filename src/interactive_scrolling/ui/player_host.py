@@ -28,6 +28,24 @@ import time
 
 from interactive_scrolling.integrations.coop.feed import VIDEO_ID
 
+IDENTITY_HOSTS = ("youtube.com", "youtube-nocookie.com")
+"""Requests that carry the app identity (the embedded player and its API)."""
+
+
+def identity_hosts() -> tuple[str, ...]:
+    import os
+
+    extra = os.environ.get("INTERACTIVE_SCROLLING_IDENTITY_TEST_HOST")  # verification only
+    return (*IDENTITY_HOSTS, extra) if extra else IDENTITY_HOSTS
+
+
+def needs_identity(url: str, hosts: tuple[str, ...]) -> bool:
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in hosts)
+
+
 SYNC_TOLERANCE_S = 0.6
 """Seek when further than this from the Host (Brief 014: 1.5 s left a steady 1.15 s offset,
 because a new video starts at 0 while the Host is already further)."""
@@ -97,6 +115,21 @@ def run(port: int, token: str) -> int:
         with lock:
             state["visible"] = True
         apply()
+
+    from interactive_scrolling.product import app_identity
+
+    identity = app_identity()
+    if identity:
+        referer = f"https://{identity}/"
+        hosts = identity_hosts()
+
+        def on_request(request) -> None:  # type: ignore[no-untyped-def]
+            # YouTube RMF, desktop apps: "set the Referer by adding it as an HTTP Header"
+            # (CoreWebView2HttpRequestHeaders.SetHeader - pywebview applies changed headers).
+            if needs_identity(request.url, hosts):
+                request.headers["Referer"] = referer
+
+        window.events.request_sent += on_request
 
     window.events.minimized += on_minimized
     window.events.restored += on_restored
