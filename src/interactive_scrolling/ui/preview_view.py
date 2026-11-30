@@ -46,6 +46,9 @@ class PreviewView(QWidget):
         """Brief 011: the gaze visualization drawn over the picture (``GazeLayer``)."""
         self.gaze_error = ""
         """Set when drawing the gaze layer failed (the layer is then switched off)."""
+        self.previous_image: QImage | None = None
+        self.next_image: QImage | None = None
+        """Brief 015.2 (M142): frames of the Shorts around the current one (``FeedHistory``)."""
 
     # ------------------------------------------------------------------ state
 
@@ -105,8 +108,35 @@ class PreviewView(QWidget):
 
     # ------------------------------------------------------------------ painting
 
+    STRIP = 0.08
+    """Each preview strip's height as a share of the active Short's height (Brief 015.2)."""
+
+    def set_neighbours(self, previous: QImage | None, following: QImage | None) -> None:
+        if previous is self.previous_image and following is self.next_image:
+            return
+        self.previous_image, self.next_image = previous, following
+        self.update()
+
+    def _strips(self) -> tuple[bool, bool]:
+        live = self.image is not None
+        return live and self.previous_image is not None, live and self.next_image is not None
+
     def frame_rect(self) -> QRectF:
-        """Where the 9:16 picture goes: as large as fits, centred (cinema area, Brief 010)."""
+        """Where the 9:16 picture goes: as large as fits, centred (cinema area, Brief 010);
+        with previous / next strips, the Short leaves room for them above and below."""
+        top, bottom = self._strips()
+        if top or bottom:
+            w, h = self.width(), self.height()
+            share = 1 + self.STRIP * (int(top) + int(bottom))
+            usable = h / share
+            if w / max(1.0, usable) > SHORTS_ASPECT:
+                pw, ph = usable * SHORTS_ASPECT, usable
+            else:
+                pw, ph = float(w), w / SHORTS_ASPECT
+            gap = ph * self.STRIP
+            total = ph + gap * (int(top) + int(bottom))
+            y = (h - total) / 2 + (gap if top else 0)
+            return QRectF((w - pw) / 2, y, pw, ph)
         w, h = self.width(), self.height()
         if w / max(1, h) > SHORTS_ASPECT:
             pw, ph = h * SHORTS_ASPECT, float(h)
@@ -120,6 +150,28 @@ class PreviewView(QWidget):
     def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         with self.section("preview paint"):
             self._paint()
+
+    def _paint_strips(self, painter: QPainter, rect: QRectF) -> None:
+        """The bottom of the previous Short above, the top of the next one below (dimmed)."""
+        top, bottom = self._strips()
+        gap = rect.height() * self.STRIP
+        for show, image, y, part in (
+            (top, self.previous_image, rect.y() - gap, "bottom"),
+            (bottom, self.next_image, rect.bottom() + 4, "top"),
+        ):
+            if not show or image is None or image.isNull():
+                continue
+            strip = QRectF(rect.x(), y, rect.width(), gap - 4)
+            src_h = image.height() * (strip.height() / rect.height())
+            src_y = image.height() - src_h if part == "bottom" else 0.0
+            painter.save()
+            painter.setClipping(False)
+            clip = QPainterPath()
+            clip.addRoundedRect(strip, 8, 8)
+            painter.setClipPath(clip)
+            painter.setOpacity(0.55)
+            painter.drawImage(strip, image, QRectF(0, src_y, image.width(), src_h))
+            painter.restore()
 
     def _paint(self) -> None:
         painter = QPainter(self)
@@ -140,6 +192,7 @@ class PreviewView(QWidget):
                 rect.x() + (rect.width() - dw) / 2, rect.y() + (rect.height() - dh) / 2, dw, dh
             )
             painter.drawImage(target, img)
+            self._paint_strips(painter, rect)
             layer = self.gaze_layer
             if layer is not None and layer.active:
                 try:

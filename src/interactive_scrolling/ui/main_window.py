@@ -1696,6 +1696,7 @@ class MainWindow(QMainWindow):
         self._update_preview_capture(status)
         self._follow_speed(status)
         self._follow_auto_scroll(status)
+        self._follow_neighbours(status)
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
         try:
@@ -1770,6 +1771,30 @@ class MainWindow(QMainWindow):
             log.warning("Playback speed %gx: %s", rate, result.reason or result.status.value)
 
     # ------------------------------------------------------------------ Auto Scroll, Refresh
+
+    def _follow_neighbours(self, status) -> None:  # type: ignore[no-untyped-def]
+        """Brief 015.2 (M142): previous / next previews from frames this computer already
+        showed. A frame is kept only once the same Short was seen on two status refreshes, so
+        the first frames of the next Short are not filed under the previous one."""
+        from interactive_scrolling.integrations.youtube.feed_history import FeedHistory
+
+        history = getattr(self, "_feed_history", None)
+        if history is None:
+            history = self._feed_history = FeedHistory()
+            self._feed_seen = None
+        feed = getattr(status, "feed", None) if status is not None else None
+        video = feed[0] if feed else None
+        image = self.preview.image
+        if image is None:
+            history.clear()
+            self._feed_seen = None
+            self.preview.set_neighbours(None, None)
+            return
+        if video is not None and video == self._feed_seen:
+            history.remember(video, image)
+        self._feed_seen = video
+        history.moved_to(video)
+        self.preview.set_neighbours(history.previous(), history.next())
 
     def _follow_auto_scroll(self, status) -> None:  # type: ignore[no-untyped-def]
         auto = self.services.auto_scroll
