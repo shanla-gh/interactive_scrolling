@@ -121,4 +121,4 @@ negotiated down to 30.
 * no stalls.
 
 **Shared Feed following** (real WebView2 player, scripted Host): median error 170 ms at 1× and
-380 ms at 1.5× (`VIDEO_QUALITY_015.md`, M139 notes).
+380 ms at 1.5× (`SHARED_FEED.md`, Brief 015.2 section).

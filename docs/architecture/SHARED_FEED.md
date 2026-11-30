@@ -185,3 +185,18 @@ with no second seek within 2 s.
 The first version (1.5 s tolerance) left a steady 1.15 s offset (`shared_feed_sync.json`).
 **Not measured:** two computers, a real Host browser as the timeline, advertisements (none
 appeared in these runs), region and age restrictions, reconnect recovery with a real player.
+
+## Brief 015.2 (M139): speed following, measured with the real player
+
+Setup: `scripts/measure_shared_feed_014.py`. A scripted Host timeline, now with a 1.5× phase,
+drives the real WebView2 player on the Guest side over a loopback TLS session. This is one
+computer, not two.
+
+* The Guest's player follows the Host's speed within about 1 s and reports 1.5× back.
+* Position error:
+  * at 1×: median 170 ms; p90 1.84 s, dominated by the moment the video changes;
+  * at 1.5×: median 380 ms; about 330 ms once steady after one correction. That is inside
+    the 0.6 s seek tolerance (fixed delays scale with the speed).
+
+It remains a **development feature** until the application identity exists
+(`PLAYER_IDENTITY_015.md`).
