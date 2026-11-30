@@ -35,24 +35,24 @@ Nothing listed as done here is unverified.
 |---|---|---|
 | M136 Baseline | done | this file |
 | M137 Intermittent browser failure | **fixed at the root** (`41b024d`): implicit Edge sign-in + sync installed AdBlock, whose welcome tab stole the active tab; test browsers now run without sync and with only our extension; teardown guard; 0/10 failures after vs 6/16 before | commit message |
-| M138 Video quality | not started | |
-| M139 Identity and Shared Feed | not started | |
-| M140 Voice evolution | not started | |
+| M138 Video quality | **measured** (`5276fdb`): paused same-frame SSIM vs the browser - 0.14 pipeline 0.90-0.94, auto 0.957-0.980, high 0.977-0.982; a measurement artifact found and removed | VIDEO_QUALITY_015.md |
+| M139 Identity and Shared Feed | identity lifecycle + policy review documented (`5c4cb0e`); identity still needs the Director (certificate); speed following measured with the real player (`2fe188e`) | PLAYER_IDENTITY_015.md |
+| M140 Voice evolution | input meter, push-to-talk, lost microphone, reconnect (`ab00623`); AEC/NS need the two-computer test | voice tests |
 | M141 Action registry, Auto Scroll, Refresh | **implemented and verified** (`fb5ed8f`): registry + router + outcome bus; Refresh, speed toggle, Auto Scroll based on measured Shorts looping; live site: play-through counted, refresh succeeded | test_action_registry, test_auto_scroll_window, browser + live tests |
-| M142 Previews and transitions | not started | |
-| M143 Custom effects | not started | |
+| M142 Previews and transitions | **implemented** (`ae4cf33`): strips from frames already shown, no fetching, no guessed next; no transition animation | test_feed_history |
+| M143 Custom effects | **implemented and tested** (`cfdadaf`) | test_custom_effects |
 | M144 Watch Studio | not started | |
 | M145 Dual Feed | not started | |
 | M146 Room text chat | not started | |
 | M147 Multiplayer reliability | not started | |
 | M148 Research lab verification | not started | |
 | M149 Data collection guide review | not started | |
-| M150 UI 2.0 | not started | |
+| M150 UI 2.0 | in progress: Settings 2.0 six categories (`62e6fce`); previews; control strip | |
 | M151 Integration and packaging | not started | |
 
 ## Latest verified commit
 
-`fb5ed8f` (M141).
+`ae4cf33` (M142).
 
 ## Outstanding problems
 
@@ -60,4 +60,4 @@ Nothing listed as done here is unverified.
 
 ## Next action
 
-M138 video quality: measure the three playback paths before and after.
+M148 research verification (iPhone rotation, corrupted files), M149 guide review, M147 reliability tests, M144 Watch Studio, then UI 2.0 workspace and the delivery documents.
