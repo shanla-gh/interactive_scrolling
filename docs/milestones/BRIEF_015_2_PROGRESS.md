@@ -42,12 +42,12 @@ Nothing listed as done here is unverified.
 | M142 Previews and transitions | **implemented** (`ae4cf33`): strips from frames already shown, no fetching, no guessed next; no transition animation | test_feed_history |
 | M143 Custom effects | **implemented and tested** (`cfdadaf`) | test_custom_effects |
 | M144 Watch Studio | done (dc3af20, 53452d2) | Doomscroll/Watch capsule; shared queue (25 entries, 2 KB limit), Host-authoritative playback, official player in 16:9 WebView2 window; brief's gesture routing via `mapping_for`; queue end stops. Real player: playing in 3.9 s, seek verified. Development feature (no app identity). |
-| M145 Dual Feed | not started | |
-| M146 Room text chat | not started | |
-| M147 Multiplayer reliability | not started | |
-| M148 Research lab verification | in progress | rotation metadata exact (rot90), `--mirrored`, damaged files refused before a folder is made (855e6b2); readiness gate answers pending |
+| M145 Dual Feed | done: redesign recommended, not built (1d9a96f) | DUAL_FEED_015_2.md, Focus and Glance; build after identity + two-computer session |
+| M146 Room text chat | done (e4ffb51) | plain text, 300 chars, 3/s, approved session only, memory only |
+| M147 Multiplayer reliability | done (df85f58) | simultaneous-join race found and fixed; session end under traffic; revocation; COOP.md connectivity |
+| M148 Research lab verification | done (963b954, 2ed93f7) | repeated_failures, --unique-frames, 15.1 unique fps measured, readiness gate in CV_RESEARCH_LAB_015 §11 |
 | M149 Data collection guide review | done (f662e42) | tiers (12 essential 60 min / 12 high value 26 min / 5 optional 10 min), pilot after D016-01, D016-07 other hand, Settings 2.0 paths, iPhone `--mirrored`; new commands run in PowerShell |
-| M150 UI 2.0 | in progress: Settings 2.0 six categories (`62e6fce`); previews; control strip | |
+| M150 UI 2.0 | done (2a87d3b, f35eef0, 8552621) | workspace tabs, icons, responsive rows, 72-render review at 100-200 %, min 806x476, accessibility test, perf |
 | M151 Integration and packaging | not started | |
 
 ## Latest verified commit
@@ -60,4 +60,4 @@ Nothing listed as done here is unverified.
 
 ## Next action
 
-M147 reliability tests, M145 Dual Feed recommendation, M148 readiness gate, M146 chat if time, UI 2.0 remainder (workspace polish, DPI/theme review, design doc), then M151 delivery.
+M151: gate, suites, browser/hardware tests, combined benchmark, version 0.15.2b1, build + self-test, Audit 018, report/validation/status/roadmap/changelog, evidence, push attempt.
