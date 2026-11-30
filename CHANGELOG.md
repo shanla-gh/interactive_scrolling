@@ -4,6 +4,89 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.2b1] - beta (not released; Director validation pending)
+
+Engineering Brief 015.2 (Product & Design Evolution II). **Gesture and gaze recognition are
+unchanged** from 0.15.0b1: no file under `gestures/`, `motion/`, `gaze/`, `vision/`, `core/` or
+`config/` changed, and the regression gate passes in all five configurations.
+
+### Added
+
+- **Action registry and router** (`actions/registry.py`). Every action has one description:
+  its target, whether it can be mapped or shared, and its effect trigger. Gestures, buttons,
+  a friend and Auto Scroll request actions in the same way, and every final result is
+  published once on an outcome bus.
+- **Auto Scroll**: an explicit switch that moves to the next Short after a Short has played
+  through once.
+  - It uses YouTube's measured looping, never a timer.
+  - It never acts during an advertisement.
+  - It turns itself off after two failures and on emergency stop, and never restarts by
+    itself.
+- **Refresh**: reloads the Short's page in your own browser only; a friend cannot trigger it.
+- **Custom effects**: your own image, GIF or WAV sound on confirmed results only.
+  - Files are validated by content and size.
+  - At most one effect plays per result, with a cooldown and a mouse-transparent layer.
+  - Effects are local, and sounds never enter the voice call.
+- **Previous and next previews**: strips of the neighbouring Shorts' last-seen frames, shown
+  only if they were really seen.
+- **Voice**: an input meter, push-to-talk with Hold to talk, immediate stop when the
+  microphone disappears, and a Reconnect button. Mute / Unmute is also in the strip while
+  your microphone is on.
+- **Watch Studio** (development feature: no YouTube app identity yet):
+  - a Doomscroll / Watch workspace switch;
+  - a shared queue, Host-authoritative, using the Brief 012 permissions;
+  - the official player in its own 16:9 window on each computer;
+  - fixed gesture routing (seek ±10 s, open palm play / pause, up / down change the queued
+    video, half-heart disabled);
+  - when the queue ends, playback stops.
+- **Room text chat**: plain text, 300 characters, three lines per second, only in an
+  approved session, in memory only.
+- **Settings 2.0**: six categories with search across all of them.
+- **UI 2.0**:
+  - workspace tabs;
+  - the app's own line icons;
+  - rows that compact instead of cutting words at 175–200 % scaling;
+  - a window minimum of 806 × 476;
+  - a Now playing card in Watch.
+- **Research**:
+  - a `repeated_failures` finding;
+  - `--unique-frames` (repeated camera images in recordings and videos);
+  - `--mirrored` import for front-camera videos;
+  - damaged videos refused before anything is created.
+- **Data collection guide** reviewed:
+  - priority tiers (12 essential recordings, 60 min);
+  - a pilot that must pass before anything else, now checking unique fps;
+  - a new card for the other hand;
+  - Settings 2.0 paths.
+- **Measurement scripts**: `ui_review_0152.py` (72 renders, cut-text check),
+  `benchmark_combined_0152.py` (real webcam, Diagnostics, effects, voice) and
+  `probe_shorts_playback_0152.py`.
+
+### Changed
+
+- Video preview: measured against the browser with paused-frame SSIM (Automatic: median
+  0.972). No new profile was needed.
+- The browser extension is now **0.7.0**: playback-loop and advertisement state in the page
+  reports, and `refresh_feed`. Reload it in edge://extensions.
+- `COOP.md` states the connectivity limits plainly: direct connections on a local network
+  or a private VPN, with no relay and no NAT traversal.
+
+### Fixed
+
+- **Intermittent browser test failures** (open since Brief 015): Edge's implicit sign-in and
+  sync installed an extension whose welcome tab took focus. Test browsers now run with sync
+  off and only the project's extension, and a guard fails a test if the browser opens pages
+  by itself.
+- **Simultaneous joins**: of several guests joining at the same moment, every one was first
+  told it had joined. The slot is now claimed before the welcome.
+- **The first effect sound froze the window for about 1 s**: sounds now play from a worker
+  thread.
+- At 175 % and 200 % scaling, words were cut in the top bar, the strip and Watch.
+- The window minimum had grown wider than a 1920 px screen at 200 %.
+- The "browser not connected" message overflowed the Short frame.
+- The co-op and media host threads could end with WinError 10038 when stopped.
+- The camera share-mode control had no accessible name.
+
 ## [0.15.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 015 (Product & Design Evolution I). **Gesture and gaze recognition are
