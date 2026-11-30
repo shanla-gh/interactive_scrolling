@@ -41,12 +41,12 @@ Nothing listed as done here is unverified.
 | M141 Action registry, Auto Scroll, Refresh | **implemented and verified** (`fb5ed8f`): registry + router + outcome bus; Refresh, speed toggle, Auto Scroll based on measured Shorts looping; live site: play-through counted, refresh succeeded | test_action_registry, test_auto_scroll_window, browser + live tests |
 | M142 Previews and transitions | **implemented** (`ae4cf33`): strips from frames already shown, no fetching, no guessed next; no transition animation | test_feed_history |
 | M143 Custom effects | **implemented and tested** (`cfdadaf`) | test_custom_effects |
-| M144 Watch Studio | not started | |
+| M144 Watch Studio | done (dc3af20, 53452d2) | Doomscroll/Watch capsule; shared queue (25 entries, 2 KB limit), Host-authoritative playback, official player in 16:9 WebView2 window; brief's gesture routing via `mapping_for`; queue end stops. Real player: playing in 3.9 s, seek verified. Development feature (no app identity). |
 | M145 Dual Feed | not started | |
 | M146 Room text chat | not started | |
 | M147 Multiplayer reliability | not started | |
-| M148 Research lab verification | not started | |
-| M149 Data collection guide review | not started | |
+| M148 Research lab verification | in progress | rotation metadata exact (rot90), `--mirrored`, damaged files refused before a folder is made (855e6b2); readiness gate answers pending |
+| M149 Data collection guide review | done (f662e42) | tiers (12 essential 60 min / 12 high value 26 min / 5 optional 10 min), pilot after D016-01, D016-07 other hand, Settings 2.0 paths, iPhone `--mirrored`; new commands run in PowerShell |
 | M150 UI 2.0 | in progress: Settings 2.0 six categories (`62e6fce`); previews; control strip | |
 | M151 Integration and packaging | not started | |
 
@@ -60,4 +60,4 @@ Nothing listed as done here is unverified.
 
 ## Next action
 
-M148 research verification (iPhone rotation, corrupted files), M149 guide review, M147 reliability tests, M144 Watch Studio, then UI 2.0 workspace and the delivery documents.
+M147 reliability tests, M145 Dual Feed recommendation, M148 readiness gate, M146 chat if time, UI 2.0 remainder (workspace polish, DPI/theme review, design doc), then M151 delivery.

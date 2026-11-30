@@ -142,7 +142,12 @@ def compare(ref: np.ndarray, got: np.ndarray, size: tuple[int, int]) -> dict:
     score, dx, dy = best
     a = r[m + dy : r.shape[0] - m + dy, m + dx : r.shape[1] - m + dx]
     b = g[m : g.shape[0] - m, m : g.shape[1] - m]
-    return {"size": list(size), "ssim": round(score, 4), "psnr_db": round(psnr(a, b), 2), "shift": [dx, dy]}
+    return {
+        "size": list(size),
+        "ssim": round(score, 4),
+        "psnr_db": round(psnr(a, b), 2),
+        "shift": [dx, dy],
+    }
 
 
 def main() -> int:
@@ -304,14 +309,22 @@ def main() -> int:
                 clip={"x": x, "y": y, "width": w, "height": h, "scale": m2["dpr"]},
                 captureBeyondViewport=False,
             )
-            ref = cv2.imdecode(np.frombuffer(base64.b64decode(shot["data"]), np.uint8), cv2.IMREAD_COLOR)
-            got = cv2.imdecode(np.frombuffer(frame.jpeg, np.uint8), cv2.IMREAD_COLOR) if frame else None
+            ref = cv2.imdecode(
+                np.frombuffer(base64.b64decode(shot["data"]), np.uint8), cv2.IMREAD_COLOR
+            )
+            got = (
+                cv2.imdecode(np.frombuffer(frame.jpeg, np.uint8), cv2.IMREAD_COLOR)
+                if frame
+                else None
+            )
             if ref is not None and got is not None:
                 report["paused_reference_px"] = [ref.shape[1], ref.shape[0]]
                 report["paused_received_px"] = [got.shape[1], got.shape[0]]
                 report["paused_at_app_display"] = compare(ref, got, disp)
                 report["paused_at_browser_size"] = compare(ref, got, (ref.shape[1], ref.shape[0]))
-                tag = (ARGS.profile or "default").replace(" ", "_") + (f"_{ARGS.json.stem}" if ARGS.json else "")
+                tag = (ARGS.profile or "default").replace(" ", "_") + (
+                    f"_{ARGS.json.stem}" if ARGS.json else ""
+                )
                 # A third, independent reference: the decoded frame itself (canvas from the paused
                 # video element), placed into the element box the way CSS object-fit places it.
                 src = page.eval(
@@ -323,7 +336,10 @@ def main() -> int:
                 )
                 info = json.loads(src)
                 report["object_fit"] = info["fit"]
-                frame_src = cv2.imdecode(np.frombuffer(base64.b64decode(info["url"].split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
+                frame_src = cv2.imdecode(
+                    np.frombuffer(base64.b64decode(info["url"].split(",", 1)[1]), np.uint8),
+                    cv2.IMREAD_COLOR,
+                )
                 if frame_src is not None:
                     report["decoded_vs_browser"] = compare(frame_src, ref, disp)
                     report["decoded_vs_app"] = compare(frame_src, got, disp)
@@ -335,7 +351,9 @@ def main() -> int:
 
                 doc = Session(target["webSocketDebuggerUrl"], target["id"])
                 try:
-                    report["extension_last_frame"] = doc.eval("JSON.stringify(globalThis.__lastFrame || null)")
+                    report["extension_last_frame"] = doc.eval(
+                        "JSON.stringify(globalThis.__lastFrame || null)"
+                    )
                 finally:
                     doc.close()
                 window.grab().save(str(ARGS.out / f"app_window_{(ARGS.profile or 'default')}.png"))
