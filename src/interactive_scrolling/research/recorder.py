@@ -241,16 +241,25 @@ class ResearchRecorder:
 
     # ------------------------------------------------------------------ input (any thread)
 
-    def submit(self, frame) -> bool:  # type: ignore[no-untyped-def]
-        """Queue one ``ProcessedFrame``. Never blocks; returns False when it had to be dropped."""
+    def submit(self, frame, block: bool = False) -> bool:  # type: ignore[no-untyped-def]
+        """Queue one ``ProcessedFrame``. Never blocks unless ``block`` (offline import, where
+        no camera is waiting); returns False when the frame had to be dropped."""
         if not self.running:
             return False
         frame_id = self._next_id
         self._next_id += 1
         record = frame_record(frame, frame_id)
         try:
-            self._queue.put_nowait((frame.image_rgb, record))
-            return True
+            if not block:
+                self._queue.put_nowait((frame.image_rgb, record))
+                return True
+            while True:  # wait for the writer, but never for a writer that has stopped
+                try:
+                    self._queue.put((frame.image_rgb, record), timeout=0.5)
+                    return True
+                except queue.Full:
+                    if not self.running:
+                        raise
         except queue.Full:
             record["dropped"] = True
             self._events.put(("frame", record))

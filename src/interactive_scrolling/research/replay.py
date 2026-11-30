@@ -194,28 +194,23 @@ def thin(
 TrackerFactory = Callable[[], object]
 
 
-def replay(
+def process_frames(
     frames: Iterator[VideoFrame],
     tracker_factory: TrackerFactory,
     engine_factory: Callable[[], object] | None = None,
-    limit: int | None = None,
     inference_max_width: int | None = None,
-) -> list[dict]:
-    """Dry-run replay through tracker -> motion analysis -> gesture engine. Returns records in
-    the recorder's format (``engine`` filled when an engine factory is given)."""
+) -> Iterator[tuple[VideoFrame, object, object]]:
+    """Yield ``(frame, tracking, gesture_frame)`` through the same stages as
+    ``core.pipeline``: optional inference downscale, tracker, motion analysis, gesture engine.
+    A dry run: nothing is dispatched. ``gesture_frame`` is None without an engine factory."""
     from interactive_scrolling.motion.analyzer import MotionAnalyzer
-    from interactive_scrolling.research.recorder import _gesture_record, _hand_record
     from interactive_scrolling.vision.landmarks import TrackingResult
 
     tracker = tracker_factory()
     engine = engine_factory() if engine_factory else None
     analyzer = MotionAnalyzer()
-    out = []
     try:
-        for n, f in enumerate(frames):
-            if limit is not None and n >= limit:
-                break
-            # Same stage as core.pipeline: optional downscale, tracker, TrackingResult.
+        for f in frames:
             image = f.image_rgb
             height, width = image.shape[:2]
             if inference_max_width and width > inference_max_width:
@@ -233,6 +228,28 @@ def replay(
             )
             motion = analyzer.update(tracking)
             g = engine.update(tracking, motion) if engine is not None else None  # type: ignore[attr-defined]
+            yield f, tracking, g
+    finally:
+        close = getattr(tracker, "close", None)
+        if close:
+            close()
+
+
+def replay(
+    frames: Iterator[VideoFrame],
+    tracker_factory: TrackerFactory,
+    engine_factory: Callable[[], object] | None = None,
+    limit: int | None = None,
+    inference_max_width: int | None = None,
+) -> list[dict]:
+    """Dry-run replay; returns records in the recorder's format (``engine`` filled when an
+    engine factory is given)."""
+    from interactive_scrolling.research.recorder import _gesture_record, _hand_record
+
+    out = []
+    stream = process_frames(frames, tracker_factory, engine_factory, inference_max_width)
+    try:
+        for n, (f, tracking, g) in enumerate(stream):
             out.append(
                 {
                     "id": n,
@@ -244,8 +261,8 @@ def replay(
                     "engine": _gesture_record(g),
                 }
             )
+            if limit is not None and n + 1 >= limit:
+                break
     finally:
-        close = getattr(tracker, "close", None)
-        if close:
-            close()
+        stream.close()
     return out

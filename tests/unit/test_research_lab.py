@@ -325,3 +325,24 @@ def test_live_session_stops_at_its_length_limit(tmp_path, monkeypatch) -> None: 
     with pytest.raises(RecorderError):
         _live(tmp_path, monkeypatch, now).start(consent=True, max_minutes=7)
     live.stop("length limit reached")
+
+
+def test_blocking_submit_waits_for_the_writer_but_not_for_a_stopped_one(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    monkeypatch.setattr("interactive_scrolling.research.recorder.QUEUE_FRAMES", 2)
+    rec = ResearchRecorder(tmp_path, "test", consent_video=True, recording_id="r6")
+    rec.start()
+    assert all(rec.submit(f, block=True) for f in _frames(40))  # import: nothing dropped
+    assert rec.stop()["frames_written"] == 40
+    stalled = ResearchRecorder(tmp_path, "test", consent_video=True, recording_id="r7")
+    stalled.start()
+    stalled._stop.set()  # the writer goes away ...
+    stalled._thread.join(5)
+    for f in _frames(3):  # ... the queue fills ...
+        stalled.submit(f)
+    stalled.running = False
+    t0 = time.perf_counter()
+    assert stalled.submit(_frames(1)[0], block=True) is False  # ... and a blocked submit returns
+    assert time.perf_counter() - t0 < 2.0

@@ -81,3 +81,70 @@ def test_hevc_variable_frame_rate_clip_keeps_its_timing(tmp_path) -> None:  # ty
         assert np.allclose([f.t_ns / 1e9 for f in frames], pts, atol=0.002)
     # Lower-rate simulation works on the real timestamps.
     assert 115 <= len(list(thin(iter(frames), fps=30))) <= 125
+
+
+@pytest.mark.skipif(FFMPEG is None, reason="ffmpeg not installed")
+def test_a_video_file_imports_as_a_research_recording(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import sys
+    from pathlib import Path
+
+    from interactive_scrolling.research.dataset import Dataset
+    from interactive_scrolling.research.replay import RecordingReader
+
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            FFMPEG,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=640x360:rate=60,format=yuv420p",
+            "-t",
+            "1",
+            "-c:v",
+            "mpeg4",
+            str(clip),
+        ],
+        capture_output=True,
+        timeout=120,
+        check=True,
+    )
+    script = Path(__file__).resolve().parents[2] / "scripts" / "research_import_015.py"
+    out = tmp_path / "rec"
+    refused = subprocess.run(
+        [sys.executable, str(script), str(clip), "--id", "I1", "--out", str(out)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert refused.returncode == 2 and not out.exists()  # no consent, nothing written
+    done = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            str(clip),
+            "--id",
+            "I1",
+            "--protocol",
+            "P00",
+            "--out",
+            str(out),
+            "--consent",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    reader = RecordingReader(out / "I1")
+    assert reader.verify()["ok"] and len(reader.written) == 60
+    assert reader.meta["camera"]["source_file"] == "clip.mp4"
+    assert Dataset(out).recordings["I1"]["role"] == "development"
+    assert clip.is_file()  # the source is never moved or deleted
+    reader.close()
