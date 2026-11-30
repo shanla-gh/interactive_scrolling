@@ -20,9 +20,9 @@ from PySide6.QtWidgets import (
 )
 
 from interactive_scrolling.actions.types import (
-    AVAILABLE_ACTIONS,
     CONFIGURABLE_GESTURES,
     DEFAULT_MAPPING,
+    MAPPABLE_ACTIONS,
     ActionType,
     validate_mapping,
 )
@@ -163,7 +163,7 @@ ACTION_ORDER = (
     ActionType.TOGGLE_SPEED,
     ActionType.TOGGLE_AUTO_SCROLL,
 )
-assert set(ACTION_ORDER) == set(AVAILABLE_ACTIONS)
+assert set(ACTION_ORDER) == set(MAPPABLE_ACTIONS)
 PRESETS = (
     SensitivityPreset.HIGH,
     SensitivityPreset.BALANCED,

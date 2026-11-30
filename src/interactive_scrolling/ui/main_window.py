@@ -88,7 +88,7 @@ from interactive_scrolling.ui.session_panel import (
     short_duration,
 )
 from interactive_scrolling.ui.settings_window import CameraSettingsForm, SettingsWindow
-from interactive_scrolling.ui.sliding_toggle import theme_toggle
+from interactive_scrolling.ui.sliding_toggle import SlidingToggle, theme_toggle
 from interactive_scrolling.ui.studio_controller import StudioController
 from interactive_scrolling.ui.theme import ElidedLabel, repolish
 from interactive_scrolling.ui.together import TogetherPanel
@@ -172,6 +172,8 @@ class MainWindow(QMainWindow):
     outcome = Signal(object)
     """Brief 015.2: an ActionOutcome from the router (any thread -> UI thread)."""
     auto_scroll_changed = Signal()
+    _ui_call = Signal(object)
+    """Brief 015.2: runs a job on the UI thread for a worker-thread action handler."""
     """Brief 015: (ActionResult, requested rate) of a playback-speed change."""
     research_changed = Signal()
     """Brief 015: a research recording started, ticked or stopped."""
@@ -493,6 +495,19 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.research_label)
         layout.addStretch(1)
 
+        # Brief 015.2 (CP 144.2): the workspace capsule, separate from the theme, the presentation
+        # mode and Off / Test / Live.
+        self.workspace_control = SlidingToggle(
+            [
+                ("doomscroll", "Doomscroll", "Shorts in your browser"),
+                ("watch", "Watch", "Watch Studio: YouTube videos together"),
+            ]
+        )
+        self.workspace_control.setAccessibleName("Workspace")
+        self.workspace_control.set_value("doomscroll", animate=False)
+        self.workspace_control.selected.connect(lambda name: self.set_workspace(str(name)))
+        layout.addWidget(self.workspace_control)
+        layout.addSpacing(8)
         # Brief 012: the Director-approved sliding toggle, Black - Gray - White.
         self.theme_control = theme_toggle()
         self.theme_control.set_value(self.services.user_settings.appearance.theme, animate=False)
@@ -648,7 +663,30 @@ class MainWindow(QMainWindow):
         self.workspace.setChildrenCollapsible(False)
         self.workspace.setHandleWidth(1)
         self.workspace.addWidget(self.left_column)
-        self.workspace.addWidget(cinema)
+        # Brief 015.2 (M144): the centre shows the Short (Doomscroll) or Watch Studio.
+        from interactive_scrolling.ui.watch_panel import WatchPanel
+        from interactive_scrolling.watch.controller import WatchController
+
+        self.watch = WatchController(parent=self)
+        self.services.on_watch = self.watch.on_session_message
+        self.watch_panel = WatchPanel(self.watch)
+        self.center = QStackedWidget()
+        self.center.addWidget(cinema)
+        self.center.addWidget(self.watch_panel)
+        self.workspace.addWidget(self.center)
+        self.workspace_name = "doomscroll"
+        self._ui_call.connect(lambda job: job())
+        for watch_action in (
+            ActionType.WATCH_NEXT,
+            ActionType.WATCH_PREVIOUS,
+            ActionType.WATCH_SEEK_FORWARD,
+            ActionType.WATCH_SEEK_BACK,
+            ActionType.WATCH_TOGGLE_PLAYBACK,
+        ):
+            self.services.router.register_app_handler(
+                watch_action,
+                lambda source, a=watch_action: self._on_ui(lambda: self.watch.control(a, source)),
+            )
         self.workspace.addWidget(self.session_panel)
         self.workspace.setStretchFactor(0, 0)
         self.workspace.setStretchFactor(1, 1)
@@ -1697,6 +1735,7 @@ class MainWindow(QMainWindow):
         self._follow_speed(status)
         self._follow_auto_scroll(status)
         self._follow_neighbours(status)
+        self._follow_watch()
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
         try:
@@ -1771,6 +1810,61 @@ class MainWindow(QMainWindow):
             log.warning("Playback speed %gx: %s", rate, result.reason or result.status.value)
 
     # ------------------------------------------------------------------ Auto Scroll, Refresh
+
+    # ------------------------------------------------------------------ workspaces
+
+    def set_workspace(self, name: str) -> None:
+        """Doomscroll or Watch: changes what the centre shows and what gestures mean there.
+        It never changes Off / Test / Live (switching cannot start live control)."""
+        if name not in ("doomscroll", "watch"):
+            return
+        self.workspace_name = name
+        self.center.setCurrentIndex(1 if name == "watch" else 0)
+        if self.workspace_control.value != name:
+            self.workspace_control.set_value(name, animate=False)
+        self._apply_workspace_mapping()
+        log.info("Workspace: %s", "Watch Studio" if name == "watch" else "Doomscroll")
+
+    def _apply_workspace_mapping(self) -> None:
+        from interactive_scrolling.actions.registry import mapping_for
+
+        wanted = mapping_for(
+            self.workspace_name, self.services.user_settings.mapping, self.watch.mode
+        )
+        if self.services.dispatcher.mapping != wanted:
+            self.services.dispatcher.set_mapping(wanted)
+
+    def _on_ui(self, job):  # type: ignore[no-untyped-def]
+        """Run ``job`` on the UI thread and return its result (worker-thread handlers)."""
+        import threading as _t
+
+        from interactive_scrolling.actions.types import ActionResult
+
+        if _t.current_thread() is _t.main_thread():
+            return job()
+        box: list = []
+        done = _t.Event()
+
+        def run() -> None:
+            try:
+                box.append(job())
+            finally:
+                done.set()
+
+        self._ui_call.emit(run)
+        if not done.wait(3.0):
+            return ActionResult(ActionStatus.UNKNOWN, "the window did not answer in time")
+        return box[0]
+
+    def _follow_watch(self) -> None:
+        coop = self.services.coop_status()
+        name = self.services.user_settings.together.player_name or "Player 1"
+        self.watch.sync_session(
+            coop.role, coop.approved, name, coop.peer, self.services.watch_send()
+        )
+        self.watch.guest_may_control = lambda: self.services.coop_status().shared_control
+        if self.workspace_name == "watch":
+            self._apply_workspace_mapping()
 
     def _follow_neighbours(self, status) -> None:  # type: ignore[no-untyped-def]
         """Brief 015.2 (M142): previous / next previews from frames this computer already
@@ -2093,6 +2187,7 @@ class MainWindow(QMainWindow):
         if self.research.active:
             self.stop_research_recording("application closed")
         self.voice.shutdown()
+        self.watch.shutdown()
         self.effect_player.shutdown()
         self.creator.close()
         self.preview_timer.stop()

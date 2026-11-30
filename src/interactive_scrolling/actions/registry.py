@@ -30,6 +30,7 @@ from interactive_scrolling.actions.types import (
     APP_ACTIONS,
     SHORTS_ACTIONS,
     TAB_ACTIONS,
+    WATCH_ACTIONS,
     ActionController,
     ActionRecord,
     ActionResult,
@@ -66,6 +67,11 @@ SPECS: dict[ActionType, ActionSpec] = {
         ActionSpec(ActionType.REFRESH_FEED, "shorts", True, False, "refresh", timeout_s=12.0),
         ActionSpec(ActionType.TOGGLE_SPEED, "shorts", True, False, "speed"),
         ActionSpec(ActionType.TOGGLE_AUTO_SCROLL, "app", True, False, "auto_scroll"),
+        ActionSpec(ActionType.WATCH_NEXT, "app", False, False, None),
+        ActionSpec(ActionType.WATCH_PREVIOUS, "app", False, False, None),
+        ActionSpec(ActionType.WATCH_SEEK_FORWARD, "app", False, False, None),
+        ActionSpec(ActionType.WATCH_SEEK_BACK, "app", False, False, None),
+        ActionSpec(ActionType.WATCH_TOGGLE_PLAYBACK, "app", False, False, None),
     )
 }
 TRIGGERS = tuple(sorted({s.trigger for s in SPECS.values() if s.trigger}))
@@ -75,14 +81,36 @@ def spec(action: ActionType) -> ActionSpec | None:
     return SPECS.get(action)
 
 
+def mapping_for(workspace: str, user_mapping: dict, watch_mode: str = "queue") -> dict:
+    """The gesture -> action mapping of a workspace. Doomscroll uses the user's mapping; Watch
+    uses the fixed routing of the brief (no recognition change, only another meaning)."""
+    from interactive_scrolling.gestures.types import GestureType as G
+
+    if workspace != "watch":
+        return dict(user_mapping)
+    queue = watch_mode == "queue"
+    return {
+        G.INDEX_SWIPE_UP: ActionType.WATCH_NEXT if queue else ActionType.NONE,
+        G.INDEX_SWIPE_DOWN: ActionType.WATCH_PREVIOUS if queue else ActionType.NONE,
+        G.INDEX_SWIPE_RIGHT: ActionType.WATCH_SEEK_FORWARD,
+        G.INDEX_SWIPE_LEFT: ActionType.WATCH_SEEK_BACK,
+        G.STOP_GESTURE: ActionType.WATCH_TOGGLE_PLAYBACK,
+        G.HALF_HEART: ActionType.NONE,
+    }
+
+
 def check_consistency() -> list[str]:
     """Problems between the registry and the action sets (empty when consistent)."""
     problems = []
     for action, s in SPECS.items():
-        expected = {"shorts": SHORTS_ACTIONS, "tab": TAB_ACTIONS, "app": APP_ACTIONS}[s.target]
+        expected = {
+            "shorts": SHORTS_ACTIONS,
+            "tab": TAB_ACTIONS,
+            "app": APP_ACTIONS | WATCH_ACTIONS,
+        }[s.target]
         if action not in expected:
             problems.append(f"{action.value}: target {s.target} but not in that action set")
-    for action in SHORTS_ACTIONS | TAB_ACTIONS | APP_ACTIONS:
+    for action in SHORTS_ACTIONS | TAB_ACTIONS | APP_ACTIONS | WATCH_ACTIONS:
         if action not in SPECS:
             problems.append(f"{action.value}: available but not registered")
     return problems

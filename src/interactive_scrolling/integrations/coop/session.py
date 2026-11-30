@@ -246,6 +246,21 @@ VOICE_MAX_PER_S = 40
 """Voice signalling is a handful of messages per call; more than this per second is refused."""
 
 
+WATCH_MAX_PER_S = 20
+WATCH_OPS = frozenset({"add", "remove", "move", "select", "state", "control", "play"})
+"""Brief 015.2 (Watch Studio): queue and playback messages; contents are checked by
+``watch.queue`` and the Watch controller."""
+
+
+def _watch_check(data: dict[str, Any], times: deque[float], now: float) -> dict[str, Any]:
+    if len(times) == times.maxlen and now - times[0] < 1.0:
+        raise p.CoopProtocolError("too many watch messages")
+    times.append(now)
+    if data.get("op") not in WATCH_OPS:
+        raise p.CoopProtocolError("unknown watch message")
+    return data
+
+
 def _voice_check(data: dict[str, Any], times: deque[float], now: float) -> dict[str, Any]:
     from interactive_scrolling.voice.link import VoiceLinkError, check
 
@@ -308,6 +323,9 @@ class CoopHost:
         self.on_voice: Callable[[dict[str, Any]], None] | None = None
         """Brief 015: a validated voice message from the approved Guest (network thread)."""
         self._voice_times: deque[float] = deque(maxlen=VOICE_MAX_PER_S)
+        self.on_watch: Callable[[dict[str, Any]], None] | None = None
+        """Brief 015.2: a Watch Studio message from the approved Guest (network thread)."""
+        self._watch_times: deque[float] = deque(maxlen=WATCH_MAX_PER_S)
         dispatcher.add_admission_check(self.admission)
         dispatcher.add_record_listener(self._on_record)
 
@@ -476,6 +494,14 @@ class CoopHost:
         if self.on_voice is not None:
             with contextlib.suppress(Exception):
                 self.on_voice(msg)
+
+    def send_watch(self, payload: dict[str, Any]) -> bool:
+        """A Watch Studio message to the approved Guest."""
+        with self._lock:
+            ok = self._approved and self._guest is not None
+        if ok:
+            self._send({**payload, "type": "watch"})
+        return ok
 
     def send_voice(self, payload: dict[str, Any]) -> bool:
         """A voice message to the approved Guest (signed like every session message)."""
@@ -799,6 +825,14 @@ class CoopHost:
                 approved = self._approved
             p.require(approved, "voice before approval")
             self._voice_in(data)
+        elif kind == "watch":
+            with self._lock:
+                approved = self._approved
+            p.require(approved, "watch before approval")
+            msg = _watch_check(data, self._watch_times, self._clock())
+            if self.on_watch is not None:
+                with contextlib.suppress(Exception):
+                    self.on_watch(msg)
         elif kind == "bye":
             self._close_guest("guest left")
         else:
@@ -890,6 +924,8 @@ class CoopGuest:
         self.on_voice: Callable[[dict[str, Any]], None] | None = None
         """Brief 015: a validated voice message from the Host (network thread)."""
         self._voice_times: deque[float] = deque(maxlen=VOICE_MAX_PER_S)
+        self.on_watch: Callable[[dict[str, Any]], None] | None = None
+        self._watch_times: deque[float] = deque(maxlen=WATCH_MAX_PER_S)
         self.encrypted: str | None = None
         """Brief 014: the negotiated TLS cipher of the session connection."""
         self.feed: fd.FeedState | None = None
@@ -1168,6 +1204,12 @@ class CoopGuest:
             if self.on_voice is not None:
                 with contextlib.suppress(Exception):
                     self.on_voice(msg)
+        elif kind == "watch":
+            p.require(self.approved, "watch before approval")
+            msg = _watch_check(data, self._watch_times, self._clock())
+            if self.on_watch is not None:
+                with contextlib.suppress(Exception):
+                    self.on_watch(msg)
         elif kind == "shared":
             if data.get("action") in p.SHARED_ACTIONS and data.get("outcome") in p.OUTCOMES:
                 self.last = p.SharedAction(
@@ -1180,6 +1222,16 @@ class CoopGuest:
                 )
         else:
             raise p.CoopProtocolError(f"unexpected message type {kind!r}")
+
+    def send_watch(self, payload: dict[str, Any]) -> bool:
+        """A Watch Studio message to the Host, once approved."""
+        if not (self.connected and self.approved):
+            return False
+        try:
+            self._send({**payload, "type": "watch"})
+            return True
+        except (CoopError, ConnectionClosed, OSError):
+            return False
 
     def send_voice(self, payload: dict[str, Any]) -> bool:
         """A voice message to the Host, once approved (signed like every session message)."""

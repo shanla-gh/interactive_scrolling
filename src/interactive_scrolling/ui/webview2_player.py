@@ -71,8 +71,10 @@ class WebView2Player(QObject):
     changed = Signal(str)
     _report = Signal(dict)
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None, layout: str = "tall") -> None:
         super().__init__(parent)
+        self.layout = layout
+        """"tall" (Shared Feed, 9:16) or "wide" (Watch Studio, 16:9)."""
         self.available = available()
         self.video: str | None = None
         self.state = "idle"
@@ -113,7 +115,16 @@ class WebView2Player(QObject):
         self._listener = listener
         port = listener.getsockname()[1]
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-        self._proc = subprocess.Popen(child_command(port, token), creationflags=flags)
+        import os
+
+        from interactive_scrolling.ui.player_host import LAYOUT_ENV
+
+        env = dict(os.environ)
+        if self.layout == "wide":
+            env[LAYOUT_ENV] = "wide"
+        else:
+            env.pop(LAYOUT_ENV, None)
+        self._proc = subprocess.Popen(child_command(port, token), creationflags=flags, env=env)
         # The player window takes a few seconds to start: never wait on the UI thread.
         threading.Thread(target=self._accept, args=(listener, token), daemon=True).start()
 

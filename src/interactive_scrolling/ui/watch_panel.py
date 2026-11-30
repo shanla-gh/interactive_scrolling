@@ -1,0 +1,183 @@
+
+"""Watch Studio workspace panel (Brief 015.2, M144): queue, playback and the player window.
+
+The video plays in the official YouTube player in its own 16:9 window (WebView2): the app
+never draws over it and never captures it. This panel holds what the app owns - the shared
+queue, playback controls and the session's permissions.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from interactive_scrolling.actions.types import ActionType
+from interactive_scrolling.watch.controller import WatchController
+from interactive_scrolling.watch.queue import video_id_of
+
+
+class WatchPanel(QWidget):
+    def __init__(self, controller: WatchController, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("watchPanel")
+        self.c = controller
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 18, 24, 18)
+        root.setSpacing(10)
+        title = QLabel("Watch together")
+        title.setObjectName("settingsPageTitle")
+        root.addWidget(title)
+        note = QLabel(
+            "Videos play from YouTube in the official player, in its own window; each of you "
+            "plays them on your own computer, and only the queue and play / pause / position "
+            "are shared. Development feature: the app has no YouTube app identity yet."
+        )
+        note.setObjectName("hint")
+        note.setWordWrap(True)
+        root.addWidget(note)
+        row = QHBoxLayout()
+        self.link = QLineEdit()
+        self.link.setPlaceholderText("Paste a YouTube link or video id")
+        self.link.setAccessibleName("YouTube link to add")
+        self.link.returnPressed.connect(self._add)
+        add = QPushButton("Add to queue")
+        add.setObjectName("primaryButton")
+        add.clicked.connect(self._add)
+        row.addWidget(self.link, 1)
+        row.addWidget(add)
+        root.addLayout(row)
+        self.list = QListWidget()
+        self.list.setAccessibleName("Queue")
+        root.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.buttons: dict[str, QPushButton] = {}
+        for text, slot in (
+            ("Up", lambda: self._move(-1)),
+            ("Down", lambda: self._move(1)),
+            ("Remove", self._remove),
+        ):
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+            self.buttons[text] = b
+        row.addStretch(1)
+        self.mode = QComboBox()
+        self.mode.addItem("Queue: up / down change the video", "queue")
+        self.mode.addItem("Single video: up / down do nothing", "single")
+        self.mode.setAccessibleName("Watch mode")
+        self.mode.currentIndexChanged.connect(
+            lambda _i: self.c.set_mode(str(self.mode.currentData()))
+        )
+        row.addWidget(self.mode)
+        root.addLayout(row)
+        row = QHBoxLayout()
+        for text, action in (
+            ("Back 10 s", ActionType.WATCH_SEEK_BACK),
+            ("Play / pause", ActionType.WATCH_TOGGLE_PLAYBACK),
+            ("Forward 10 s", ActionType.WATCH_SEEK_FORWARD),
+            ("Previous", ActionType.WATCH_PREVIOUS),
+            ("Next", ActionType.WATCH_NEXT),
+        ):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _c=False, a=action: self._control(a))
+            row.addWidget(b)
+            self.buttons[text] = b
+        row.addStretch(1)
+        root.addLayout(row)
+        self.manage = QCheckBox("My friend can remove entries and reorder the queue")
+        self.manage.toggled.connect(self.c.set_guest_manage)
+        root.addWidget(self.manage)
+        self.state = QLabel()
+        self.state.setObjectName("dimHint")
+        self.state.setWordWrap(True)
+        self.state.setAccessibleName("Watch status")
+        root.addWidget(self.state)
+        gestures = QLabel(
+            "Gestures here: right / left seek 10 s, open palm plays or pauses, and in queue "
+            "mode up / down change the video. Half-heart does nothing in Watch."
+        )
+        gestures.setObjectName("dimHint")
+        gestures.setWordWrap(True)
+        root.addWidget(gestures)
+        controller.changed.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self) -> None:
+        c = self.c
+        current_id = (
+            self.list.currentItem().data(Qt.ItemDataRole.UserRole)
+            if self.list.currentItem()
+            else None
+        )
+        self.list.clear()
+        for i, e in enumerate(c.entries):
+            mark = "▶ " if i == c.current else ("" if i > c.current else "✓ ")
+            item = QListWidgetItem(f"{mark}{e.video}  (added by {e.added_by})")
+            item.setData(Qt.ItemDataRole.UserRole, e.id)
+            self.list.addItem(item)
+            if e.id == current_id:
+                self.list.setCurrentItem(item)
+        host = c.role != "guest"
+        self.mode.setEnabled(host)
+        self.manage.setVisible(c.role == "host")
+        self.buttons["Up"].setEnabled(host)
+        self.buttons["Down"].setEnabled(host)
+        queue = c.mode == "queue"
+        self.buttons["Previous"].setEnabled(queue)
+        self.buttons["Next"].setEnabled(queue)
+        who = {
+            "solo": "Solo",
+            "host": f"You host; {c.peer or 'your friend'} follows",
+            "guest": f"{c.peer or 'The Host'} hosts; you follow",
+        }[c.role]
+        playing = "paused" if c.paused else "playing"
+        video = f"{c.video} ({playing})" if c.video else "nothing playing"
+        self.state.setText(f"{who}. {video}. {c.message}")
+
+    def _selected_id(self) -> str | None:
+        item = self.list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _add(self) -> None:
+        video = video_id_of(self.link.text())
+        if video is None:
+            QMessageBox.information(self, "Watch", "That is not a YouTube link or video id.")
+            return
+        error = self.c.add(video)
+        if error:
+            QMessageBox.information(self, "Watch", error)
+        else:
+            self.link.clear()
+
+    def _remove(self) -> None:
+        entry = self._selected_id()
+        if entry:
+            error = self.c.remove(entry)
+            if error:
+                QMessageBox.information(self, "Watch", error)
+
+    def _move(self, step: int) -> None:
+        entry = self._selected_id()
+        if entry:
+            index = [e.id for e in self.c.entries].index(entry)
+            error = self.c.move(entry, index + step)
+            if error:
+                QMessageBox.information(self, "Watch", error)
+
+    def _control(self, action: ActionType) -> None:
+        result = self.c.control(action, "button")
+        if result.status.value not in ("succeeded", "no change"):
+            self.c.message = result.reason
+            self.refresh()

@@ -19,7 +19,7 @@ class FakeChild:
     """Stands in for ``--shared-feed-player PORT TOKEN``: connects back, records commands,
     reports what a real player would."""
 
-    def __init__(self, cmd, creationflags=0, token_override=None):  # type: ignore[no-untyped-def]
+    def __init__(self, cmd, creationflags=0, token_override=None, **_kw):  # type: ignore[no-untyped-def]
         self.port, self.token = int(cmd[-2]), token_override or cmd[-1]
         self.commands: list[dict] = []
         self._rc = None
@@ -90,7 +90,7 @@ def test_a_process_with_the_wrong_token_is_refused(qtbot, monkeypatch) -> None: 
     monkeypatch.setattr(
         webview2_player.subprocess,
         "Popen",
-        lambda cmd, creationflags=0: FakeChild(cmd, token_override="0" * 32),
+        lambda cmd, creationflags=0, **_kw: FakeChild(cmd, token_override="0" * 32),
     )
     player = webview2_player.WebView2Player()
     errors: list[str] = []

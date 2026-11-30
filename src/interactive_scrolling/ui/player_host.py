@@ -22,6 +22,7 @@ while the window is minimized (no background playback).
 from __future__ import annotations
 
 import json
+import os
 import socket
 import threading
 import time
@@ -53,6 +54,10 @@ SEEK_HOLDOFF_S = 2.0
 """No second seek within this time (a seek needs buffering; never a seek loop)."""
 
 
+LAYOUT_ENV = "INTERACTIVE_SCROLLING_PLAYER_LAYOUT"
+"""Set by the app for the child process: ``wide`` (Watch Studio) or unset (Shared Feed)."""
+
+
 def run(port: int, token: str) -> int:
     import webview
 
@@ -63,12 +68,15 @@ def run(port: int, token: str) -> int:
     sock.sendall((json.dumps({"token": token}) + "\n").encode())
     reader = sock.makefile("r", encoding="utf-8")
     pages = _PageServer()
+    # Brief 015.2: Watch Studio uses a 16:9 window for standard videos (RMF: at least 200 x 200
+    # and large enough for the player's controls).
+    wide = os.environ.get(LAYOUT_ENV) == "wide"
     window = webview.create_window(
-        "Shared Feed - YouTube",
+        "Watch Studio - YouTube" if wide else "Shared Feed - YouTube",
         f"http://127.0.0.1:{pages.port}/player",
-        width=405,
-        height=760,
-        min_size=(240, 420),
+        width=960 if wide else 405,
+        height=560 if wide else 760,
+        min_size=(480, 300) if wide else (240, 420),
     )
     state = {"visible": True, "video": None, "pending": None, "quit": False, "seek_at": 0.0}
     lock = threading.Lock()

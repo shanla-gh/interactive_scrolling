@@ -40,6 +40,12 @@ class ActionType(enum.Enum):
     """Brief 015.2: switch the Short between 1x and 1.5x (the future right Double Fist)."""
     TOGGLE_AUTO_SCROLL = "toggle_auto_scroll"
     """Brief 015.2: switch Auto Scroll on or off (the future left Double Fist)."""
+    WATCH_NEXT = "watch_next"
+    WATCH_PREVIOUS = "watch_previous"
+    WATCH_SEEK_FORWARD = "watch_seek_forward"
+    WATCH_SEEK_BACK = "watch_seek_back"
+    WATCH_TOGGLE_PLAYBACK = "watch_toggle_playback"
+    """Brief 015.2 (Watch Studio): routed from gestures only in the Watch workspace."""
 
     @property
     def label(self) -> str:
@@ -62,6 +68,11 @@ _ACTION_LABELS = {
     ActionType.REFRESH_FEED: "Refresh",
     ActionType.TOGGLE_SPEED: "Speed 1x / 1.5x",
     ActionType.TOGGLE_AUTO_SCROLL: "Auto Scroll on / off",
+    ActionType.WATCH_NEXT: "Next queued video",
+    ActionType.WATCH_PREVIOUS: "Previous queued video",
+    ActionType.WATCH_SEEK_FORWARD: "Forward 10 seconds",
+    ActionType.WATCH_SEEK_BACK: "Back 10 seconds",
+    ActionType.WATCH_TOGGLE_PLAYBACK: "Play / pause the video",
 }
 
 SHORTS_ACTIONS = frozenset(
@@ -79,7 +90,18 @@ TAB_ACTIONS = frozenset({ActionType.NEXT_BROWSER_TAB, ActionType.PREVIOUS_BROWSE
 """Actions that require the supported browser to be the active application."""
 APP_ACTIONS = frozenset({ActionType.TOGGLE_AUTO_SCROLL})
 """Actions the application itself carries out (no browser command); see ``registry``."""
-AVAILABLE_ACTIONS = SHORTS_ACTIONS | TAB_ACTIONS | APP_ACTIONS
+WATCH_ACTIONS = frozenset(
+    {
+        ActionType.WATCH_NEXT,
+        ActionType.WATCH_PREVIOUS,
+        ActionType.WATCH_SEEK_FORWARD,
+        ActionType.WATCH_SEEK_BACK,
+        ActionType.WATCH_TOGGLE_PLAYBACK,
+    }
+)
+"""Brief 015.2: the Watch workspace's fixed gesture routing (never in the mapping settings)."""
+MAPPABLE_ACTIONS = SHORTS_ACTIONS | TAB_ACTIONS | APP_ACTIONS
+AVAILABLE_ACTIONS = MAPPABLE_ACTIONS | WATCH_ACTIONS
 YOUTUBE_ACTIONS = SHORTS_ACTIONS
 
 LEGACY_ACTION_NAMES = {
@@ -113,7 +135,7 @@ def validate_mapping(mapping: dict[GestureType, ActionType]) -> dict[GestureType
     """Return a complete mapping; reject assignments outside the allowed action set."""
     result = dict(DEFAULT_MAPPING)
     for gesture, action in mapping.items():
-        if action is not ActionType.NONE and action not in AVAILABLE_ACTIONS:
+        if action is not ActionType.NONE and action not in MAPPABLE_ACTIONS:
             raise MappingError(f"{gesture.label} cannot be mapped to {action.label}.")
         result[gesture] = action
     return result
