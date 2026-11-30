@@ -80,6 +80,14 @@ class WatchController(QObject):
         role = role if role in ("host", "guest") and approved else "solo"
         if role == self.role and (peer or "") == self.peer:
             return
+        if self.role == "guest":
+            # Leaving the Host's session: stop following (the player would otherwise keep
+            # playing the Host's last video, no longer synchronised).
+            if self.player is not None:
+                self.player.shutdown()
+                self.player = None
+            self.video, self.paused = None, True
+            self.message = "The session ended; your queue is your own again."
         self.role, self.peer, self._send = role, peer or "", send if role != "solo" else None
         self.name = name or "You"
         if role in ("solo", "host"):

@@ -137,5 +137,8 @@ def test_host_plays_the_guest_follows_and_requests_need_permission(qtbot) -> Non
     assert host.paused and "ended" in host.message  # the queue ended: playback stops
     host.set_mode("single")
     assert host.control(ActionType.WATCH_PREVIOUS).status is ActionStatus.REJECTED
+    # The session ends: the Guest stops following, its player closes.
+    guest.sync_session("off", False, "Alex", None, None)
+    assert guest.role == "solo" and guest.player is None and guest.video is None
     host.shutdown()
     guest.shutdown()
