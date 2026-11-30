@@ -1523,6 +1523,7 @@ class MainWindow(QMainWindow):
         preview = feed.status() if feed is not None else None
         self.session_panel.browser.show_status(status, preview)
         self.preview.set_status(preview, status is not None and status.connections > 0)
+        self._update_preview_capture(status)
         self._show_preview_state(status, preview)
         self.gaze_ui.on_status(status)
         try:
@@ -1563,6 +1564,22 @@ class MainWindow(QMainWindow):
             services.eye_report,
         )
         self._stats_tick += 1
+
+    def _update_preview_capture(self, status) -> None:  # type: ignore[no-untyped-def]
+        """Brief 015: ask the browser for preview frames as large as they are painted."""
+        feed = self.preview.feed
+        if feed is None:
+            return
+        from interactive_scrolling.integrations.youtube.preview import capture_config
+
+        painted = self.preview.frame_rect().height() * self.preview.devicePixelRatioF()
+        viewport = None
+        browser_video = getattr(status, "browser_video", None) if status is not None else None
+        if browser_video is not None:
+            _, (_sx, _sy, _ow, _oh, iw, ih, dpr) = browser_video
+            viewport = (iw * dpr, ih * dpr)
+        profile = self.services.user_settings.appearance.preview_quality
+        feed.set_config(*capture_config(profile, painted, viewport))
 
     def _show_preview_state(self, status, preview) -> None:  # type: ignore[no-untyped-def]
         """One line under the Short: live (with its frame rate), waiting, off or no browser."""

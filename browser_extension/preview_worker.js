@@ -4,7 +4,9 @@
 // browser throttles (measured: about one encoded frame per second on the main thread).
 "use strict";
 
-const QUALITY = 0.72;
+let QUALITY = 0.72;
+// Brief 015: the app may send {"type": "preview_config", "quality": 0.5-0.95, "height": px,
+// "capture": [w, h]} after its welcome; without it the 0.14 behaviour is kept.
 const MAX_BUFFERED = 768 * 1024;
 
 let ws = null;
@@ -28,6 +30,11 @@ function connect(port, token, protocol) {
       return;
     }
     if (message.type === "preview_welcome") post({ kind: "welcome" });
+    else if (message.type === "preview_config") {
+      const q = Number(message.quality);
+      if (q >= 0.5 && q <= 0.95) QUALITY = q;
+      post({ kind: "config", height: message.height, capture: message.capture });
+    }
     else if (message.type === "preview_stop") post({ kind: "app_stop" });
   };
   ws.onclose = (event) => {

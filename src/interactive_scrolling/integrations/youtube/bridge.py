@@ -340,12 +340,19 @@ class BridgeServer:
             with contextlib.suppress(ConnectionClosed):
                 connection.send(protocol.PREVIEW_STOP)
 
-        self.preview.attach(stop)
+        def send(text: str) -> None:
+            with contextlib.suppress(ConnectionClosed):
+                connection.send(text)
+
+        self.preview.attach(stop, send)
         log.info("Live preview connected")
         invalid = 0
         reason = "the browser ended the preview"
         try:
             connection.send(protocol.PREVIEW_WELCOME)
+            config = self.preview.config_message()
+            if config is not None:
+                connection.send(config)  # Brief 015: capture size, frame height, quality
             for raw in connection:
                 try:
                     if isinstance(raw, bytes):

@@ -1076,6 +1076,27 @@ class SettingsWindow(QDialog):
         row.addWidget(button("Stop the live preview", w.stop_preview))
         row.addStretch(1)
         layout.addLayout(row)
+        # Brief 015 (M118): the quality of the app's own copy of the tab (local only).
+        self.preview_quality = QComboBox()
+        for key, text in (
+            ("auto", "Automatic: as sharp as the preview is shown"),
+            ("high", "High: sharpest, more CPU in the browser"),
+            ("performance", "Performance: smaller frames, least CPU (0.14 behaviour)"),
+        ):
+            self.preview_quality.addItem(text, key)
+        self.preview_quality.activated.connect(
+            lambda _: self._appearance_change(preview_quality=self.preview_quality.currentData())
+        )
+        quality_row = QFormLayout()
+        quality_row.addRow("Preview quality", self.preview_quality)
+        layout.addLayout(quality_row)
+        layout.addWidget(
+            hint(
+                "This changes only the app's copy of the tab. The quality YouTube streams is "
+                "chosen by YouTube for the size of the video in the browser (or set in YouTube's "
+                "own player menu). Applies from the next preview start."
+            )
+        )
         layout = page.section("Tabs")
         layout.addWidget(
             hint(
@@ -1083,6 +1104,13 @@ class SettingsWindow(QDialog):
                 "window; other tabs are never shown in the app."
             )
         )
+
+        def load() -> None:
+            with QSignalBlocker(self.preview_quality):
+                index = self.preview_quality.findData(self.user.appearance.preview_quality)
+                self.preview_quality.setCurrentIndex(max(0, index))
+
+        page.load = load  # type: ignore[method-assign]
         return page
 
     def _together(self, title: str) -> Page:

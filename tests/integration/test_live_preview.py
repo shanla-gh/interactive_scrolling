@@ -314,3 +314,31 @@ def test_without_a_preview_the_app_in_front_changes_nothing(server) -> None:
 def execute_ok(controller) -> bool:  # type: ignore[no-untyped-def]
     result = controller.execute(ActionType.NEXT_SHORT, uuid.uuid4().hex, 1.0)
     return result.status is ActionStatus.SUCCEEDED
+
+
+def test_capture_config_profiles() -> None:
+    """Brief 015 (M118): frames as tall as the app paints them; performance keeps 0.14."""
+    from interactive_scrolling.integrations.youtube.preview import capture_config
+
+    assert capture_config("performance", 842, (1590, 998)) == (640, 0.72, (1280, 720))
+    assert capture_config("auto", 842.4, (1590, 997.5)) == (842, 0.85, (1590, 997))
+    assert capture_config("high", 3000, (5000, 3000)) == (2160, 0.92, (3840, 2160))
+    assert capture_config("auto", 100, None) == (320, 0.85, (1920, 1080))
+
+
+def test_preview_config_is_sent_after_the_welcome_and_on_change(server) -> None:  # type: ignore[no-untyped-def]
+    bridge, _controller, _ = server
+    bridge.preview.set_config(842, 0.85, (1590, 997))
+    ws = open_preview(bridge.port)
+    assert json.loads(ws.recv(timeout=5))["type"] == "preview_welcome"
+    config = json.loads(ws.recv(timeout=5))
+    assert config == {
+        "type": "preview_config",
+        "height": 842,
+        "quality": 0.85,
+        "capture": [1590, 997],
+    }
+    assert not bridge.preview.set_config(842, 0.85, (1590, 997))  # unchanged: not resent
+    assert bridge.preview.set_config(600, 0.85, (1590, 997))
+    assert json.loads(ws.recv(timeout=5))["height"] == 600
+    ws.close()

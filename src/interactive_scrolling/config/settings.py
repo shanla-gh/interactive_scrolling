@@ -352,10 +352,16 @@ class AppearanceSettings:
     """Width of the expanded session panel in logical pixels (0: the default)."""
     focus_view: bool = False
     """Focus View: only camera, Short and essential gesture controls are shown."""
+    preview_quality: str = "auto"
+    """Brief 015: quality of the app's own live preview of the browser tab (local only; it does
+    not change the quality YouTube streams): ``auto`` (frames as large as the preview is
+    painted), ``performance`` (the 0.14 size: less CPU) or ``high`` (sharpest, more CPU)."""
 
     def __post_init__(self) -> None:
         if self.theme not in ("black", "white", "gray"):
             raise ConfigError(f"theme must be black, white or gray, got {self.theme!r}.")
+        if self.preview_quality not in PREVIEW_QUALITIES:
+            raise ConfigError(f"preview_quality must be one of {PREVIEW_QUALITIES}.")
         for name in ("left_panel_width", "session_panel_width"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 4000:
@@ -376,6 +382,9 @@ class AppearanceSettings:
                 or not low <= value <= high
             ):
                 raise ConfigError(f"{name} must be within [{low}, {high}], got {value!r}.")
+
+
+PREVIEW_QUALITIES = ("auto", "performance", "high")
 
 
 class OverlayCorner(enum.Enum):

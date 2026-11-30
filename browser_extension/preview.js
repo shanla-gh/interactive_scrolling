@@ -15,7 +15,9 @@
 "use strict";
 
 const PROTOCOL = 3;
-const MAX_HEIGHT = 640; // output height in pixels (the app shows the preview at about this size)
+let MAX_HEIGHT = 640; // output height in pixels (the app sends the height it paints, Brief 015)
+let CAPTURE = [1280, 720]; // tab capture size (the app sends the viewport's device-pixel size)
+let configured = null; // resolves when the app's preview_config arrived (or after a short wait)
 const MAX_FPS = 30;
 
 let stream = null;
@@ -126,6 +128,17 @@ function ensureWorker() {
         pendingStart({ ok: true });
         pendingStart = null;
       }
+    } else if (message.kind === "config") {
+      const h = Number(message.height);
+      if (h >= 160 && h <= 2160) MAX_HEIGHT = Math.round(h);
+      const c = message.capture;
+      if (Array.isArray(c) && c.length === 2 && c[0] >= 320 && c[1] >= 180 && c[0] <= 3840 && c[1] <= 2160) {
+        CAPTURE = [Math.round(c[0]), Math.round(c[1])];
+      }
+      if (configured) {
+        configured();
+        configured = null;
+      }
     } else if (message.kind === "encoded") {
       busy = false;
       if (message.sent) setState("streaming", "");
@@ -147,6 +160,21 @@ async function start({ streamId, port, token }) {
   stopped = false;
   lastState = "";
   busy = false;
+  // Brief 015: connect first so the app can say how large to capture (an app without the
+  // configuration message keeps the 0.14 size after a short wait).
+  ensureWorker();
+  const connected = new Promise((resolve) => {
+    pendingStart = resolve;
+  });
+  const gotConfig = new Promise((resolve) => {
+    configured = resolve;
+    setTimeout(resolve, 400);
+  });
+  worker.postMessage({ kind: "connect", port, token, protocol: PROTOCOL });
+  const result = await connected;
+  if (!result.ok) return result;
+  await gotConfig;
+  configured = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -154,25 +182,18 @@ async function start({ streamId, port, token }) {
         mandatory: {
           chromeMediaSource: "tab",
           chromeMediaSourceId: streamId,
-          maxWidth: 1280,
-          maxHeight: 720,
+          maxWidth: CAPTURE[0],
+          maxHeight: CAPTURE[1],
           maxFrameRate: MAX_FPS,
         },
       },
     });
   } catch (error) {
-    stopped = true;
+    stop(`the browser refused the tab capture (${error && error.name})`);
     return { ok: false, reason: `the browser refused the tab capture (${error && error.name})` };
   }
   const [track] = stream.getVideoTracks();
   track.addEventListener("ended", () => stop("the captured tab closed or stopped sharing"));
-  ensureWorker();
-  const connected = new Promise((resolve) => {
-    pendingStart = resolve;
-  });
-  worker.postMessage({ kind: "connect", port, token, protocol: PROTOCOL });
-  const result = await connected;
-  if (!result.ok) return result;
   pump(track);
   return { ok: true };
 }

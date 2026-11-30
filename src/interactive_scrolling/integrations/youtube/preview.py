@@ -28,6 +28,25 @@ STALE_AFTER_S = 1.5
 """No frame for this long while streaming: the preview shows that it is not live."""
 
 
+def capture_config(
+    profile: str, painted_height_px: float, viewport_px: tuple[float, float] | None
+) -> tuple[int, float, tuple[int, int]]:
+    """Brief 015 (M118): (frame height, JPEG quality, tab capture size) for a quality profile.
+
+    Measured on this computer (VIDEO_QUALITY_015.md): the 0.14 settings captured the whole tab
+    at most 1280 x 720, so a Short painted by the browser at 494 x 878 device pixels arrived as
+    354 x 630 and was then scaled up 1.34x by the app. ``auto`` captures the viewport at its
+    real device-pixel size (at most 2560 x 1440) and asks for frames exactly as tall as the app
+    paints them; ``high`` allows up to 3840 x 2160 and a higher JPEG quality; ``performance``
+    keeps the 0.14 values."""
+    if profile == "performance":
+        return 640, 0.72, (1280, 720)
+    vw, vh = viewport_px if viewport_px else (1920.0, 1080.0)
+    cap_w, cap_h, quality = (3840, 2160, 0.92) if profile == "high" else (2560, 1440, 0.85)
+    height = round(max(320.0, min(float(cap_h), painted_height_px)))
+    return height, quality, (int(min(vw, cap_w)), int(min(vh, cap_h)))
+
+
 @dataclass(frozen=True, slots=True)
 class PreviewStatus:
     connected: bool
@@ -66,12 +85,15 @@ class PreviewFeed:
         self._skipped = 0
         self._last_number: int | None = None
         self._stop: Callable[[], None] | None = None
+        self._send: Callable[[str], None] | None = None
+        self._config: dict | None = None
         self.listeners: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------ bridge side
 
-    def attach(self, stop: Callable[[], None]) -> None:
+    def attach(self, stop: Callable[[], None], send: Callable[[str], None] | None = None) -> None:
         with self._lock:
+            self._send = send
             self._connected = True
             self._state = "hidden"
             self._reason = "waiting for the first frame"
@@ -91,6 +113,7 @@ class PreviewFeed:
             self._state = "off"
             self._reason = reason
             self._stop = None
+            self._send = None
             self._frame = None
         self._notify()
 
@@ -146,6 +169,35 @@ class PreviewFeed:
                 age,
                 self._skipped,
             )
+
+    def config_message(self) -> str | None:
+        """The current capture configuration as a ``preview_config`` message (or ``None``)."""
+        import json
+
+        with self._lock:
+            config = self._config
+        return None if config is None else json.dumps({"type": "preview_config", **config})
+
+    def set_config(self, height: int, quality: float, capture: tuple[int, int]) -> bool:
+        """Brief 015: how large the browser should capture the tab, how tall the frames should be
+        (the height the app paints, in device pixels) and the JPEG quality. Sent at once when
+        it changed; the browser applies height and quality immediately and the capture size at
+        the next start. Returns whether it was sent."""
+        config = {
+            "height": int(max(160, min(2160, height))),
+            "quality": round(max(0.5, min(0.95, quality)), 2),
+            "capture": [int(max(320, min(3840, capture[0]))), int(max(180, min(2160, capture[1])))],
+        }
+        with self._lock:
+            if config == self._config:
+                return False
+            self._config = config
+            send = self._send
+        message = self.config_message()
+        if send is not None and message is not None:
+            send(message)
+            return True
+        return False
 
     def request_stop(self) -> bool:
         """Ask the browser to end the capture (it revokes the preview tab's authorization)."""
