@@ -87,3 +87,38 @@ while the UI operations ran back to back.
   not started.
 * Low-end hardware.
 * The packaged build under load: only its self-test was run (see the validation report).
+
+## 8. Brief 015.2
+
+**Frozen engine.** The gesture gate's five configurations show no regression
+(`scripts/gesture_gate.ps1`): ordinary-activity events and confirmation medians are identical
+to the 0.6.0b1 baselines. No file under `gestures/`, `motion/`, `gaze/`, `vision/`, `core/` or
+`config/` changed in this brief.
+
+**Combined application** (`scripts/benchmark_combined_0152.py`, `reports/b152/combined.json`).
+The real window ran with the physical webcam and the real hand landmarker, 20 s per phase,
+after the fix to effect sounds:
+
+| Phase | Processed fps | Latency median / p95 | Dropped | UI stalls | App CPU (of the machine) |
+|---|---|---|---|---|---|
+| A baseline | 30.7 | 12.7 / 13.3 ms | 0 | 0 | 3.3 % |
+| B Diagnostics open | 30.5 | 12.9 / 13.4 ms | 0 | 0 | 3.2 % |
+| C B + an effect (GIF + sound) twice a second | 30.5 | 13.0 / 13.2 ms | 0 | 0 | 3.3 % |
+| D C + two WebView2 voice peers (generated audio) | 30.8 | 12.8 / 13.1 ms | 0 | 0 | 3.3 % |
+
+Before the fix, the first effect sound froze the UI for about 1 s: Qt opens the Windows audio
+device synchronously. Effect sounds now play in a worker thread.
+
+**Camera reality** (`CV_RESEARCH_LAB_015.md` §11). Measured at night in room light: the laptop
+camera delivers 30 fps but only **15 unique images per second**, and a 60 fps request is
+negotiated down to 30.
+
+**UI** (`UI_DESIGN_SYSTEM_015.md` §6):
+
+* theme switch 203 ms;
+* Diagnostics open 21 ms;
+* resize at most 30 ms;
+* no stalls.
+
+**Shared Feed following** (real WebView2 player, scripted Host): median error 170 ms at 1× and
+380 ms at 1.5× (`VIDEO_QUALITY_015.md`, M139 notes).
