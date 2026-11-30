@@ -4,12 +4,43 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.14.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 014 implemented; **Director validation pending** |
-| Motion Engine | **MOTION ENGINE TARGETS NOT MET - FURTHER OPTIMIZATION REQUIRED** (independent H013-01: 34/53, 6 wrong) |
-| Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY AND TWO-COMPUTER VERIFICATION REQUIRED |
+| Version | 0.15.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 015 implemented in part (see the report); **Director validation pending**; recommendation: Brief 015.2 |
+| Motion Engine | **unchanged and frozen in Brief 015** (targets still not met; H013-01 is spent); Computer Vision Evolution prepared (research lab, data collection guide) |
+| Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY, UI 2.0 AND TWO-COMPUTER VERIFICATION REQUIRED |
 | Repository | private development repository; public distribution undecided |
 | Last updated | 2026-11-30 |
+
+## Brief 015 in one paragraph
+
+**Media and identity.** Live preview frames are now as sharp as they are painted. The YouTube
+player can send an application identity in the Referer, but no identity exists: a Windows
+package identity needs a signing certificate and SDK, which is the Director's decision.
+
+**Voice.** Doomscroll Together has voice: WebRTC inside its own WebView2 process, DTLS-SRTP
+(DTLS 1.3), Opus. It needs two explicit switches (voice, then microphone), and the app
+grants the microphone permission itself. Capture stops on every exit path. It was measured
+with synthetic audio on one computer; it is not validated on two.
+
+**Computer Vision research.**
+* Raw-video research recording, prompted or in a live session, with consent for each
+  recording.
+* Video import (iPhone HEVC), replay through the frozen engine, annotation, protected
+  holdouts and failure analysis (it finds the known phase lock on historical data).
+* A camera benchmark: the webcam delivers 30 fps at most.
+* A 28-recording Director Data Collection Guide for Brief 016.
+
+**Product.**
+* Playback speed, verified on YouTube (which resets it on each new Short).
+* The Shared Feed carries the speed and its owner.
+* A connectivity study, with costs and a two-computer protocol.
+
+**UI.** Searchable Settings, three-tab Diagnostics without settings, Reduced Motion, an
+accessibility audit and a multi-DPI review with two defects fixed. The UI 2.0 redesign
+itself, Auto Scroll, Refresh, previews, effects, chat, Watch Studio and Dual Feed are
+deferred with designs.
+
+Recognition is unchanged (gate ×5).
 
 ## Brief 014 in one paragraph
 

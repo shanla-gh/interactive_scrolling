@@ -4,6 +4,74 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 015 (Product & Design Evolution I). **Gesture and gaze recognition are
+unchanged** from 0.14.0b1 (engine code untouched; regression gate passes five times).
+
+### Added
+
+- **Computer Vision research lab:**
+  - raw camera recording with a time-aligned sidecar of landmarks and the engine's
+    candidates, rejections and events; never blocks; drops recorded; storage preflight;
+    checksummed manifest;
+  - prompted protocols P00–P06, N01, S01, G01–G02 with gaze sync flashes;
+  - live research recording inside the app (Settings › Privacy & system), with consent for
+    each recording, a REC sign, a length limit, Ctrl+Alt+M / W / U markers, and a dataset
+    role and id;
+  - video-file import (iPhone HEVC, variable frame rate kept);
+  - replay through the current engine (dry run);
+  - an annotation window;
+  - dataset manifests with protected holdouts;
+  - failure analysis;
+  - label-correct augmentation;
+  - a camera benchmark.
+
+  Recordings stay in `research_recordings/` and are never committed or uploaded.
+- **Director Data Collection Guide** for Brief 016 (28 recordings with all 25 fields,
+  generated from the protocol code, commands run in PowerShell) and the dataset protocol.
+- **Voice for Doomscroll Together:**
+  - WebRTC in its own WebView2 process: DTLS-SRTP (DTLS 1.3 negotiated), Opus, the
+    browser's echo cancellation;
+  - joining does nothing: voice and the microphone are separate explicit switches, and
+    the app decides the microphone permission;
+  - capture stops when switched off, when either person leaves voice, when the session
+    ends and when the app closes;
+  - signalling is signed, split into parts under the session's 2 KB limit, accepted only
+    after approval, and rate-limited;
+  - controls: voice, microphone, mute, mute friend, volume, devices, and speaking status
+    in text.
+- **Playback speed** (YouTube's own speeds) for the Short in the browser, read back from
+  the page, re-applied once to each new Short (YouTube resets it; verified on the real
+  site). Browser extension 0.6.3.
+- **Shared Feed** carries the Host's real speed and the feed's owner; the Guest's player
+  follows and reports the applied speed.
+- **Live preview** frames as sharp as they are painted (capture and JPEG sized to the
+  shown preview; quality setting in Settings › Browser).
+- **YouTube app identity mechanism:** the player sends a configured package identity in
+  the Referer. No identity exists yet: this needs a signing certificate and SDK, the
+  Director's decision.
+- **Searchable Settings.** Diagnostics in three observation tabs (Tracking / Performance /
+  System & Logs) without configuration controls. Reduced Motion follows Windows'
+  animation setting.
+
+### Fixed
+
+- The collapsed Diagnostics strip clipped its text at every display scale.
+- The extension setup steps appeared twice on the Settings › Browser page.
+- A research recording whose writer stopped by itself (low disk space) would not get its
+  manifest.
+- Two Settings controls had no accessible name.
+
+### Not done (deferred to Brief 015.2, documented)
+
+- UI 2.0 redesign of the main layout and the Settings categories.
+- Auto Scroll, Refresh and the action registry.
+- Previous / next previews.
+- Custom effects and room chat.
+- Watch Studio and Dual Feed (conditions not met).
+- A two-computer validation of voice.
+
 ## [0.14.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 014: the Motion Engine measured on the Director's new real recordings and
