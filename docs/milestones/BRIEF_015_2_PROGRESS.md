@@ -34,11 +34,11 @@ Nothing listed as done here is unverified.
 | Milestone | Status | Evidence |
 |---|---|---|
 | M136 Baseline | done | this file |
-| M137 Intermittent browser failure | not started | |
+| M137 Intermittent browser failure | **fixed at the root** (`41b024d`): implicit Edge sign-in + sync installed AdBlock, whose welcome tab stole the active tab; test browsers now run without sync and with only our extension; teardown guard; 0/10 failures after vs 6/16 before | commit message |
 | M138 Video quality | not started | |
 | M139 Identity and Shared Feed | not started | |
 | M140 Voice evolution | not started | |
-| M141 Action registry, Auto Scroll, Refresh | not started | |
+| M141 Action registry, Auto Scroll, Refresh | **implemented and verified** (`fb5ed8f`): registry + router + outcome bus; Refresh, speed toggle, Auto Scroll based on measured Shorts looping; live site: play-through counted, refresh succeeded | test_action_registry, test_auto_scroll_window, browser + live tests |
 | M142 Previews and transitions | not started | |
 | M143 Custom effects | not started | |
 | M144 Watch Studio | not started | |
@@ -52,12 +52,12 @@ Nothing listed as done here is unverified.
 
 ## Latest verified commit
 
-`5c13370` (Brief 015).
+`fb5ed8f` (M141).
 
 ## Outstanding problems
 
-- Intermittent browser tests (pre-existing; M137).
+- None open from M137/M141.
 
 ## Next action
 
-M137: reproduce the intermittent browser failure with an event timeline.
+M138 video quality: measure the three playback paths before and after.
