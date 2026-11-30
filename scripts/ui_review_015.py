@@ -1,3 +1,4 @@
+# ruff: noqa: E501 - usage and report lines
 """Brief 015 (M134, CP 134.10): render the real windows for a visual review.
 
 Captures the main window (Studio), Settings and the main window with diagnostics open, in the

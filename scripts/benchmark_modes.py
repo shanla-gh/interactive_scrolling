@@ -506,7 +506,8 @@ def run(name: str, spec: dict, frames: list[dict], args: argparse.Namespace) -> 
     if research_stats:
         print(
             f"  research recording: {research_stats.get('frames_written')} written, "
-            f"{research_stats.get('frames_dropped')} dropped, {research_stats.get('measured_fps')} fps, "
+            f"{research_stats.get('frames_dropped')} dropped, "
+            f"{research_stats.get('measured_fps')} fps, "
             f"{sum(f['bytes'] for f in research_stats['files'].values()) / 2**20:.0f} MB"
         )
     seg = (window.segmenter.processed - seg0) if window.segmenter else 0
