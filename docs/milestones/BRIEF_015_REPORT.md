@@ -343,3 +343,18 @@ confidence, lifecycle) needs the final layout to land in.
 
 The data collection should take place between Brief 015.2 and Brief 016, as the roadmap
 orders it.
+
+---
+
+## Delivery state
+
+* All Brief 015 work is committed locally on `main`.
+* **The push was not performed.** `git push origin main` was refused by the permission
+  system in this environment. It was not retried or worked around.
+* The remote `origin/main` is still at `dc184b6` (Brief 014).
+* Local `main` is **33 commits ahead**: 32 commits up to `85af751`, plus the commit that
+  adds this section. The exact HEAD is the commit that adds this section:
+  `git log -1 --oneline`.
+* To publish to the private repository, the Director runs `git push origin main` in
+  `E:\interactive_scrolling`.
+* Nothing was tagged or released, and the repository's visibility was not changed.
