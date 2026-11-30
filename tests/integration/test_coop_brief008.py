@@ -169,7 +169,12 @@ def test_unexpected_protocol_version_is_explained(pair) -> None:  # noqa: F811
     from websockets.sync.client import connect
 
     host, *_ = pair
-    ws = connect(f"ws://127.0.0.1:{host.port}/coop", open_timeout=5)
+    from interactive_scrolling.integrations.studio import media_tls
+
+    # Brief 014: the session is TLS-only; this client speaks TLS but has no session code.
+    ws = connect(
+        f"wss://127.0.0.1:{host.port}/coop", ssl=media_tls.client_context(), open_timeout=5
+    )
     ws.send(json.dumps({"type": "hello", "v": 99, "name": "Sam", "nonce": "0" * 32, "ms": 1}))
     with pytest.raises(ConnectionClosed) as info:
         ws.recv(timeout=5)

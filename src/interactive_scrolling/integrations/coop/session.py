@@ -39,6 +39,7 @@ import json
 import logging
 import re
 import socket
+import ssl
 import threading
 import time
 from collections import OrderedDict, deque
@@ -62,6 +63,7 @@ from interactive_scrolling.gestures.types import GestureEvent, GestureType
 from interactive_scrolling.integrations.coop import feed as fd
 from interactive_scrolling.integrations.coop import gaze as g
 from interactive_scrolling.integrations.coop import protocol as p
+from interactive_scrolling.integrations.studio import media_tls
 from interactive_scrolling.vision.landmarks import Handedness
 
 log = logging.getLogger(__name__)
@@ -314,6 +316,15 @@ class CoopHost:
             self.bind = bind
         self.code = p.new_session_code()
         self._key = p.code_key(self.code)
+        # Brief 014 (M111): the whole session is encrypted (TLS 1.3); the certificate is
+        # bound to the invitation code through the authentication MACs. No TLS, no session.
+        if not media_tls.available():
+            raise CoopError(
+                "Encryption is not available in this installation, so no session can be "
+                "created. Reinstall Interactive Scrolling.",
+                friendly=True,
+            )
+        self._ssl, self._fingerprint = media_tls.server_context()
         self._code_since = self._clock()
         self._approved_names = set()
         self._failed_auth = 0
@@ -325,6 +336,7 @@ class CoopHost:
             self._handle,
             self.bind,
             self.port,
+            ssl=self._ssl,
             max_size=p.MAX_MESSAGE_BYTES,
             ping_interval=PING_INTERVAL_S,
             ping_timeout=PING_INTERVAL_S * 2,
@@ -639,7 +651,8 @@ class CoopHost:
             host_nonce = p.new_nonce()
             connection.send(json.dumps({"type": "challenge", "v": p.PROTOCOL, "nonce": host_nonce}))
             auth = p.load(connection.recv(timeout=HANDSHAKE_TIMEOUT_S))
-            expected = p.mac(key, "guest", host_nonce, guest_nonce, name)
+            fp = self._fingerprint
+            expected = p.mac(key, "guest", host_nonce, guest_nonce, name, fp)
             received = auth.get("mac")
             if (
                 auth.get("type") != "auth"
@@ -661,7 +674,7 @@ class CoopHost:
                         "type": "welcome",
                         "v": p.PROTOCOL,
                         "host": self.name,
-                        "mac": p.mac(key, "host", guest_nonce, host_nonce),
+                        "mac": p.mac(key, "host", guest_nonce, host_nonce, fp),
                     }
                 )
             )
@@ -678,7 +691,8 @@ class CoopHost:
             self._guest_name = name
             self._session_key = p.session_key(key, host_nonce, guest_nonce)
             self._guest_ip = peer_ip
-            self.gaze.secure = g.secure_transport(network_kind(peer_ip))
+            # Encrypted and peer-bound on every private network (Brief 014, CP 111.4).
+            self.gaze.secure = True
             self.gaze.guest_consent = False
             self.gaze.guest_capable = False
             returning = name in self._approved_names
@@ -830,6 +844,8 @@ class CoopGuest:
         """Request to Host result for the latest shared action (network and Host execution)."""
         self._sent_at: dict[str, float] = {}
         self.gaze = g.GuestGaze()
+        self.encrypted: str | None = None
+        """Brief 014: the negotiated TLS cipher of the session connection."""
         self.feed: fd.FeedState | None = None
         """Brief 013: the Host's shared playback state (None until the Host shares)."""
 
@@ -845,15 +861,27 @@ class CoopGuest:
         nonce = p.new_nonce()
         try:
             ws = connect(
-                f"ws://{host}:{port}/coop",
+                f"wss://{host}:{port}/coop",
+                ssl=media_tls.client_context(),
                 open_timeout=timeout_s,
                 max_size=p.MAX_MESSAGE_BYTES,
                 ping_interval=PING_INTERVAL_S,
                 ping_timeout=PING_INTERVAL_S * 2,
             )
+        except ssl.SSLError as exc:
+            log.info("Co-op: TLS handshake failed: %s", exc)
+            raise CoopError(
+                "The host's app does not use encrypted sessions (an older version). Both "
+                "computers need Interactive Scrolling 0.14 or newer.",
+                friendly=True,
+            ) from exc
         except (OSError, InvalidHandshake, InvalidURI, TimeoutError) as exc:
             log.info("Co-op: could not reach the host: %s", exc)
             raise CoopError(friendly_error(exc), friendly=True) from exc
+        fp = media_tls.peer_fingerprint(ws.socket) or ""
+        if not fp:
+            ws.close()
+            raise CoopError("The connection to the host is not encrypted.", friendly=True)
         try:
             ws.send(
                 json.dumps(
@@ -872,7 +900,10 @@ class CoopGuest:
             p.require(p.is_hex32(host_nonce), "bad challenge")
             ws.send(
                 json.dumps(
-                    {"type": "auth", "mac": p.mac(key, "guest", host_nonce, nonce, self.name)}
+                    {
+                        "type": "auth",
+                        "mac": p.mac(key, "guest", host_nonce, nonce, self.name, fp),
+                    }
                 )
             )
             welcome = p.load(ws.recv(timeout=timeout_s))
@@ -880,7 +911,7 @@ class CoopGuest:
             proof = welcome.get("mac")
             p.require(
                 p.is_hex64(proof)
-                and hmac.compare_digest(proof, p.mac(key, "host", nonce, host_nonce)),
+                and hmac.compare_digest(proof, p.mac(key, "host", nonce, host_nonce, fp)),
                 "the host could not prove it knows the session code",
             )
             self.host_name = p.valid_name(str(welcome.get("host", "")))
@@ -898,6 +929,7 @@ class CoopGuest:
                 f"The other computer did not answer like an Interactive Scrolling host ({exc}).",
                 friendly=True,
             ) from exc
+        self.encrypted = media_tls.cipher(ws.socket)
         self._target = (host, port, code)
         self._key = p.session_key(key, host_nonce, nonce)
         self._ws = ws

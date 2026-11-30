@@ -259,10 +259,44 @@ def test_forged_or_replayed_messages_close_the_connection(pair) -> None:
 
 def test_unauthenticated_clients_cannot_send_actions(pair) -> None:
     host, *_ = pair
-    ws = connect(f"ws://127.0.0.1:{host.port}/coop", open_timeout=5)
+    from interactive_scrolling.integrations.studio import media_tls
+
+    # Brief 014: the session is TLS-only; this client speaks TLS but has no session code.
+    ws = connect(
+        f"wss://127.0.0.1:{host.port}/coop", ssl=media_tls.client_context(), open_timeout=5
+    )
     ws.send(json.dumps({"type": "action", "action": "next_short"}))
     with pytest.raises(ConnectionClosed):
         ws.recv(timeout=3)
+    assert host.status().peer is None
+
+
+def test_plain_unencrypted_clients_are_refused(pair) -> None:
+    """Brief 014 (CP 111.2): no downgrade - a plain WebSocket client cannot even open."""
+    host, *_ = pair
+
+    def plain_client() -> None:
+        ws = connect(f"ws://127.0.0.1:{host.port}/coop", open_timeout=3)
+        ws.send(json.dumps({"type": "hello", "v": 1, "name": "Old", "nonce": "0" * 32, "ms": 1}))
+        ws.recv(timeout=3)
+
+    with pytest.raises(Exception):  # noqa: B017 - any handshake failure is a refusal
+        plain_client()
+    assert host.status().peer is None
+
+
+def test_session_is_encrypted_and_bound_to_the_certificate(pair) -> None:
+    """The guest's proof covers the host certificate's fingerprint: a relay that presents its
+    own certificate cannot authenticate, even with the right session code."""
+    host, guest, code, _browser, _hd, guest_dispatcher = pair
+    join(host, guest, code, guest_dispatcher)
+    assert guest.encrypted is not None and "TLSv1.3" in guest.encrypted
+    host.stop()
+    code = host.start("Host", 0, "127.0.0.1")
+    host._fingerprint = "0" * 64  # what a relay with a different certificate would face
+    relay_victim = CoopGuest("Player 3")
+    with pytest.raises(CoopError):
+        relay_victim.connect("127.0.0.1", host.port, code)
     assert host.status().peer is None
 
 
@@ -321,3 +355,17 @@ def test_guest_in_a_separate_process(tmp_path) -> None:
         process.kill()
         host.stop()
         dispatcher.shutdown()
+
+
+def test_repeated_encrypted_connects_never_stall(pair) -> None:
+    """Brief 014: with TLS 1.3 session tickets about 1 in 13 connects stalled until the open
+    timeout on Windows (3 of 40 measured); they are disabled. 25 sequential joins, each fast."""
+    host, *_ = pair
+    code = host.code
+    for i in range(25):
+        g = CoopGuest(f"P{i}")
+        started = time.monotonic()
+        g.connect("127.0.0.1", host.port, code, timeout_s=4)
+        assert time.monotonic() - started < 2.0
+        g.disconnect()
+        assert wait_until(lambda: host.status().peer is None, timeout_s=3)

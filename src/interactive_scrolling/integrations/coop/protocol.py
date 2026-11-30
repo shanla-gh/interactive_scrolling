@@ -26,7 +26,9 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-PROTOCOL = 1
+PROTOCOL = 2
+"""Version 2 (Brief 014): the whole session runs over TLS 1.3, and the certificate's
+fingerprint is part of both authentication MACs (version 1 was plain WebSocket + HMAC)."""
 MAX_MESSAGE_BYTES = 2048
 CODE_CHARS = 16
 SHARED_ACTIONS = frozenset({"next_short", "previous_short", "toggle_playback"})
