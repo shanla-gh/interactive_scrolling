@@ -32,9 +32,9 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 | M117 Baseline and execution | – | done (baseline recorded; this file kept current) | this file |
 | M118 Video quality | – | **implemented and measured** (`aae6c92`): preview frames 354x630 → 474x842 for 474x842 painted, no upscaling; WebView2 quality is YouTube's adaptive choice | VIDEO_QUALITY_015.md |
 | M119 Player identity | M118 | **mechanism implemented and verified locally** (`95b61df`); **identity blocked on the Director** (signing certificate, SDK) | PLAYER_IDENTITY_015.md |
-| M120 Shared Feed completion | M119 | not started | |
-| M121 Native voice | session security (Brief 014) | not started | |
-| M122 Multiplayer reliability | – | not started | |
+| M120 Shared Feed completion | M119 | **speed and ownership added** (`5bef55a`): the feed carries the Host's real rate and name, guests follow through the IFrame API and report the applied rate; reliability as Brief 014; identity still blocked (M119) | test_coop_feed_rate, test_shared_feed |
+| M121 Native voice | session security (Brief 014) | **implemented as a development feature** (`e52558c`, `b3f05db`): WebRTC in a WebView2 process, DTLS 1.3 / SRTP, explicit two-step activation, app-controlled permission gate, capture stops on every exit path; measured with synthetic audio; not validated on two computers | VOICE_ARCHITECTURE_015.md |
+| M122 Multiplayer reliability | – | **done as far as one computer allows**: security preserved and extended to voice; NAT / VPN / STUN / TURN research with costs; two-computer protocol written; no second computer | MULTIPLAYER_CONNECTIVITY_015.md |
 | M123 Previous / next previews | M118, M119 | not started | |
 | M124 Playback actions | – | not started | |
 | M125 Custom effects | M124 (confirmed events) | not started | |
@@ -51,7 +51,7 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 
 ## Latest verified commit
 
-`83bd46d` (M133).
+`e78b486` (speed on real YouTube).
 
 ## Outstanding problems
 
@@ -59,6 +59,7 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 
 ## Next action
 
-M121 native voice: measure the WebRTC-in-WebView2 route with synthetic audio (fake media
-devices), signalling over the encrypted session; then M122, M120, M124, M125, M123, M134,
-M135.
+M124: playback speed done (verified on real YouTube); Auto Scroll, Refresh and the action
+registry are deferred to Brief 015.2 with designs; gesture arbitration documented. M134: Settings
+search, design-system document, DPI review. Then M135 (regression gates, suites, performance,
+version 0.15.0b1, build) and the delivery documents.
