@@ -1,4 +1,3 @@
-
 """Brief 014 (CP 106.5): can a small learned model tell a deliberate stroke from a return?
 
 Each vertical / horizontal movement of the index fingertip in the labelled segments of the

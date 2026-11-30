@@ -30,10 +30,11 @@ from PySide6.QtWidgets import QApplication
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from tests.integration.test_coop import Browser  # noqa: E402
+
 from interactive_scrolling.actions.dispatcher import ActionDispatcher  # noqa: E402
 from interactive_scrolling.integrations.coop.session import CoopGuest, CoopHost  # noqa: E402
 from interactive_scrolling.ui.webview2_player import WebView2Player  # noqa: E402
-from tests.integration.test_coop import Browser  # noqa: E402
 
 
 def main() -> int:
@@ -58,13 +59,13 @@ def main() -> int:
     events: list[tuple[float, str]] = []
     player.changed.connect(lambda s: events.append((time.monotonic(), s)))
     sent_bytes = [0]
-    real_send = host._send  # noqa: SLF001 - measurement tool
+    real_send = host._send
 
     def counting_send(payload):  # type: ignore[no-untyped-def]
         sent_bytes[0] += len(json.dumps(payload)) + 64  # + signature and framing (approx.)
         real_send(payload)
 
-    host._send = counting_send  # noqa: SLF001
+    host._send = counting_send
     script = [  # (seconds, video, paused, position at that moment)
         (0.0, args.a, False, 0.0),
         (10.0, args.a, True, None),

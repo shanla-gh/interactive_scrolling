@@ -1,4 +1,3 @@
-
 """Brief 014 alternative recognition architectures (offline candidates, development data).
 
 ``Z``: a pose-free movement-segmentation recognizer on the raw index-fingertip trajectory

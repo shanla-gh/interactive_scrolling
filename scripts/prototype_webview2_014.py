@@ -47,7 +47,7 @@ function onYouTubeIframeAPIReady() {
 
 def serve() -> tuple[ThreadingHTTPServer, int]:
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             video = self.path.rsplit("/", 1)[-1][:32]
             if not video.replace("-", "").replace("_", "").isalnum():
                 self.send_error(400)
@@ -87,7 +87,7 @@ def main() -> int:
     def js(code: str):  # type: ignore[no-untyped-def]
         try:
             return window.evaluate_js(code)
-        except Exception:  # noqa: BLE001 - page not ready
+        except Exception:
             return None
 
     def wait(code: str, timeout: float) -> float | None:
