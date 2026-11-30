@@ -13,7 +13,7 @@ YouTube, browsers or sessions.
   published through the same listeners, so feedback and effects react only to *confirmed*
   results, whatever their source.
 * Gesture context (Doomscroll or Watch) is a gesture-to-action mapping; the window installs the
-  mapping of the active workspace in the dispatcher (``mapping_for``).
+  mapping of the active workspace in the dispatcher (``watch.routing.mapping_for``).
 """
 
 from __future__ import annotations
@@ -79,30 +79,6 @@ TRIGGERS = tuple(sorted({s.trigger for s in SPECS.values() if s.trigger}))
 
 def spec(action: ActionType) -> ActionSpec | None:
     return SPECS.get(action)
-
-
-def mapping_for(workspace: str, user_mapping: dict, watch_mode: str = "queue") -> dict:
-    """The gesture -> action mapping of a workspace. Doomscroll uses the user's mapping; Watch
-    uses the approved fixed routing (Brief 012 ``studio.permissions`` tables, the single source:
-    no recognition change, only another meaning)."""
-    from interactive_scrolling.integrations.studio.permissions import (
-        QUEUE,
-        SINGLE_VIDEO,
-        WatchAction,
-    )
-
-    if workspace != "watch":
-        return dict(user_mapping)
-    meaning = {
-        WatchAction.NONE: ActionType.NONE,
-        WatchAction.FORWARD_10: ActionType.WATCH_SEEK_FORWARD,
-        WatchAction.BACK_10: ActionType.WATCH_SEEK_BACK,
-        WatchAction.TOGGLE: ActionType.WATCH_TOGGLE_PLAYBACK,
-        WatchAction.NEXT_QUEUED: ActionType.WATCH_NEXT,
-        WatchAction.PREVIOUS: ActionType.WATCH_PREVIOUS,
-    }
-    table = QUEUE if watch_mode == "queue" else SINGLE_VIDEO
-    return {gesture: meaning[action] for gesture, action in table.items()}
 
 
 def check_consistency() -> list[str]:

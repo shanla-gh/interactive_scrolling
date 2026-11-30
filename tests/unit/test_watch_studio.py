@@ -7,7 +7,6 @@ import json
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from interactive_scrolling.actions.registry import mapping_for
 from interactive_scrolling.actions.types import (
     DEFAULT_MAPPING,
     MAPPABLE_ACTIONS,
@@ -25,6 +24,7 @@ from interactive_scrolling.watch.queue import (
     parse_state,
     video_id_of,
 )
+from interactive_scrolling.watch.routing import mapping_for
 
 V = ["a1b2c3d4e5f", "b1b2c3d4e5f", "c1b2c3d4e5f", "d1b2c3d4e5f"]
 
