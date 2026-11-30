@@ -234,3 +234,73 @@ is trained in Brief 015.
   as the tested emergency hotkey, but was not exercised).
 
 These are the first checks of Brief 016 (guide section "Session 0").
+
+## 11. Brief 015.2 verification (M148)
+
+### Changes
+
+* **Repeated failures** (CP 148.5): a new `repeated_failures` finding. It fires when the same
+  directional stroke is rejected three times within 3 s with no success of that stroke
+  between them.
+* Existing findings, unchanged:
+  * `missed_then_opposite`: the Director's main complaint, a missed Up and then its return read as Down;
+  * `suppressed_series`: phase lock;
+  * `tracking_loss_fast`;
+  * `slow_decision`: latency;
+  * `near_threshold`;
+  * `hand_change`: hand identity.
+* Unexpected recognitions during ordinary activity are counted by `score()` against
+  annotations. They are not inferred from the engine.
+* **Unique frames in recordings and imported videos** (CP 148.2):
+  `research_analyze_015.py <recording or video> --unique-frames` decodes the file and reports:
+  * delivered fps;
+  * unique fps;
+  * repeated frames.
+
+  Repeats are frames whose full-resolution grey image differs from the previous one by less
+  than 0.1 on average. Driver repeats differ by exactly 0. New frames of a still scene
+  differ by 0.3–1.5 (sensor noise), which downscaling would hide.
+* **Import**:
+  * rotation metadata is applied (exact match with a 90° rotation);
+  * `--mirrored` undoes a mirrored front-camera video and records that it did;
+  * damaged or undecodable files are refused before a recording folder is created
+    (`test_research_video_import.py`).
+
+### Measured camera fact (laptop camera, 30 November 2026, 23:20, room light)
+
+| Requested | Negotiated | Delivered | Unique (new images) |
+|---|---|---|---|
+| 1280×720 @ 30 | 1280×720 @ 30 | 29.8 fps | **15.1 fps** (89 of 180 frames were exact repeats) |
+| 1280×720 @ 60 | 1280×720 @ 30 | 29.9 fps | 15.1 fps |
+| 640×480 @ 60 | 640×480 @ 30 | 29.9 fps | 15.1 fps |
+
+These rates were measured in memory; no image was kept. The existing live benchmark
+(`benchmark_camera_015.py`) measured the same thing independently: 15.2 unique fps.
+
+* **The laptop camera does not offer 60 fps.**
+* In evening room light it repeats every other frame, so the engine then sees about
+  **15 real observations per second**. This is consistent with the guide's preflight ("fewer
+  than 25 unique fps means too little light").
+* A fast flick of about 150 ms then spans about two real observations.
+* This was **not** measured in daylight in this run.
+* I do not claim it causes the missed strokes. It is a variable Brief 016 must record and
+  control for. The guide's pilot now checks unique fps.
+
+### Research readiness gate (CP 148.7)
+
+| # | Will Brief 016 be able to... | Answer | Basis / limit |
+|---|---|---|---|
+| 1 | Run multiple trackers against identical raw camera frames | **Yes** | `replay(iter_video(rec), tracker_factory, engine_factory)` takes any tracker. Frames are stored intra-frame (MJPG, quality 95), so every tracker decodes the same images. Limit: "raw" means JPEG at quality 95 of the driver's output, not sensor data. |
+| 2 | Compare 30 FPS and 60 FPS appropriately | **Partly** | Thinning derives a 30 fps stream from a 60 fps one with real timestamps, and unique-frame counts separate requested, delivered and real rates. The laptop camera cannot deliver 60 fps. 60 fps material must come from the iPhone (imported 1080p60 video or a working live bridge), which has not been verified physically. |
+| 3 | Investigate tracking dropout separately from recognition errors | **Yes** | Each frame records hand presence, landmarks and the engine's rejection code (`tracking_lost` is distinct). `tracking_loss_fast` finds dropouts during fast strokes. |
+| 4 | Inspect the complete motion lifecycle | **Yes** | Each frame records the engine's phase, candidates with progress, rejection and events. The annotator steps frame by frame, and `missed_then_opposite` clips go straight to the sequence. |
+| 5 | Compare gesture intent against engine decisions | **Yes** | Annotations (16 labels, 5 classes including imperfect, ambiguous and capture failure) are kept separate from the engine's output. `score()` reports missed strokes, return commands and false commands. Recognition output is never used as ground truth. |
+| 6 | Train justified lightweight temporal models | **Data: yes; training: Brief 016** | Per-frame landmarks plus intent labels, session-level splits, mirror augmentation (development only). No training code exists, and none was written: the brief forbids training production models now. |
+| 7 | Evaluate high-resolution eye observations | **Partly** | G protocols record raw face video with gaze consent: laptop 1280×720, iPhone 1080p or 4K when imported. The eye region from the laptop camera is small (tens of pixels wide at 60 cm). Higher resolution depends on iPhone material. Physical iPhone recordings are not verified. |
+| 8 | Compare algorithms on ordinary laptop camera data | **Yes** | The D016 protocols use the laptop camera; replay is deterministic per recording. |
+| 9 | Preserve untouched independent evaluation sessions | **Yes** | Holdouts (H016-…) are registered with checksums, refused by analysis, replay and annotation without `--final`, and kept out of augmentation. H013-01 stays spent and is not relabelled. |
+| 10 | Measure performance without dispatching real browser actions during offline replay | **Yes** | Replay has no dispatcher (`test_replay_runs_the_tracker_without_any_dispatch`). |
+
+**Readiness:** Brief 016 can begin meaningful research once the Director supplies the
+essential recordings (guide tier "Essential"). Questions 2 and 7 depend on iPhone material,
+whose physical path is prepared but not verified.

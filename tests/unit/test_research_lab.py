@@ -367,3 +367,32 @@ def test_live_session_can_be_an_independent_holdout_with_a_fresh_id(tmp_path, mo
     assert holdout_of(path)
     with pytest.raises(RecorderError):  # never reuse an id
         live.start(consent=True, role="holdout", recording_id="H016-05")
+
+
+def test_repeated_failures_are_flagged_only_without_a_success_between() -> None:
+    """Brief 015.2 (CP 148.5)."""
+    up = {"gesture": "index_swipe_up", "code": "too_short", "reason": "short"}
+    records = [_engine(t, rejection=up) for t in (1.0, 1.6, 2.2)]
+    assert "repeated_failures" in [f["kind"] for f in analysis.suspicious(records)]
+    broken = [
+        _engine(1.0, rejection=up),
+        _engine(1.3, events=[("index_swipe_up", 0.1)]),
+        _engine(1.6, rejection=up),
+        _engine(2.2, rejection=up),
+    ]
+    assert "repeated_failures" not in [f["kind"] for f in analysis.suspicious(broken)]
+
+
+def test_unique_frames_count_repeated_images() -> None:
+    """Brief 015.2 (CP 148.2): a nominal 60 fps that repeats every other frame is 30 unique."""
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    frames = []
+    for i in range(60):
+        if i % 2 == 0:
+            image = rng.integers(0, 255, (90, 160, 3), dtype=np.uint8)
+        frames.append((int(i * 1e9 / 60), image))
+    out = analysis.unique_frames(frames)
+    assert out["frames"] == 60 and out["repeated"] == 30
+    assert round(out["delivered_fps"]) == 60 and round(out["unique_fps"]) == 30

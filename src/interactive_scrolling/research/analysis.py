@@ -45,6 +45,12 @@ NEAR = 0.85
 FAST_PALMS_S = 4.0
 HAND_CHANGE_S = 1.0
 CLIP_PAD_S = 1.5
+REPEAT_N = 3
+"""Brief 015.2: this many rejections of one stroke within ``SERIES_S`` is a repeated failure."""
+DUPLICATE_DIFF = 0.1
+"""Mean absolute grey difference (0-255, full resolution) under which a frame repeats the last.
+Measured on the laptop camera (Brief 015.2): driver repeats differ by exactly 0, new frames of
+a still scene by 0.3-1.5 (sensor noise). Downscaling would average the noise away."""
 MATCH_PAD_S = 0.6
 NS = 1_000_000_000
 MISS_CODES = ("too_short", "pose", "not_armed", "diagonal", "too_long", "too_slow", "tracking_lost")
@@ -132,6 +138,35 @@ def suspicious(records: list[dict]) -> list[dict]:
                     "detail": f"{g} recognized, then {len(supp)} {OPPOSITE[g]} strokes suppressed as returns",
                 }
             )
+    # Brief 015.2 (CP 148.5): the same stroke rejected again and again with no success between.
+    i = 0
+    while i < len(firsts):
+        g = firsts[i]["gesture"]
+        if g not in OPPOSITE or firsts[i]["code"] not in MISS_CODES:
+            i += 1
+            continue
+        run = [firsts[i]]
+        for r in firsts[i + 1 :]:
+            if r["t_ns"] - run[0]["t_ns"] > SERIES_S * NS:
+                break
+            if r["gesture"] == g and r["code"] in MISS_CODES:
+                if any(
+                    e["gesture"] == g and run[-1]["t_ns"] < e["t_ns"] < r["t_ns"] for e in events
+                ):
+                    break
+                run.append(r)
+        if len(run) >= REPEAT_N:
+            found.append(
+                {
+                    "kind": "repeated_failures",
+                    "t_ns": run[0]["t_ns"],
+                    "clip": (run[0]["t_ns"] - int(0.5 * NS), run[-1]["t_ns"] + int(1.0 * NS)),
+                    "detail": f"{g} rejected {len(run)} times in {(run[-1]['t_ns'] - run[0]['t_ns']) / NS:.1f} s without success ({', '.join(sorted({r['code'] for r in run}))})",
+                }
+            )
+            i = firsts.index(run[-1]) + 1
+        else:
+            i += 1
     for e in events:
         if (e.get("decision_s") or 0) > SLOW_S:
             found.append(
@@ -246,6 +281,37 @@ def score(records: list[dict], annotations: list) -> dict:
         used.update(inside)
     out["unannotated_events"] = len(events) - len(used)
     return {"totals": dict(out), "per_label": {k: dict(v) for k, v in per_label.items()}}
+
+
+def unique_frames(frames) -> dict:  # type: ignore[no-untyped-def]
+    """Brief 015.2 (CP 148.2): how many delivered frames are new camera observations.
+
+    A camera set to 60 fps may deliver repeated images (the driver duplicates frames when the
+    sensor runs slower, for example in low light). ``frames`` yields ``(t_ns, rgb)``; a frame
+    whose grey image differs from the previous one by less than
+    ``DUPLICATE_DIFF`` on average counts as a repeat."""
+    import cv2
+    import numpy as np
+
+    last = None
+    total = repeats = 0
+    first_ns = last_ns = None
+    for t_ns, rgb in frames:
+        grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.int16)
+        if last is not None and float(np.abs(grey - last).mean()) < DUPLICATE_DIFF:
+            repeats += 1
+        last = grey
+        total += 1
+        first_ns = t_ns if first_ns is None else first_ns
+        last_ns = t_ns
+    duration = (last_ns - first_ns) / NS if total > 1 else 0.0
+    unique = total - repeats
+    return {
+        "frames": total,
+        "repeated": repeats,
+        "delivered_fps": round((total - 1) / duration, 2) if duration else None,
+        "unique_fps": round((total - 1) / duration * unique / total, 2) if duration else None,
+    }
 
 
 def summary(records: list[dict]) -> dict:

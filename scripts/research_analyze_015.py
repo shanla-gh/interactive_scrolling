@@ -73,6 +73,11 @@ def main() -> int:
     parser.add_argument("--replay", action="store_true", help="re-run tracking on the video")
     parser.add_argument("--final", action="store_true", help="allow a registered holdout")
     parser.add_argument("--json", type=Path)
+    parser.add_argument(
+        "--unique-frames",
+        action="store_true",
+        help="decode the video and count repeated frames (requested vs. really observed fps)",
+    )
     args = parser.parse_args()
     from interactive_scrolling.research.dataset import holdout_of
 
@@ -128,6 +133,14 @@ def main() -> int:
             f["segment"] = next((s[2] for s in segments if s[0] <= f["t_ns"] <= s[1]), None)
     if annotations:
         report["score"] = analysis.score(records, annotations)
+    if args.unique_frames and (
+        args.source.is_dir() or args.source.suffix.lower() in VIDEO_SUFFIXES
+    ):
+        from interactive_scrolling.research.replay import iter_video
+
+        report["unique_frames"] = analysis.unique_frames(
+            (f.t_ns, f.image_rgb) for f in iter_video(args.source)
+        )
     print(json.dumps({k: v for k, v in report.items() if k != "suspicious"}, indent=1))
     t0 = records[0]["capture_ns"] if records else 0
     for f in found[:40]:
