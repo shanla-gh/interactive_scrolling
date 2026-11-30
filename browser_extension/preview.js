@@ -103,6 +103,15 @@ async function pump(track) {
       continue;
     }
     const crop = cropRect(frame);
+    // Diagnostics (read by scripts/measure_video_quality_015.py through DevTools).
+    globalThis.__lastFrame = {
+      display: [frame.displayWidth, frame.displayHeight],
+      coded: [frame.codedWidth, frame.codedHeight],
+      visible: frame.visibleRect ? [frame.visibleRect.x, frame.visibleRect.y, frame.visibleRect.width, frame.visibleRect.height] : null,
+      rect: context.rect,
+      crop,
+      capture: CAPTURE,
+    };
     if (!crop) {
       setState("hidden", "the Short is not on screen in the tab");
       frame.close();

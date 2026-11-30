@@ -81,3 +81,61 @@ at device resolution).
 The preview is painted with smooth (bilinear) scaling into the 9:16 frame. With `auto`, no
 scaling is needed at a stable window size. After a resize, the next frames already arrive at
 the new height.
+
+---
+
+## Brief 015.2 (M138): perceptual comparison, and whether the complaint is addressed
+
+Brief 015 counted pixels. Pixel count is not perceived quality, so Brief 015.2 compared
+pictures. `scripts/measure_video_quality_015.py --paused` does this:
+
+1. It pauses the Short, so the browser shows one constant frame.
+2. It takes the frame the app received.
+3. It takes the browser's own picture of the same Short area at device resolution
+   (`Page.captureScreenshot`).
+4. It compares both at the size the app displays: SSIM and PSNR on luminance, with the best
+   alignment within ±3 px.
+
+As a third, independent reference, it also draws the decoded video frame from the paused
+`<video>` element into a canvas.
+
+| Profile | Runs | SSIM vs the browser's picture | PSNR | Frames received | JPEG | Rate |
+|---|---|---|---|---|---|---|
+| performance (identical to the 0.14 pipeline) | 3 | 0.90 – 0.94 | 25.7 – 27.8 dB | 354 × 630 (upscaled 1.33×) | 30 – 53 KB | 20 – 30 fps |
+| **auto (the 0.15 default)** | 11 | **0.957 – 0.980** (median 0.972) | 25.8 – 31.9 dB | as painted (470 × 834) | 52 – 69 KB | 26 – 30 fps |
+| high | 3 | 0.977 – 0.982 | 28.7 – 31.5 dB | as painted | 59 – 133 KB | 23 – 30 fps |
+
+Different random Shorts in each run cause the spread. Each comparison is the same frame on
+both sides.
+
+**Result.**
+
+* The default preview is measurably closer to what the browser shows than the 0.14
+  pipeline: about 0.04 SSIM, with no upscaling.
+* `high` adds a little (about 0.01) for about twice the bytes and, at times, a lower rate.
+* The three profiles are kept: Automatic (default), High, Performance. A fourth "Balanced"
+  profile would sit between Automatic and Performance with no measurable purpose, so it was
+  not added (the brief asks for meaningful settings only).
+* The setting still says that it changes only the app's copy, never YouTube's stream.
+
+**A measurement artifact found and removed.** The first runs showed 4 of 21 comparisons
+failing badly (SSIM 0.3–0.6). The app's frame was magnified and anchored at the top-left. The
+decoded-frame reference showed that the browser's picture was right and the app's frame was
+the odd one. The cause was the order of the measurement: `Page.captureScreenshot` with a
+`scale` re-renders the page for a moment, and the frame fetched *after* it could come from
+that temporary rendering. With the app's frame taken first, 11 of 11 valid runs matched (one
+further run produced no result). The preview pipeline itself was correct. This also explains
+the inconsistent "sharpness ratio" Brief 015 had to discard, whose reference was additionally
+captured at CSS rather than device scale.
+
+**Is the Director's complaint addressed?** For the app's own preview of the browser, the
+measured gap has been closed as far as this pipeline can close it. For the source, no: YouTube
+still chooses the stream for the size of the player in the browser (720p for a player painted
+at about 490 × 880 device pixels). A larger browser window, or YouTube's own quality menu, is
+the only legitimate way to get more, and the app does not force it. Whether the result
+*looks* good enough is a human judgement, and remains in the validation checklist.
+
+**WebView2 Shared Feed player** (unchanged since Brief 015): it plays YouTube's official
+embedded player. Its stream is YouTube's adaptive choice for the player window size, and it
+can be raised only by making the window larger. There is no supported way to force a
+resolution, and none is attempted.

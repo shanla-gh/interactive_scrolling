@@ -52,6 +52,12 @@ def parse() -> argparse.Namespace:
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--seconds", type=float, default=8.0)
     parser.add_argument("--json", type=Path)
+    parser.add_argument(
+        "--paused",
+        action="store_true",
+        help="Brief 015.2: pause the Short and compare the app's frame with the browser's own "
+        "device-resolution picture of the same frame (SSIM, PSNR)",
+    )
     return parser.parse_args()
 
 
@@ -98,6 +104,45 @@ def sharpness(img: np.ndarray, size: tuple[int, int]) -> float:
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
     gray = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+def ssim(a: np.ndarray, b: np.ndarray) -> float:
+    """Mean structural similarity of two grayscale images (Gaussian window 11, sigma 1.5)."""
+    a, b = a.astype(np.float64), b.astype(np.float64)
+    c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    blur = lambda x: cv2.GaussianBlur(x, (11, 11), 1.5)  # noqa: E731
+    mu_a, mu_b = blur(a), blur(b)
+    var_a = blur(a * a) - mu_a**2
+    var_b = blur(b * b) - mu_b**2
+    cov = blur(a * b) - mu_a * mu_b
+    num = (2 * mu_a * mu_b + c1) * (2 * cov + c2)
+    den = (mu_a**2 + mu_b**2 + c1) * (var_a + var_b + c2)
+    return float((num / den)[8:-8, 8:-8].mean())
+
+
+def psnr(a: np.ndarray, b: np.ndarray) -> float:
+    mse = float(np.mean((a.astype(np.float64) - b.astype(np.float64)) ** 2))
+    return 99.0 if mse == 0 else 10 * np.log10(255**2 / mse)
+
+
+def compare(ref: np.ndarray, got: np.ndarray, size: tuple[int, int]) -> dict:
+    """Both pictures at ``size`` (reference downscaled with area averaging, the app frame
+    scaled with bicubic like the app's smooth scaling), best alignment within +-3 px."""
+    r = cv2.cvtColor(cv2.resize(ref, size, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    g = cv2.cvtColor(cv2.resize(got, size, interpolation=cv2.INTER_CUBIC), cv2.COLOR_BGR2GRAY)
+    best = (-1.0, 0, 0)
+    m = 3
+    for dx in range(-m, m + 1):
+        for dy in range(-m, m + 1):
+            a = r[m + dy : r.shape[0] - m + dy, m + dx : r.shape[1] - m + dx]
+            b = g[m : g.shape[0] - m, m : g.shape[1] - m]
+            score = ssim(a, b)
+            if score > best[0]:
+                best = (score, dx, dy)
+    score, dx, dy = best
+    a = r[m + dy : r.shape[0] - m + dy, m + dx : r.shape[1] - m + dx]
+    b = g[m : g.shape[0] - m, m : g.shape[1] - m]
+    return {"size": list(size), "ssim": round(score, 4), "psnr_db": round(psnr(a, b), 2), "shift": [dx, dy]}
 
 
 def main() -> int:
@@ -235,7 +280,65 @@ def main() -> int:
                 str(ARGS.out / f"app_received_{tag}.png"),
                 cv2.resize(got, disp, interpolation=cv2.INTER_CUBIC),
             )
-        window.grab().save(str(ARGS.out / f"app_window_{(ARGS.profile or 'default')}.png"))
+        if ARGS.paused:
+            # Same content in both pictures: the Short is paused, so the browser shows one frame
+            # and the tab capture keeps sending it. The reference is the browser's own picture at
+            # device resolution (what the user sees in the browser).
+            frames_before = bridge.preview.status().frames
+            pause_at = time.monotonic()
+            page.eval("document.querySelectorAll('video').forEach(v => v.pause())")
+            pump(app, 2.5)
+            st = bridge.preview.status()
+            report["paused_frames_received"] = st.frames - frames_before
+            report["paused_frame_age_s"] = st.frame_age_s
+            report["paused_seconds_since_pause"] = round(time.monotonic() - pause_at, 2)
+            # The app's frame first: Page.captureScreenshot re-renders the page at its own scale
+            # for a moment, and the tab capture can pick up such a frame (measured: magnified,
+            # top-left anchored frames when the frame was taken after the screenshot).
+            frame = bridge.preview.latest()
+            m2 = json.loads(page.eval(PAGE_METRICS))
+            x, y, w, h = m2["rect"]
+            shot = page.call(
+                "Page.captureScreenshot",
+                format="png",
+                clip={"x": x, "y": y, "width": w, "height": h, "scale": m2["dpr"]},
+                captureBeyondViewport=False,
+            )
+            ref = cv2.imdecode(np.frombuffer(base64.b64decode(shot["data"]), np.uint8), cv2.IMREAD_COLOR)
+            got = cv2.imdecode(np.frombuffer(frame.jpeg, np.uint8), cv2.IMREAD_COLOR) if frame else None
+            if ref is not None and got is not None:
+                report["paused_reference_px"] = [ref.shape[1], ref.shape[0]]
+                report["paused_received_px"] = [got.shape[1], got.shape[0]]
+                report["paused_at_app_display"] = compare(ref, got, disp)
+                report["paused_at_browser_size"] = compare(ref, got, (ref.shape[1], ref.shape[0]))
+                tag = (ARGS.profile or "default").replace(" ", "_") + (f"_{ARGS.json.stem}" if ARGS.json else "")
+                # A third, independent reference: the decoded frame itself (canvas from the paused
+                # video element), placed into the element box the way CSS object-fit places it.
+                src = page.eval(
+                    "(() => { const v = [...document.querySelectorAll('video')].find(x => { const r = x.getBoundingClientRect();"
+                    " return r.width > 50 && r.height > 50 && r.top < innerHeight && r.bottom > 0; });"
+                    " const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;"
+                    " c.getContext('2d').drawImage(v, 0, 0);"
+                    " return JSON.stringify({fit: getComputedStyle(v).objectFit, url: c.toDataURL('image/png')}); })()"
+                )
+                info = json.loads(src)
+                report["object_fit"] = info["fit"]
+                frame_src = cv2.imdecode(np.frombuffer(base64.b64decode(info["url"].split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
+                if frame_src is not None:
+                    report["decoded_vs_browser"] = compare(frame_src, ref, disp)
+                    report["decoded_vs_app"] = compare(frame_src, got, disp)
+                cv2.imwrite(str(ARGS.out / f"paused_reference_{tag}.png"), ref)
+                cv2.imwrite(str(ARGS.out / f"paused_received_{tag}.png"), got)
+        for target in browser.targets():
+            if target["url"].endswith("preview.html"):
+                from tests.browser_helpers import Session
+
+                doc = Session(target["webSocketDebuggerUrl"], target["id"])
+                try:
+                    report["extension_last_frame"] = doc.eval("JSON.stringify(globalThis.__lastFrame || null)")
+                finally:
+                    doc.close()
+                window.grab().save(str(ARGS.out / f"app_window_{(ARGS.profile or 'default')}.png"))
         window.stop_preview()
         pump(app, 1.0)
     finally:
