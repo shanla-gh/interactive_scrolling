@@ -41,17 +41,17 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 | M126 Watch Studio | M119, M120 | not started | |
 | M127 Dual Feed | M119 (one-autoplay rule) | not started | |
 | M128 Text chat | M121 | not started | |
-| M129 Camera / iPhone | – | camera benchmark tool done and run on the laptop webcam (MSMF and DirectShow: 60 fps request delivers 30 unique fps; 1080p request delivers 720p); iPhone options research and CAMERA_COMPATIBILITY_015 still to write; no iPhone connected (by the brief) | `reports/b15/camera_*.json` (local) |
-| M130 CV research lab | M129 | **recorder, reader, replay, protocols implemented and tested** (`87464b1`); synthetic end-to-end recording verified (653 frames, 0 dropped, checksums ok, 29.3 fps measured); in-app natural-session recording not yet | tests/unit/test_research_lab.py |
-| M131 Annotation and dataset | M130 | annotations, dataset manifest with holdout guard, annotation window and dataset CLI implemented and tested | research_annotate_015, research_dataset_015 |
-| M132 Replay and failure analysis | M130, M131 | failure analysis implemented; run on dev session S13 right: flags the known phase lock in `b13_rhythm_up_x6` (missed up then down; suppressed up series) and the left/right reversals in `b13_left_x4`; replay of a research recording through the real tracker verified | research_analyze_015 |
-| M133 Data collection guide | M129–M132 | not started | |
+| M129 Camera / iPhone | – | **done as research preparation**: webcam measured (30 fps max; 60 fps / 1080p requests not honoured), storage need measured (286 MB/min), iPhone routes researched (Windows phone camera is Android-only), offline iPhone import implemented and verified with a generated HEVC VFR clip; no iPhone connected (by the brief) | CAMERA_COMPATIBILITY_015.md |
+| M130 CV research lab | M129 | **done**: recorder, reader, replay, video import, protocols P00–P06 / N01 / S01 / G01–G02 with sync flash, live in-app research recording with per-recording consent, roles and ids (`5161583`, `d20c831`) | CV_RESEARCH_LAB_015.md |
+| M131 Annotation and dataset | M130 | **done**: annotation window, dataset manifest, holdout protection (registered and legacy holdouts refused; spent holdouts stay spent) | DATASET_PROTOCOL_016.md |
+| M132 Replay and failure analysis | M130, M131 | **done**: failure analysis and scoring; first run on S13 finds the known phase lock; precision unmeasured until annotated data exists | CV_RESEARCH_LAB_015.md §8 |
+| M133 Data collection guide | M129–M132 | **done**: 28 recording cards with the 25 fields, generated from the protocol code; command forms run in PowerShell (`83bd46d`) | DIRECTOR_DATA_COLLECTION_GUIDE_016.md |
 | M134 UI 2.0 | features | not started | |
 | M135 Regression / performance / packaging | all | not started | |
 
 ## Latest verified commit
 
-`95b61df` (M119).
+`83bd46d` (M133).
 
 ## Outstanding problems
 
@@ -59,6 +59,6 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 
 ## Next action
 
-Commit the annotation window and dataset CLI checkpoint, then write CV_RESEARCH_LAB_015,
-CAMERA_COMPATIBILITY_015 (incl. iPhone options, research only) and DATASET_PROTOCOL_016, then
-the Director Data Collection Guide (M133) using only the tested commands above.
+M121 native voice: measure the WebRTC-in-WebView2 route with synthetic audio (fake media
+devices), signalling over the encrypted session; then M122, M120, M124, M125, M123, M134,
+M135.
