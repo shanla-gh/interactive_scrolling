@@ -87,6 +87,7 @@ def protocol_card(
     reset: str = "",
     retake: str = "",
     session: str = "",
+    conditions: str = "",
 ) -> None:
     p = PROTOCOLS[pid]
     seconds = p.seconds + 3 + (1 if p.gaze else 0)
@@ -97,7 +98,7 @@ def protocol_card(
         "L1": "laptop camera, room light",
         "L2": "laptop camera, daylight",
         "L3": "laptop camera, desk lamp",
-    }[light]
+    }[light] + (f", {conditions}" if conditions else "")
     cmd = f'{REC} --protocol {pid} --id {rid}{role_args} --conditions "{cond}" --consent{gaze}{extra_args}'
     label = {
         "development": "Prompts become draft labels; you confirm or correct them later in the annotation tool (Brief 016). During recording press M (missed), W (wrong), U (unsure) whenever you notice one",
@@ -172,6 +173,15 @@ DEV = [
 ]
 for rid, pid, obj in DEV:
     protocol_card(rid, pid, "development", obj, "L1", session="A")
+protocol_card(
+    "D016-07",
+    "P01",
+    "development",
+    "Both hands: the upward strokes and their returns with your OTHER hand (the engine must not depend on which hand scrolls).",
+    "L1",
+    session="A",
+    conditions="other hand",
+)
 protocol_card(
     "D016-G1",
     "G01",
@@ -285,7 +295,7 @@ def live_card(rid: str, role: str, session: str, light: str) -> None:
         connection=CONNECT_LAPTOP,
         resolution="1280x720 (Settings > Camera, the default)",
         fps="30 (default)",
-        fps_check="Settings > Privacy & system > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 %",
+        fps_check="Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 %",
         position=POSITION,
         distance=DISTANCE,
         framing=FRAMING,
@@ -302,7 +312,7 @@ def live_card(rid: str, role: str, session: str, light: str) -> None:
             if role != "holdout"
             else "Not watched or annotated before the freeze."
         ),
-        command=rf"{PY} -m interactive_scrolling   (then in the app: Start camera; Settings > Privacy & system > Research recording: Folder {OUT}, Stop after 10 minutes, Use as '{use_as}', Recording id {rid}, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)",
+        command=rf"{PY} -m interactive_scrolling   (then in the app: Start camera; Settings > Advanced > Research recording: Folder {OUT}, Stop after 10 minutes, Use as '{use_as}', Recording id {rid}, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)",
         filename=f"{rid}\\ (folder)",
         directory=OUT
         + " (choose it once with Choose...; the default folder is on drive C:, which is nearly full)",
@@ -408,9 +418,43 @@ def cell(value: object) -> str:
     return text
 
 
+TIERS = {
+    "Essential": (
+        "D016-00",
+        "D016-01",
+        "D016-02",
+        "D016-03",
+        "D016-N1",
+        "D016-S1",
+        "H016-01",
+        "H016-02",
+        "H016-03",
+        "H016-N1",
+        "H016-N2",
+        "H016-S1",
+    ),
+    "High value": (
+        "D016-05",
+        "D016-06",
+        "D016-07",
+        "D016-G1",
+        "D016-G2",
+        "H016-04",
+        "H016-G1",
+        "H016-G2",
+        "V016-01",
+        "V016-02",
+        "V016-03",
+        "V016-N1",
+    ),
+    "Optional": ("D016-04", "V016-G1", "I016-01", "I016-02", "I016-03"),
+}
+TIER_OF = {rid: tier for tier, ids in TIERS.items() for rid in ids}
+
+
 def render_card(c: dict) -> str:
     lines = [
-        f"#### {c['id']}  (session {c['session']}, {c['role']})",
+        f"#### {c['id']}  ({TIER_OF.get(c['id'], 'Optional')}; session {c['session']}, {c['role']})",
         "",
         "| Field | Value |",
         "|---|---|",
@@ -423,6 +467,14 @@ def render_card(c: dict) -> str:
             value = ", ".join(dict.fromkeys(value))
         lines.append(f"| {title} | {cell(value)} |")
     return "\n".join(lines) + "\n"
+
+
+def _seconds(c: dict) -> float:
+    import re
+
+    d = c["duration"]
+    n = float(re.match(r"(\d+)", d).group(1))
+    return n * 60 if "min" in d.split("(")[0] else n
 
 
 def total(session: str) -> tuple[float, float]:
@@ -457,9 +509,16 @@ def length(m: float) -> str:
 
 summary = "\n".join(f"| {s} | {length(m)} | {gb:.1f} GB |" for s, m, gb in rows)
 summary += f"\n| A, optional iPhone | {iph_m:.0f} min (filmed during D016-01, D016-05, D016-G1) | about {iph_m * GB_PER_MIN * 4.3 + iph_m * 0.15:.1f} GB |"
+missing = [c["id"] for c in CARDS if c["id"] not in TIER_OF]
+assert not missing, f"cards without a tier: {missing}"
+priority = "\n".join(
+    f"| {tier} | {', '.join(ids)} | {round(sum(_seconds(c) for c in CARDS if c['id'] in ids) / 60)} min |"
+    for tier, ids in TIERS.items()
+)
 total_m = sum(m for _, m, _ in rows)
 body = (
-    body.replace("{{SUMMARY}}", summary)
+    body.replace("{{PRIORITY}}", priority)
+    .replace("{{SUMMARY}}", summary)
     .replace("{{TOTAL_MIN}}", f"{total_m:.0f}")
     .replace("{{TOTAL_GB}}", f"{total_m * GB_PER_MIN:.0f}")
 )

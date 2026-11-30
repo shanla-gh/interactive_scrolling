@@ -24,12 +24,12 @@ is fixed in advance in `DATASET_PROTOCOL_016.md`, so the results cannot be bent 
 | Session | Recording time | Storage |
 |---|---|---|
 | 0 | 23 s | 0.1 GB |
-| A | 35 min | 10.4 GB |
+| A | 36 min | 10.9 GB |
 | B | 13 min | 3.8 GB |
 | C | 41 min | 12.2 GB |
 | A, optional iPhone | 6 min (filmed during D016-01, D016-05, D016-G1) | about 9.3 GB |
 
-In total about **88 minutes of recording** and **27 GB** for the
+In total about **90 minutes of recording** and **27 GB** for the
 laptop recordings. With setup and breaks, plan for:
 
 * Session 0: 15 min;
@@ -54,6 +54,20 @@ sitting would add little.
 **Nothing needs to be bought.** No studio light, no extra camera and no subscription is
 needed. The laptop webcam is enough for a complete dataset. The iPhone is a comparison,
 recorded on the phone itself; no iPhone driver or app is installed.
+
+### What matters most (collect in this order of priority)
+
+| Priority | Recordings | Recording time |
+|---|---|---|
+| Essential | D016-00, D016-01, D016-02, D016-03, D016-N1, D016-S1, H016-01, H016-02, H016-03, H016-N1, H016-N2, H016-S1 | 60 min |
+| High value | D016-05, D016-06, D016-07, D016-G1, D016-G2, H016-04, H016-G1, H016-G2, V016-01, V016-02, V016-03, V016-N1 | 26 min |
+| Optional | D016-04, V016-G1, I016-01, I016-02, I016-03 | 10 min |
+
+*Essential* recordings let Brief 016 study the main failure (a missed upward stroke whose
+return is read as a down command), natural scrolling and false commands, and evaluate on
+untouched data. *High value* adds the new gestures, both hands, gaze and validation.
+*Optional* adds the distance and amplitude study, lamp gaze and the iPhone comparison.
+Collecting only the essential set is already useful; collect the rest when you can.
 
 ## 2. Rules that protect the data
 
@@ -159,7 +173,7 @@ cd E:\interactive_scrolling
 6. Repeat step 3 at the start of every session day (B and C), as a quick check that stores
    nothing.
 
-#### D016-00  (session 0, development)
+#### D016-00  (Essential; session 0, development)
 
 | Field | Value |
 |---|---|
@@ -194,12 +208,30 @@ cd E:\interactive_scrolling
 
 Order, with breaks:
 
-1. D016-01, D016-02, D016-03, then **5 minutes' break**.
-2. D016-04, D016-05, D016-06, then **10 minutes' break** (walk around; hands rest).
-3. D016-N1 (10 min of ordinary activity), then **5 minutes' break**.
-4. D016-G1, D016-G2: first **calibrate the eyes in the app**, in Settings > Eye tracking >
-   Calibrate..., then close the app before starting the commands.
-5. D016-S1: the natural session, in the app (instructions in its card and §8).
+1. **Pilot first:** D016-01 only. Then check it before anything else:
+
+   ```powershell
+   .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-01
+   .venv\Scripts\python.exe scripts\research_analyze_015.py research_recordings\D016-01
+   .venv\Scripts\python.exe scripts\research_annotate_015.py research_recordings\D016-01
+   ```
+
+   Continue only if all of these hold:
+
+   * `verify` says `ok`;
+   * the analysis reports about 30 fps;
+   * in the annotation window your hand and the green skeleton are visible during the
+     prompted strokes.
+
+   If anything is off, stop and fix the camera, light or framing first (§11). Nothing else
+   should be recorded until the pilot is right.
+2. D016-02, D016-03, then **5 minutes' break**.
+3. D016-07 (your other hand), D016-04, D016-05, D016-06, then **10 minutes' break** (walk
+   around; hands rest).
+4. D016-N1 (10 min of ordinary activity), then **5 minutes' break**.
+5. D016-G1, D016-G2: first **calibrate the eyes in the app**, in Settings > Camera & Tracking
+   > Eye tracking > Calibrate..., then close the app before starting the commands.
+6. D016-S1: the natural session, in the app (instructions in its card and §8).
 
 The prompted recordings (P-protocols) run in **Test Mode**: the app recognizes and records
 but never acts on the browser. The natural session D016-S1 is **Live**, with real
@@ -212,7 +244,7 @@ During any prompted recording you can press:
 * **U** when unsure;
 * **Esc** to stop early (the recording is kept and closed properly).
 
-#### D016-01  (session A, development)
+#### D016-01  (Essential; session A, development)
 
 | Field | Value |
 |---|---|
@@ -242,7 +274,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 507 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-02  (session A, development)
+#### D016-02  (Essential; session A, development)
 
 | Field | Value |
 |---|---|
@@ -272,7 +304,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 456 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-03  (session A, development)
+#### D016-03  (Essential; session A, development)
 
 | Field | Value |
 |---|---|
@@ -302,7 +334,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 553 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-04  (session A, development)
+#### D016-04  (Optional; session A, development)
 
 | Field | Value |
 |---|---|
@@ -332,7 +364,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 712 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-05  (session A, development)
+#### D016-05  (High value; session A, development)
 
 | Field | Value |
 |---|---|
@@ -362,7 +394,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 947 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-06  (session A, development)
+#### D016-06  (High value; session A, development)
 
 | Field | Value |
 |---|---|
@@ -392,7 +424,37 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 563 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-G1  (session A, development)
+#### D016-07  (High value; session A, development)
+
+| Field | Value |
+|---|---|
+| 1. Recording ID | D016-07 |
+| 2. Research objective | Both hands: the upward strokes and their returns with your OTHER hand (the engine must not depend on which hand scrolls). Protocol P01: Fast and slow upward finger strokes with the natural way back: the phase-lock material (a missed up whose return is read as down). |
+| 3. Dataset role | development |
+| 4. Camera | Integrated laptop webcam (camera index 0, Media Foundation) |
+| 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
+| 6. Requested resolution | 1280x720 (the default) |
+| 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
+| 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
+| 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
+| 12. Lighting | L1 ordinary room light (ceiling light on, curtains as usual) |
+| 13. Exact duration | 99 s (96 s of prompts + 3 s start) |
+| 14. Exact movements | As prompted on screen, step by step (the list below is exactly what the window shows) |
+| 15. Movement order | 1. (4 s) Rest your hands normally (no gestures).<br>2. (20 s) Swipe UP, then let the finger come back however it naturally does. 6 times, normal speed.<br>3. (4 s) Rest your hands normally (no gestures).<br>4. (20 s) Quick FLICKS up with the finger (wrist still). 6 times.<br>5. (4 s) Rest your hands normally (no gestures).<br>6. (20 s) SLOW, clear swipes up. 4 times.<br>7. (4 s) Rest your hands normally (no gestures).<br>8. (20 s) Scroll UP rhythmically as when skipping Shorts, 8 times in a row. |
+| 16. Repetitions | intended_up x6, intended_up x6, intended_up x4, intended_up x8 |
+| 17. Speed variation | Your own natural speeds. Where a prompt says fast, slow, rhythmic or relaxed, do that; otherwise do not try to please the app |
+| 18. Natural reset | Let the hand return the way it naturally does after each stroke. Do not hold it still or hide the return to help the app |
+| 19. Labelling method | Prompts become draft labels; you confirm or correct them later in the annotation tool (Brief 016). During recording press M (missed), W (wrong), U (unsure) whenever you notice one |
+| 20. PowerShell command | `.venv\Scripts\python.exe scripts\research_record_015.py --protocol P01 --id D016-07 --conditions "laptop camera, room light, other hand" --consent` |
+| 21. Expected output | D016-07\ (folder) with meta.json, video_000.avi, frames.jsonl, events.jsonl, manifest.json |
+| 22. Output directory | E:\interactive_scrolling\research_recordings |
+| 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-07  →  'D016-07: ok' |
+| 24. Estimated storage | about 507 MB |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+
+#### D016-G1  (High value; session A, development)
 
 | Field | Value |
 |---|---|
@@ -422,7 +484,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 430 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-G2  (session A, development)
+#### D016-G2  (High value; session A, development)
 
 | Field | Value |
 |---|---|
@@ -452,7 +514,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 384 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-N1  (session A, development)
+#### D016-N1  (Essential; session A, development)
 
 | Field | Value |
 |---|---|
@@ -482,7 +544,7 @@ During any prompted recording you can press:
 | 24. Estimated storage | about 3.0 GB |
 | 25. Retake only if | Technical failures only (as above). Do not retake because the activity felt unnatural |
 
-#### D016-S1  (session A, development)
+#### D016-S1  (Essential; session A, development)
 
 | Field | Value |
 |---|---|
@@ -493,7 +555,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (Settings > Camera, the default) |
 | 7. Requested FPS | 30 (default) |
-| 8. Actual FPS verification | Settings > Privacy & system > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
+| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -505,7 +567,7 @@ During any prompted recording you can press:
 | 17. Speed variation | Natural; do not slow down or exaggerate to help the app |
 | 18. Natural reset | Natural |
 | 19. Labelling method | Press Ctrl+Alt+M when a gesture was missed, Ctrl+Alt+W when the app did something you did not intend, Ctrl+Alt+U when unsure (system-wide shortcuts, like the emergency Ctrl+Alt+D; the REC sign lists them when they are active). Check once at the start: press Ctrl+Alt+U with the browser in front and look for 'MARKED' on the camera view. Every action and its result is recorded automatically. Annotated in Brief 016. |
-| 20. PowerShell command | `.venv\Scripts\python.exe -m interactive_scrolling   (then in the app: Start camera; Settings > Privacy & system > Research recording: Folder E:\interactive_scrolling\research_recordings, Stop after 10 minutes, Use as 'Development data', Recording id D016-S1, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)` |
+| 20. PowerShell command | `.venv\Scripts\python.exe -m interactive_scrolling   (then in the app: Start camera; Settings > Advanced > Research recording: Folder E:\interactive_scrolling\research_recordings, Stop after 10 minutes, Use as 'Development data', Recording id D016-S1, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)` |
 | 21. Expected output | D016-S1\ (folder) |
 | 22. Output directory | E:\interactive_scrolling\research_recordings (choose it once with Choose...; the default folder is on drive C:, which is nearly full) |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-S1 |
@@ -523,7 +585,7 @@ Order:
 4. In the evening, with the desk lamp (L3): calibrate the eyes again in the app, close the
    app, then record V016-G1.
 
-#### V016-01  (session B, validation)
+#### V016-01  (High value; session B, validation)
 
 | Field | Value |
 |---|---|
@@ -553,7 +615,7 @@ Order:
 | 24. Estimated storage | about 507 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### V016-02  (session B, validation)
+#### V016-02  (High value; session B, validation)
 
 | Field | Value |
 |---|---|
@@ -583,7 +645,7 @@ Order:
 | 24. Estimated storage | about 456 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### V016-03  (session B, validation)
+#### V016-03  (High value; session B, validation)
 
 | Field | Value |
 |---|---|
@@ -613,7 +675,7 @@ Order:
 | 24. Estimated storage | about 947 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### V016-G1  (session B, validation)
+#### V016-G1  (Optional; session B, validation)
 
 | Field | Value |
 |---|---|
@@ -643,7 +705,7 @@ Order:
 | 24. Estimated storage | about 430 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### V016-N1  (session B, validation)
+#### V016-N1  (High value; session B, validation)
 
 | Field | Value |
 |---|---|
@@ -682,11 +744,11 @@ Order:
 
 1. H016-01, H016-02, H016-03, H016-04, then 10 minutes' break.
 2. H016-N1, H016-N2, then 5 minutes' break.
-3. **Fresh eye calibration** in the app (Settings > Eye tracking > Calibrate...). Close the
+3. **Fresh eye calibration** in the app (Settings > Camera & Tracking > Eye tracking > Calibrate...). Close the
    app, then record H016-G1 and H016-G2.
 4. H016-S1, the natural session in the app, set to "Independent evaluation (holdout)".
 
-#### H016-01  (session C, holdout)
+#### H016-01  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -716,7 +778,7 @@ Order:
 | 24. Estimated storage | about 507 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-02  (session C, holdout)
+#### H016-02  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -746,7 +808,7 @@ Order:
 | 24. Estimated storage | about 456 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-03  (session C, holdout)
+#### H016-03  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -776,7 +838,7 @@ Order:
 | 24. Estimated storage | about 553 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-04  (session C, holdout)
+#### H016-04  (High value; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -806,7 +868,7 @@ Order:
 | 24. Estimated storage | about 947 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-G1  (session C, holdout)
+#### H016-G1  (High value; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -836,7 +898,7 @@ Order:
 | 24. Estimated storage | about 430 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-G2  (session C, holdout)
+#### H016-G2  (High value; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -866,7 +928,7 @@ Order:
 | 24. Estimated storage | about 384 MB |
 | 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### H016-N1  (session C, holdout)
+#### H016-N1  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -896,7 +958,7 @@ Order:
 | 24. Estimated storage | about 3.0 GB |
 | 25. Retake only if | Technical failures only (as above). Do not retake because the activity felt unnatural |
 
-#### H016-N2  (session C, holdout)
+#### H016-N2  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -926,7 +988,7 @@ Order:
 | 24. Estimated storage | about 3.0 GB |
 | 25. Retake only if | Technical failures only (as above). Do not retake because the activity felt unnatural |
 
-#### H016-S1  (session C, holdout)
+#### H016-S1  (Essential; session C, holdout)
 
 | Field | Value |
 |---|---|
@@ -937,7 +999,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (Settings > Camera, the default) |
 | 7. Requested FPS | 30 (default) |
-| 8. Actual FPS verification | Settings > Privacy & system > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
+| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -949,7 +1011,7 @@ Order:
 | 17. Speed variation | Natural; do not slow down or exaggerate to help the app |
 | 18. Natural reset | Natural |
 | 19. Labelling method | Press Ctrl+Alt+M when a gesture was missed, Ctrl+Alt+W when the app did something you did not intend, Ctrl+Alt+U when unsure (system-wide shortcuts, like the emergency Ctrl+Alt+D; the REC sign lists them when they are active). Check once at the start: press Ctrl+Alt+U with the browser in front and look for 'MARKED' on the camera view. Every action and its result is recorded automatically. Not watched or annotated before the freeze. |
-| 20. PowerShell command | `.venv\Scripts\python.exe -m interactive_scrolling   (then in the app: Start camera; Settings > Privacy & system > Research recording: Folder E:\interactive_scrolling\research_recordings, Stop after 10 minutes, Use as 'Independent evaluation (holdout)', Recording id H016-S1, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)` |
+| 20. PowerShell command | `.venv\Scripts\python.exe -m interactive_scrolling   (then in the app: Start camera; Settings > Advanced > Research recording: Folder E:\interactive_scrolling\research_recordings, Stop after 10 minutes, Use as 'Independent evaluation (holdout)', Recording id H016-S1, tick the consent box, Start research recording; set Gesture control to Live; open Shorts in the paired browser)` |
 | 21. Expected output | H016-S1\ (folder) |
 | 22. Output directory | E:\interactive_scrolling\research_recordings (choose it once with Choose...; the default folder is on drive C:, which is nearly full) |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-S1 |
@@ -966,7 +1028,7 @@ Order:
    ```
 
    Then press **Start camera**, and open YouTube Shorts in the paired browser.
-2. Open **Settings > Privacy & system > Research recording**:
+2. Open **Settings > Advanced > Research recording**:
    * **Folder:** choose `E:\interactive_scrolling\research_recordings` with **Choose...**
      (this needs doing once; the default folder is on C:).
    * **Stop after:** 10 minutes.
@@ -1010,12 +1072,15 @@ alongside the laptop:
 
    For I016-03 (with D016-G1), skip the clap: the white flash at the start and end of the
    gaze protocol aligns the two videos.
-4. Copy the videos to the PC with the cable: File Explorer > Apple iPhone > Internal
+4. Use the **rear** camera if you can. With the front camera and the iPhone setting
+   *Settings > Camera > Mirror Front Camera* on, add `--mirrored` to the import command
+   (otherwise left and right would be swapped in the data).
+5. Copy the videos to the PC with the cable: File Explorer > Apple iPhone > Internal
    Storage > DCIM, to any folder such as `C:\Users\<you>\Videos\iphone016`. Then run each
    card's import command with the copied file's path. The original file is never changed
    or deleted.
 
-#### I016-01  (session A (optional), development)
+#### I016-01  (Optional; session A (optional), development)
 
 | Field | Value |
 |---|---|
@@ -1045,7 +1110,7 @@ alongside the laptop:
 | 24. Estimated storage | about 2.3 GB for the imported copy (1080p60 is about 4x the 720p30 rate) plus the original .MOV (about 0.1-0.2 GB per minute) |
 | 25. Retake only if | Phone fell or moved, the clap is not visible to both cameras, or the phone stopped. The laptop take still counts on its own |
 
-#### I016-02  (session A (optional), development)
+#### I016-02  (Optional; session A (optional), development)
 
 | Field | Value |
 |---|---|
@@ -1075,7 +1140,7 @@ alongside the laptop:
 | 24. Estimated storage | about 4.1 GB for the imported copy (1080p60 is about 4x the 720p30 rate) plus the original .MOV (about 0.1-0.2 GB per minute) |
 | 25. Retake only if | Phone fell or moved, the clap is not visible to both cameras, or the phone stopped. The laptop take still counts on its own |
 
-#### I016-03  (session A (optional), development)
+#### I016-03  (Optional; session A (optional), development)
 
 | Field | Value |
 |---|---|

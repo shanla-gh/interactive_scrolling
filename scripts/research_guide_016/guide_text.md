@@ -51,6 +51,18 @@ sitting would add little.
 needed. The laptop webcam is enough for a complete dataset. The iPhone is a comparison,
 recorded on the phone itself; no iPhone driver or app is installed.
 
+### What matters most (collect in this order of priority)
+
+| Priority | Recordings | Recording time |
+|---|---|---|
+{{PRIORITY}}
+
+*Essential* recordings let Brief 016 study the main failure (a missed upward stroke whose
+return is read as a down command), natural scrolling and false commands, and evaluate on
+untouched data. *High value* adds the new gestures, both hands, gaze and validation.
+*Optional* adds the distance and amplitude study, lamp gaze and the iPhone comparison.
+Collecting only the essential set is already useful; collect the rest when you can.
+
 ## 2. Rules that protect the data
 
 1. **Behave naturally.** Do not slow down, exaggerate or hold still to help the app. Its
@@ -161,12 +173,30 @@ cd E:\interactive_scrolling
 
 Order, with breaks:
 
-1. D016-01, D016-02, D016-03, then **5 minutes' break**.
-2. D016-04, D016-05, D016-06, then **10 minutes' break** (walk around; hands rest).
-3. D016-N1 (10 min of ordinary activity), then **5 minutes' break**.
-4. D016-G1, D016-G2: first **calibrate the eyes in the app**, in Settings > Eye tracking >
-   Calibrate..., then close the app before starting the commands.
-5. D016-S1: the natural session, in the app (instructions in its card and §8).
+1. **Pilot first:** D016-01 only. Then check it before anything else:
+
+   ```powershell
+   .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-01
+   .venv\Scripts\python.exe scripts\research_analyze_015.py research_recordings\D016-01
+   .venv\Scripts\python.exe scripts\research_annotate_015.py research_recordings\D016-01
+   ```
+
+   Continue only if all of these hold:
+
+   * `verify` says `ok`;
+   * the analysis reports about 30 fps;
+   * in the annotation window your hand and the green skeleton are visible during the
+     prompted strokes.
+
+   If anything is off, stop and fix the camera, light or framing first (§11). Nothing else
+   should be recorded until the pilot is right.
+2. D016-02, D016-03, then **5 minutes' break**.
+3. D016-07 (your other hand), D016-04, D016-05, D016-06, then **10 minutes' break** (walk
+   around; hands rest).
+4. D016-N1 (10 min of ordinary activity), then **5 minutes' break**.
+5. D016-G1, D016-G2: first **calibrate the eyes in the app**, in Settings > Camera & Tracking
+   > Eye tracking > Calibrate..., then close the app before starting the commands.
+6. D016-S1: the natural session, in the app (instructions in its card and §8).
 
 The prompted recordings (P-protocols) run in **Test Mode**: the app recognizes and records
 but never acts on the browser. The natural session D016-S1 is **Live**, with real
@@ -201,7 +231,7 @@ Order:
 
 1. H016-01, H016-02, H016-03, H016-04, then 10 minutes' break.
 2. H016-N1, H016-N2, then 5 minutes' break.
-3. **Fresh eye calibration** in the app (Settings > Eye tracking > Calibrate...). Close the
+3. **Fresh eye calibration** in the app (Settings > Camera & Tracking > Eye tracking > Calibrate...). Close the
    app, then record H016-G1 and H016-G2.
 4. H016-S1, the natural session in the app, set to "Independent evaluation (holdout)".
 
@@ -216,7 +246,7 @@ Order:
    ```
 
    Then press **Start camera**, and open YouTube Shorts in the paired browser.
-2. Open **Settings > Privacy & system > Research recording**:
+2. Open **Settings > Advanced > Research recording**:
    * **Folder:** choose `E:\interactive_scrolling\research_recordings` with **Choose...**
      (this needs doing once; the default folder is on C:).
    * **Stop after:** 10 minutes.
@@ -260,7 +290,10 @@ alongside the laptop:
 
    For I016-03 (with D016-G1), skip the clap: the white flash at the start and end of the
    gaze protocol aligns the two videos.
-4. Copy the videos to the PC with the cable: File Explorer > Apple iPhone > Internal
+4. Use the **rear** camera if you can. With the front camera and the iPhone setting
+   *Settings > Camera > Mirror Front Camera* on, add `--mirrored` to the import command
+   (otherwise left and right would be swapped in the data).
+5. Copy the videos to the PC with the cable: File Explorer > Apple iPhone > Internal
    Storage > DCIM, to any folder such as `C:\Users\<you>\Videos\iphone016`. Then run each
    card's import command with the copied file's path. The original file is never changed
    or deleted.
