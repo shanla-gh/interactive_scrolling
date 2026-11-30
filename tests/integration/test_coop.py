@@ -369,3 +369,26 @@ def test_repeated_encrypted_connects_never_stall(pair) -> None:
         assert time.monotonic() - started < 2.0
         g.disconnect()
         assert wait_until(lambda: host.status().peer is None, timeout_s=3)
+
+
+def test_a_host_refusal_is_reported_even_if_the_socket_closed_first(pair, monkeypatch) -> None:
+    """Brief 014 (run 3 of the suite): the Host may close a refused connection before the
+    Guest reads the certificate; the Guest must still get the Host's reason, not a crash."""
+    from interactive_scrolling.integrations.studio import media_tls
+
+    host, guest, code, _browser, _hd, guest_dispatcher = pair
+    join(host, guest, code, guest_dispatcher)
+    monkeypatch.setattr(media_tls, "peer_fingerprint", lambda sock: None)
+    with pytest.raises(CoopError) as info:
+        CoopGuest("Third").connect("127.0.0.1", host.port, code)
+    assert "already has a guest" in str(info.value)
+
+
+def test_fingerprint_of_a_closed_socket_is_none() -> None:
+    from interactive_scrolling.integrations.studio import media_tls
+
+    class Closed:
+        def getpeercert(self, binary_form=False):  # type: ignore[no-untyped-def]
+            raise AttributeError("'NoneType' object has no attribute 'getpeercert'")
+
+    assert media_tls.peer_fingerprint(Closed()) is None

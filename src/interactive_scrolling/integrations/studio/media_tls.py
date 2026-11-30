@@ -98,7 +98,12 @@ def client_context() -> ssl.SSLContext:
 def peer_fingerprint(sock) -> str | None:  # type: ignore[no-untyped-def]
     """The fingerprint of the certificate the server presented on this TLS socket."""
     getpeercert = getattr(sock, "getpeercert", None)
-    der = getpeercert(binary_form=True) if getpeercert is not None else None
+    try:
+        der = getpeercert(binary_form=True) if getpeercert is not None else None
+    except (OSError, ValueError, AttributeError):
+        # The peer already closed the connection (e.g. a Host refusing a third Guest): the
+        # caller reports the peer's reason instead (Brief 014).
+        return None
     return fingerprint(der) if der else None
 
 

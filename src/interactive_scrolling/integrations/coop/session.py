@@ -880,6 +880,15 @@ class CoopGuest:
             raise CoopError(friendly_error(exc), friendly=True) from exc
         fp = media_tls.peer_fingerprint(ws.socket) or ""
         if not fp:
+            # Either the Host closed at once (session full, expired...) or TLS is missing.
+            try:
+                ws.recv(timeout=1.0)
+            except ConnectionClosed as exc:
+                code_ = exc.rcvd.code if exc.rcvd else None
+                reason = exc.rcvd.reason if exc.rcvd else "connection closed"
+                raise CoopError(refusal_message(code_, reason), friendly=True) from exc
+            except TimeoutError:
+                pass
             ws.close()
             raise CoopError("The connection to the host is not encrypted.", friendly=True)
         try:
