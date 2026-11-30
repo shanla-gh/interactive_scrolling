@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -46,31 +47,48 @@ class WatchPanel(QWidget):
         note.setObjectName("hint")
         note.setWordWrap(True)
         root.addWidget(note)
+        # Now playing: what is on, and the transport controls (Play / pause is primary).
+        card = QFrame()
+        card.setObjectName("watchNowPlaying")
+        box = QVBoxLayout(card)
+        box.setContentsMargins(16, 12, 16, 12)
+        box.setSpacing(8)
+        head = QLabel("Now playing")
+        head.setObjectName("sectionTitle")
+        box.addWidget(head)
+        self.now = QLabel()
+        self.now.setObjectName("watchNow")
+        self.now.setAccessibleName("Now playing")
+        box.addWidget(self.now)
         row = QHBoxLayout()
-        self.link = QLineEdit()
-        self.link.setPlaceholderText("Paste a YouTube link or video id")
-        self.link.setAccessibleName("YouTube link to add")
-        self.link.returnPressed.connect(self._add)
-        add = QPushButton("Add to queue")
-        add.setObjectName("primaryButton")
-        add.clicked.connect(self._add)
-        row.addWidget(self.link, 1)
-        row.addWidget(add)
-        root.addLayout(row)
-        self.list = QListWidget()
-        self.list.setAccessibleName("Queue")
-        root.addWidget(self.list, 1)
-        row = QHBoxLayout()
+        row.setSpacing(6)
         self.buttons: dict[str, QPushButton] = {}
-        for text, slot in (
-            ("Up", lambda: self._move(-1)),
-            ("Down", lambda: self._move(1)),
-            ("Remove", self._remove),
+        for text, action in (
+            ("Previous", ActionType.WATCH_PREVIOUS),
+            ("Back 10 s", ActionType.WATCH_SEEK_BACK),
+            ("Play / pause", ActionType.WATCH_TOGGLE_PLAYBACK),
+            ("Forward 10 s", ActionType.WATCH_SEEK_FORWARD),
+            ("Next", ActionType.WATCH_NEXT),
         ):
             b = QPushButton(text)
-            b.clicked.connect(slot)
+            if action is ActionType.WATCH_TOGGLE_PLAYBACK:
+                b.setObjectName("primaryButton")
+            b.clicked.connect(lambda _c=False, a=action: self._control(a))
             row.addWidget(b)
             self.buttons[text] = b
+        row.addStretch(1)
+        box.addLayout(row)
+        self.state = QLabel()
+        self.state.setObjectName("dimHint")
+        self.state.setWordWrap(True)
+        self.state.setAccessibleName("Watch status")
+        box.addWidget(self.state)
+        root.addWidget(card)
+        # Queue: add, list, manage.
+        row = QHBoxLayout()
+        head = QLabel("Queue")
+        head.setObjectName("sectionTitle")
+        row.addWidget(head)
         row.addStretch(1)
         self.mode = QComboBox()
         self.mode.addItem("Queue: up / down change the video", "queue")
@@ -82,27 +100,34 @@ class WatchPanel(QWidget):
         row.addWidget(self.mode)
         root.addLayout(row)
         row = QHBoxLayout()
-        for text, action in (
-            ("Back 10 s", ActionType.WATCH_SEEK_BACK),
-            ("Play / pause", ActionType.WATCH_TOGGLE_PLAYBACK),
-            ("Forward 10 s", ActionType.WATCH_SEEK_FORWARD),
-            ("Previous", ActionType.WATCH_PREVIOUS),
-            ("Next", ActionType.WATCH_NEXT),
+        self.link = QLineEdit()
+        self.link.setPlaceholderText("Paste a YouTube link or video id")
+        self.link.setAccessibleName("YouTube link to add")
+        self.link.returnPressed.connect(self._add)
+        add = QPushButton("Add to queue")
+        add.clicked.connect(self._add)
+        row.addWidget(self.link, 1)
+        row.addWidget(add)
+        root.addLayout(row)
+        self.list = QListWidget()
+        self.list.setAccessibleName("Queue")
+        root.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        for text, slot in (
+            ("Up", lambda: self._move(-1)),
+            ("Down", lambda: self._move(1)),
+            ("Remove", self._remove),
         ):
             b = QPushButton(text)
-            b.clicked.connect(lambda _c=False, a=action: self._control(a))
+            b.setObjectName("flatButton")
+            b.clicked.connect(slot)
             row.addWidget(b)
             self.buttons[text] = b
         row.addStretch(1)
-        root.addLayout(row)
         self.manage = QCheckBox("My friend can remove entries and reorder the queue")
         self.manage.toggled.connect(self.c.set_guest_manage)
-        root.addWidget(self.manage)
-        self.state = QLabel()
-        self.state.setObjectName("dimHint")
-        self.state.setWordWrap(True)
-        self.state.setAccessibleName("Watch status")
-        root.addWidget(self.state)
+        row.addWidget(self.manage)
+        root.addLayout(row)
         gestures = QLabel(
             "Gestures here: right / left seek 10 s, open palm plays or pauses, and in queue "
             "mode up / down change the video. Half-heart does nothing in Watch."
@@ -141,9 +166,12 @@ class WatchPanel(QWidget):
             "host": f"You host; {c.peer or 'your friend'} follows",
             "guest": f"{c.peer or 'The Host'} hosts; you follow",
         }[c.role]
-        playing = "paused" if c.paused else "playing"
-        video = f"{c.video} ({playing})" if c.video else "nothing playing"
-        self.state.setText(f"{who}. {video}. {c.message}")
+        if c.video:
+            self.now.setText(f"{c.video}  ·  {'paused' if c.paused else 'playing'}")
+        else:
+            self.now.setText("Nothing yet. Add a video below.")
+        message = "" if c.message.startswith("Playing ") else f" {c.message}"
+        self.state.setText(f"{who}.{message}")
 
     def _selected_id(self) -> str | None:
         item = self.list.currentItem()

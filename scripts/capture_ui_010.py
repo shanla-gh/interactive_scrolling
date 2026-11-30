@@ -290,6 +290,27 @@ def main() -> int:
     pump(app, 0.8)
     shot(window, "04_focus_view")
     window.set_focus_view(False)
+    if want("15_watch_workspace"):
+        # Brief 015.2: Watch Studio with a stub player (no WebView2 window, no YouTube content).
+        from PySide6.QtCore import QObject, Signal
+
+        class StubPlayer(QObject):
+            changed = Signal(str)
+            position = -1.0
+
+            def follow(self, *_a) -> None:
+                pass
+
+            def shutdown(self) -> None:
+                pass
+
+        window.watch._factory = StubPlayer
+        window.workspace_control.select("watch")
+        for video in ("aqz-KE-bpKQ", "YE7VzlLtp-4", "eRsGyueVLvQ"):
+            window.watch.add(video)
+        pump(app, 0.8)
+        shot(window, "15_watch_workspace")
+        window.workspace_control.select("doomscroll")
     window.console.set_expanded(True)
     for index, tab in enumerate(
         ("activity", "recognition", "camera", "performance", "eyes", "browser")

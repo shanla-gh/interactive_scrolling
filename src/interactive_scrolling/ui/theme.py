@@ -168,6 +168,16 @@ QWidget:disabled {{ color: {t.text_disabled}; }}
 /* top bar and workspace panels */
 #topBar {{ background-color: {t.bg}; border-bottom: 1px solid {t.divider}; }}
 #brand {{ font-size: 11.5pt; font-weight: 600; color: {t.text}; }}
+#workspaceTab {{ background: transparent; border: none; border-radius: 0;
+    border-bottom: 2px solid transparent; padding: 6px 10px 4px 8px;
+    color: {t.text_muted}; font-weight: 600; }}
+#workspaceTab:hover {{ color: {t.text}; }}
+#watchNowPlaying {{ background-color: {t.surface_alt}; border: 1px solid {t.border};
+    border-radius: 10px; }}
+#watchNowPlaying QLabel {{ background: transparent; }}
+#watchNow {{ font-size: 12pt; font-weight: 600; }}
+#workspaceTab:checked {{ color: {t.text}; border-bottom: 2px solid {t.accent}; }}
+#workspaceTab:focus {{ border-bottom: 2px solid {t.focus}; }}
 #version {{ color: {t.text_subtle}; font-size: 8.5pt; }}
 #cameraStatus {{ color: {t.text_muted}; }}
 #cameraStatus[state="running"] {{ color: {t.success}; }}

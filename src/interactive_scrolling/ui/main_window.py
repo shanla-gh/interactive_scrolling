@@ -88,7 +88,7 @@ from interactive_scrolling.ui.session_panel import (
     short_duration,
 )
 from interactive_scrolling.ui.settings_window import CameraSettingsForm, SettingsWindow
-from interactive_scrolling.ui.sliding_toggle import SlidingToggle, theme_toggle
+from interactive_scrolling.ui.sliding_toggle import theme_toggle
 from interactive_scrolling.ui.studio_controller import StudioController
 from interactive_scrolling.ui.theme import ElidedLabel, repolish
 from interactive_scrolling.ui.together import TogetherPanel
@@ -96,6 +96,7 @@ from interactive_scrolling.ui.tray import TrayController
 from interactive_scrolling.ui.video_view import VideoView
 from interactive_scrolling.ui.voice_controller import VoiceController
 from interactive_scrolling.ui.voice_panel import VoicePanel
+from interactive_scrolling.ui.workspace_tabs import WorkspaceTabs
 from interactive_scrolling.ui.wrapped import (
     WrappedData,
     WrappedDialog,
@@ -483,6 +484,12 @@ class MainWindow(QMainWindow):
         self.version_label.setObjectName("version")
         self.version_label.setToolTip("Beta version. All processing runs on this computer.")
         layout.addWidget(self.version_label)
+        layout.addSpacing(18)
+        # Brief 015.2 (CP 144.2, UI 2.0): workspace navigation on the left, display preferences
+        # (theme, Studio / Broadcast) on the right. Switching never changes Off / Test / Live.
+        self.workspace_control = WorkspaceTabs()
+        self.workspace_control.selected.connect(lambda name: self.set_workspace(str(name)))
+        layout.addWidget(self.workspace_control)
         layout.addSpacing(14)
         self.status_pill = QLabel()
         self.status_pill.setObjectName("cameraStatus")
@@ -495,19 +502,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.research_label)
         layout.addStretch(1)
 
-        # Brief 015.2 (CP 144.2): the workspace capsule, separate from the theme, the presentation
-        # mode and Off / Test / Live.
-        self.workspace_control = SlidingToggle(
-            [
-                ("doomscroll", "Doomscroll", "Shorts in your browser"),
-                ("watch", "Watch", "Watch Studio: YouTube videos together"),
-            ]
-        )
-        self.workspace_control.setAccessibleName("Workspace")
-        self.workspace_control.set_value("doomscroll", animate=False)
-        self.workspace_control.selected.connect(lambda name: self.set_workspace(str(name)))
-        layout.addWidget(self.workspace_control)
-        layout.addSpacing(8)
         # Brief 012: the Director-approved sliding toggle, Black - Gray - White.
         self.theme_control = theme_toggle()
         self.theme_control.set_value(self.services.user_settings.appearance.theme, animate=False)
@@ -633,6 +627,17 @@ class MainWindow(QMainWindow):
         self.refresh_button.setToolTip("Reload the Short's page in your browser")
         self.refresh_button.clicked.connect(self._refresh_clicked)
         row.addWidget(self.refresh_button)
+        # UI 2.0 (progressive disclosure): while your microphone is on, mute / unmute it here.
+        # Turning the microphone on stays in the Together panel, with its confirmation.
+        self.mic_button = QPushButton("Mute")
+        self.mic_button.setObjectName("flatButton")
+        self.mic_button.setCheckable(True)
+        self.mic_button.setAccessibleName("Mute your microphone")
+        self.mic_button.setToolTip("Your microphone is on. Mute it without leaving voice.")
+        self.mic_button.clicked.connect(self.voice.set_mute)
+        self.mic_button.setVisible(False)
+        row.addWidget(self.mic_button)
+        self.voice.changed.connect(self._follow_mic_button)
         self.services.router.add_outcome_listener(self.outcome.emit)
         # Brief 015.2 (M143): the user's own memes, GIFs and sounds, on confirmed results only.
         from interactive_scrolling.effects.custom import EffectStore
@@ -651,6 +656,7 @@ class MainWindow(QMainWindow):
         self.focus_button.setToolTip("Show only the camera, the Short and gesture control")
         self.focus_button.toggled.connect(self.set_focus_view)
         row.addWidget(self.focus_button)
+        self._paint_icons()
         stage.addLayout(row)
         cinema.setMinimumWidth(CINEMA_MIN_WIDTH)
         self.cinema = cinema
@@ -814,6 +820,7 @@ class MainWindow(QMainWindow):
             self.focus_button.setChecked(on)
             self.focus_button.blockSignals(False)
         self.focus_button.setText("Exit focus view" if on else "Focus view")
+        self._paint_icons()
         a = self.services.user_settings.appearance
         if save and a.focus_view != on:
             self.services.update_settings(appearance=replace(a, focus_view=on))
@@ -842,11 +849,41 @@ class MainWindow(QMainWindow):
                 self.services.update_settings(appearance=replace(a, theme=name))
             self.theme_control.set_value(name)
             self.studio.workspace.theme_control.set_value(name)
+            self._paint_icons()
             self.creator.update()
             settings_window = getattr(self, "settings_window", None)
             if settings_window is not None:
                 settings_window.refresh()
         log.info("Theme: %s", name)
+
+    def _follow_mic_button(self) -> None:
+        v = self.voice
+        self.mic_button.setVisible(bool(v.voice_on and v.mic_on))
+        self.mic_button.setChecked(v.muted)
+        self.mic_button.setText("Unmute" if v.muted else "Mute")
+        self.mic_button.setAccessibleName(
+            "Unmute your microphone" if v.muted else "Mute your microphone"
+        )
+        self._paint_icons()
+
+    def _paint_icons(self) -> None:
+        """UI 2.0: the app's own line icons, in the current theme's colours."""
+        from interactive_scrolling.ui import icons
+
+        t = theme.THEMES.get(self.services.user_settings.appearance.theme)
+        if t is None or not hasattr(self, "workspace_control"):
+            return
+        self.workspace_control.apply_theme(t.text_muted, t.accent)
+        for attr, name in (
+            ("auto_scroll_button", "auto_scroll"),
+            ("refresh_button", "refresh"),
+            ("focus_button", "focus"),
+            ("mic_button", "mic_off" if self.voice.muted else "mic"),
+        ):
+            button = getattr(self, attr, None)
+            if button is None:
+                continue
+            button.setIcon(icons.icon(name, t.accent if button.isChecked() else t.text_muted))
 
     def _toggle_layer(self, field: str, on: bool) -> None:
         """Tracking-layer shortcut under the camera (the same options as Settings)."""
@@ -1822,6 +1859,7 @@ class MainWindow(QMainWindow):
         self.center.setCurrentIndex(1 if name == "watch" else 0)
         if self.workspace_control.value != name:
             self.workspace_control.set_value(name, animate=False)
+        self._paint_icons()
         self._apply_workspace_mapping()
         log.info("Workspace: %s", "Watch Studio" if name == "watch" else "Doomscroll")
 
@@ -1909,6 +1947,7 @@ class MainWindow(QMainWindow):
         self.auto_scroll_button.setText("Auto Scroll: on" if auto.enabled else "Auto Scroll")
         self.auto_scroll_button.setEnabled(auto.allowed)
         self.auto_scroll_button.setToolTip(auto.message)
+        self._paint_icons()
 
     def _refresh_clicked(self) -> None:
         if self.refresh_button.text() == "Refreshing...":

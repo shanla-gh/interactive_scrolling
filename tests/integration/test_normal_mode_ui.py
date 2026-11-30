@@ -49,11 +49,16 @@ def test_top_bar_holds_only_the_essentials(qtbot) -> None:
     buttons = sorted(b.text() for b in bar.findChildren(type(window.start_button)))
     assert buttons == [
         "Broadcast",
+        "Doomscroll",
         "Settings",
         "Start camera",
         "Studio",
+        "Watch",
     ]
     assert window.theme_control.parentWidget() is bar  # the theme is one sliding toggle
+    # Brief 015.2: workspace navigation sits on the left, before the display preferences.
+    layout = window._top_bar.layout()
+    assert layout.indexOf(window.workspace_control) < layout.indexOf(window.theme_control)
     # Camera device, resolution and scan live in Settings, not permanently on screen.
     assert window.camera_combo.window() is window.settings_window
     assert not window.settings_window.isVisible()
