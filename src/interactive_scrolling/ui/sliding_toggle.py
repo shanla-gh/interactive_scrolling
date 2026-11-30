@@ -31,11 +31,14 @@ from PySide6.QtGui import QColor, QFontMetrics, QKeyEvent, QMouseEvent, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from interactive_scrolling.ui import theme
+from interactive_scrolling.ui.motion_preference import reduced_motion
 
 TRACK_H = 22
 THUMB_D = 18
 SEGMENT_W = 26
+
 ANIMATION_MS = 150
+"""Skipped when Windows' animation effects are off (``motion_preference``)."""
 
 
 class SlidingToggle(QWidget):
@@ -97,7 +100,7 @@ class SlidingToggle(QWidget):
     def _move_to(self, index: int, animate: bool) -> None:
         self._index = index
         self._animation.stop()
-        if animate and self.isVisible():
+        if animate and self.isVisible() and not reduced_motion():
             self._animation.setStartValue(self._pos)
             self._animation.setEndValue(float(index))
             self._animation.start()

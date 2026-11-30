@@ -78,3 +78,20 @@ def test_stylesheet_uses_only_its_theme_colours() -> None:
         own = {getattr(theme, f.name) for f in fields(Tokens) if f.name != "name"}
         used = set(re.findall(r"(?<![\w-])#[0-9a-f]{6}(?![0-9a-zA-Z])", sheet))
         assert used <= own, (theme.name, used - own)
+
+
+def test_reduced_motion_moves_the_theme_toggle_instantly(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Brief 015 (CP 134.8): with Windows' animation effects off, nothing slides."""
+    from interactive_scrolling.ui.motion_preference import ENV
+    from interactive_scrolling.ui.sliding_toggle import theme_toggle
+
+    monkeypatch.setenv(ENV, "1")
+    toggle = theme_toggle()
+    qtbot.addWidget(toggle)
+    toggle.show()
+    toggle.select("white")
+    assert toggle._animation.state() != toggle._animation.State.Running
+    assert toggle._pos == float(toggle.keys.index("white"))
+    monkeypatch.setenv(ENV, "0")
+    toggle.select("black")
+    assert toggle._animation.state() == toggle._animation.State.Running
