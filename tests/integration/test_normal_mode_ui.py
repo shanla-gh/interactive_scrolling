@@ -20,6 +20,7 @@ from interactive_scrolling.integrations.coop.session import CoopStatus
 from interactive_scrolling.services import offline_services
 from interactive_scrolling.ui import theme
 from interactive_scrolling.ui.main_window import MainWindow
+from interactive_scrolling.ui.responsive import label
 from interactive_scrolling.ui.session_panel import STRIP_WIDTH
 from tests.helpers import camera_factory
 from tests.integration.test_ui_modes import FakeSegmenter
@@ -46,7 +47,9 @@ def reset_theme() -> None:
 def test_top_bar_holds_only_the_essentials(qtbot) -> None:
     window = make_window(qtbot)
     bar = window.start_button.parentWidget()
-    buttons = sorted(b.text() for b in bar.findChildren(type(window.start_button)))
+    from interactive_scrolling.ui.responsive import label
+
+    buttons = sorted(label(b) for b in bar.findChildren(type(window.start_button)))
     assert buttons == [
         "Broadcast",
         "Doomscroll",
@@ -166,7 +169,7 @@ def test_focus_view_keeps_safety_controls_and_is_remembered(qtbot) -> None:
     assert window.control_bar.segments.isVisible()
     assert window.preview.isVisible() and window.video.isVisible()
     assert services.user_settings.appearance.focus_view is True
-    assert window.focus_button.text() == "Exit focus view"
+    assert label(window.focus_button) == "Exit focus view"
     window.focus_button.click()
     assert window.session_panel.isVisible() and window.console.isVisible()
     assert services.user_settings.appearance.focus_view is False

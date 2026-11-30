@@ -91,6 +91,50 @@ def _speed(p: QPainterPath) -> None:
     p.lineTo(16.5, 10.5)
 
 
+def _previous(p: QPainterPath) -> None:
+    p.moveTo(6, 6)
+    p.lineTo(6, 18)
+    p.moveTo(18, 6)
+    p.lineTo(9, 12)
+    p.lineTo(18, 18)
+    p.closeSubpath()
+
+
+def _next(p: QPainterPath) -> None:
+    p.moveTo(18, 6)
+    p.lineTo(18, 18)
+    p.moveTo(6, 6)
+    p.lineTo(15, 12)
+    p.lineTo(6, 18)
+    p.closeSubpath()
+
+
+def _back(p: QPainterPath) -> None:
+    p.arcMoveTo(QRectF(4, 4, 16, 16), 90)
+    p.arcTo(QRectF(4, 4, 16, 16), 90, -300)
+    p.moveTo(12, 1.5)
+    p.lineTo(9, 4)
+    p.lineTo(12, 6.5)
+
+
+def _forward(p: QPainterPath) -> None:
+    p.arcMoveTo(QRectF(4, 4, 16, 16), 90)
+    p.arcTo(QRectF(4, 4, 16, 16), 90, 300)
+    p.moveTo(12, 1.5)
+    p.lineTo(15, 4)
+    p.lineTo(12, 6.5)
+
+
+def _play_pause(p: QPainterPath) -> None:
+    p.moveTo(4, 6)
+    p.lineTo(12, 12)
+    p.lineTo(4, 18)
+    p.closeSubpath()
+    for x in (15, 19):
+        p.moveTo(x, 6)
+        p.lineTo(x, 18)
+
+
 SHAPES: dict[str, Callable[[QPainterPath], None]] = {
     "doomscroll": _phone,
     "watch": _screen,
@@ -101,6 +145,11 @@ SHAPES: dict[str, Callable[[QPainterPath], None]] = {
     "mic": _mic,
     "mic_off": _mic_off,
     "speed": _speed,
+    "previous": _previous,
+    "next": _next,
+    "back": _back,
+    "forward": _forward,
+    "play_pause": _play_pause,
 }
 
 

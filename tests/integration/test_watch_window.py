@@ -28,7 +28,7 @@ def test_workspace_switch_routes_gestures_without_touching_live_control(qtbot) -
     dispatcher = services.dispatcher
     assert dispatcher.mode is ControlMode.TRACKING_ONLY
     window.workspace_control.select("watch")
-    assert window.workspace_name == "watch" and window.center.currentWidget() is window.watch_panel
+    assert window.workspace_name == "watch" and window.center.currentWidget() is window.watch_scroll
     assert dispatcher.mode is ControlMode.TRACKING_ONLY  # switching never starts live control
     assert dispatcher.mapping[G.INDEX_SWIPE_RIGHT] is ActionType.WATCH_SEEK_FORWARD
     assert dispatcher.mapping[G.HALF_HEART] is ActionType.NONE

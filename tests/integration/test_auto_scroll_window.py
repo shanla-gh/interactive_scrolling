@@ -13,6 +13,7 @@ from interactive_scrolling.actions.types import (
 from interactive_scrolling.config.settings import AppSettings
 from interactive_scrolling.services import offline_services
 from interactive_scrolling.ui.main_window import MainWindow
+from interactive_scrolling.ui.responsive import label
 from tests.helpers import ScriptedTracker, camera_factory
 
 
@@ -60,13 +61,13 @@ def test_auto_scroll_follows_play_throughs_and_stops_on_emergency(qtbot) -> None
     assert not window.auto_scroll_button.isChecked()  # off by default
     window._follow_auto_scroll(Status(("aaaaaaaaaaa", False, 3.0), loops=1))
     window.auto_scroll_button.click()
-    qtbot.waitUntil(lambda: window.auto_scroll_button.text() == "Auto Scroll: on")
+    qtbot.waitUntil(lambda: label(window.auto_scroll_button) == "Auto Scroll: on")
     window._follow_auto_scroll(Status(("aaaaaaaaaaa", False, 3.0), loops=1))
     window._follow_auto_scroll(Status(("aaaaaaaaaaa", False, 0.2), loops=2))
     qtbot.waitUntil(lambda: controller.executed == [ActionType.NEXT_SHORT])
     window.refresh_button.click()
     window.refresh_button.click()  # a second press while refreshing is ignored
-    qtbot.waitUntil(lambda: window.refresh_button.text() == "Refresh")
+    qtbot.waitUntil(lambda: label(window.refresh_button) == "Refresh")
     assert controller.executed == [ActionType.NEXT_SHORT, ActionType.REFRESH_FEED]
     window.emergency_disable()
     qtbot.waitUntil(lambda: not window.auto_scroll_button.isChecked())

@@ -208,11 +208,20 @@ class PreviewView(QWidget):
             painter.setPen(QPen(QColor(t.border), 1))
             painter.drawPath(path)
             painter.setPen(QColor(t.text_muted))
-            margin = 22
+            margin = 22 if rect.width() > 160 else 10
             text_rect = rect.adjusted(margin, margin, -margin, -margin)
-            painter.drawText(
-                text_rect,
-                int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
-                self.message(),
-            )
+            flags = int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap)
+            # UI 2.0 (review at 175 %): shrink the message until it fits the frame instead of
+            # letting its first lines fall outside; the smallest size is clipped to the frame.
+            font = painter.font()
+            size = font.pointSizeF() if font.pointSizeF() > 0 else 10.0
+            while size > 7.0:
+                font.setPointSizeF(size)
+                painter.setFont(font)
+                need = painter.boundingRect(text_rect, flags, self.message())
+                if need.height() <= text_rect.height() and need.width() <= text_rect.width():
+                    break
+                size -= 0.5
+            painter.setClipRect(rect)
+            painter.drawText(text_rect, flags, self.message())
         painter.end()

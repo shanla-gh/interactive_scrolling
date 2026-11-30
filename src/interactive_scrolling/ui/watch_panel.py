@@ -63,14 +63,20 @@ class WatchPanel(QWidget):
         row = QHBoxLayout()
         row.setSpacing(6)
         self.buttons: dict[str, QPushButton] = {}
-        for text, action in (
-            ("Previous", ActionType.WATCH_PREVIOUS),
-            ("Back 10 s", ActionType.WATCH_SEEK_BACK),
-            ("Play / pause", ActionType.WATCH_TOGGLE_PLAYBACK),
-            ("Forward 10 s", ActionType.WATCH_SEEK_FORWARD),
-            ("Next", ActionType.WATCH_NEXT),
+        self.transport: list[QPushButton] = []
+        self._transport_row = row
+        for text, action, icon_name in (
+            ("Previous", ActionType.WATCH_PREVIOUS, "previous"),
+            ("Back 10 s", ActionType.WATCH_SEEK_BACK, "back"),
+            ("Play / pause", ActionType.WATCH_TOGGLE_PLAYBACK, "play_pause"),
+            ("Forward 10 s", ActionType.WATCH_SEEK_FORWARD, "forward"),
+            ("Next", ActionType.WATCH_NEXT, "next"),
         ):
             b = QPushButton(text)
+            b.setAccessibleName(text)
+            b.setProperty("iconName", icon_name)
+            b.setMinimumWidth(40)  # may shrink to its icon; _fit then hides the text
+            self.transport.append(b)
             if action is ActionType.WATCH_TOGGLE_PLAYBACK:
                 b.setObjectName("primaryButton")
             b.clicked.connect(lambda _c=False, a=action: self._control(a))
@@ -91,9 +97,17 @@ class WatchPanel(QWidget):
         row.addWidget(head)
         row.addStretch(1)
         self.mode = QComboBox()
-        self.mode.addItem("Queue: up / down change the video", "queue")
-        self.mode.addItem("Single video: up / down do nothing", "single")
+        self.mode.addItem("Queue mode", "queue")
+        self.mode.addItem("Single video", "single")
+        self.mode.setToolTip(
+            "Queue mode: up / down gestures change the queued video. "
+            "Single video: up / down do nothing."
+        )
         self.mode.setAccessibleName("Watch mode")
+        self.mode.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.mode.setMinimumContentsLength(12)
         self.mode.currentIndexChanged.connect(
             lambda _i: self.c.set_mode(str(self.mode.currentData()))
         )
@@ -111,6 +125,7 @@ class WatchPanel(QWidget):
         root.addLayout(row)
         self.list = QListWidget()
         self.list.setAccessibleName("Queue")
+        self.list.setMinimumHeight(110)
         root.addWidget(self.list, 1)
         row = QHBoxLayout()
         for text, slot in (
@@ -124,10 +139,10 @@ class WatchPanel(QWidget):
             row.addWidget(b)
             self.buttons[text] = b
         row.addStretch(1)
+        root.addLayout(row)
         self.manage = QCheckBox("My friend can remove entries and reorder the queue")
         self.manage.toggled.connect(self.c.set_guest_manage)
-        row.addWidget(self.manage)
-        root.addLayout(row)
+        root.addWidget(self.manage)
         gestures = QLabel(
             "Gestures here: right / left seek 10 s, open palm plays or pauses, and in queue "
             "mode up / down change the video. Half-heart does nothing in Watch."
@@ -172,6 +187,24 @@ class WatchPanel(QWidget):
             self.now.setText("Nothing yet. Add a video below.")
         message = "" if c.message.startswith("Playing ") else f" {c.message}"
         self.state.setText(f"{who}.{message}")
+
+    def apply_theme(self, text: str, on_accent: str) -> None:
+        from interactive_scrolling.ui import icons
+
+        for b in self.transport:
+            primary = b.objectName() == "primaryButton"
+            b.setIcon(icons.icon(str(b.property("iconName")), on_accent if primary else text))
+        self._fit()
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """UI 2.0: icon-only transport buttons when the panel is narrow (never cut words)."""
+        from interactive_scrolling.ui.responsive import fit_row
+
+        fit_row(self._transport_row, self.width() - 2 * 24 - 2 * 16, [([], self.transport)])
 
     def _selected_id(self) -> str | None:
         item = self.list.currentItem()

@@ -361,6 +361,7 @@ class MainWindow(QMainWindow):
         self._layout_timer.setSingleShot(True)
         self._layout_timer.setInterval(400)
         self._layout_timer.timeout.connect(self._save_layout)
+        self._layout_timer.timeout.connect(self._fit_rows)
         # Shorts commands may go to the previewed tab only while this app is in front.
         app = QApplication.instance()
         if app is not None:
@@ -477,7 +478,7 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(18, 8, 18, 8)
         layout.setSpacing(8)
-        brand = QLabel("Interactive Scrolling")
+        brand = self._brand = QLabel("Interactive Scrolling")
         brand.setObjectName("brand")
         layout.addWidget(brand)
         self.version_label = QLabel(f"beta {__version__}")
@@ -658,6 +659,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.focus_button)
         self._paint_icons()
         stage.addLayout(row)
+        self._strip_row = row
         cinema.setMinimumWidth(CINEMA_MIN_WIDTH)
         self.cinema = cinema
         # Compatibility: the Short column was called Now playing before Brief 010.
@@ -676,9 +678,16 @@ class MainWindow(QMainWindow):
         self.watch = WatchController(parent=self)
         self.services.on_watch = self.watch.on_session_message
         self.watch_panel = WatchPanel(self.watch)
-        self.center = QStackedWidget()
+        from interactive_scrolling.ui.responsive import CurrentPageStack
+
+        self.center = CurrentPageStack()
         self.center.addWidget(cinema)
-        self.center.addWidget(self.watch_panel)
+        # The panel scrolls rather than squeezing its content (UI 2.0 review at 200 %).
+        self.watch_scroll = QScrollArea()
+        self.watch_scroll.setWidgetResizable(True)
+        self.watch_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.watch_scroll.setWidget(self.watch_panel)
+        self.center.addWidget(self.watch_scroll)
         self.workspace.addWidget(self.center)
         self.workspace_name = "doomscroll"
         self._ui_call.connect(lambda job: job())
@@ -874,6 +883,8 @@ class MainWindow(QMainWindow):
         if t is None or not hasattr(self, "workspace_control"):
             return
         self.workspace_control.apply_theme(t.text_muted, t.accent)
+        if hasattr(self, "watch_panel"):
+            self.watch_panel.apply_theme(t.text_muted, t.on_accent)
         for attr, name in (
             ("auto_scroll_button", "auto_scroll"),
             ("refresh_button", "refresh"),
@@ -884,6 +895,38 @@ class MainWindow(QMainWindow):
             if button is None:
                 continue
             button.setIcon(icons.icon(name, t.accent if button.isChecked() else t.text_muted))
+        self._fit_rows()
+
+    def _fit_rows(self) -> None:
+        """UI 2.0: at high scaling or in narrow windows, the top bar and the strip under the
+        Short compact step by step instead of cutting words (``ui/responsive.py``)."""
+        from interactive_scrolling.ui.responsive import fit_row
+
+        bar = getattr(self, "_top_bar", None)
+        row = getattr(self, "_strip_row", None)
+        if bar is None or row is None or not hasattr(self, "mic_button"):
+            return
+        # These may shrink (their text-width minimum would otherwise set the window's minimum):
+        # fit_row hides or compacts them before they could be cut.
+        for widget, least in (
+            (self.version_label, 1),
+            (self._brand, 1),
+            *((b, 34) for b in self.workspace_control.buttons.values()),
+        ):
+            widget.setMinimumWidth(least)
+        fit_row(
+            bar.layout(),
+            bar.width(),
+            [
+                ([self.version_label], []),
+                ([], list(self.workspace_control.buttons.values())),
+                ([self._brand], []),
+            ],
+        )
+        strip = [self.auto_scroll_button, self.refresh_button, self.mic_button, self.focus_button]
+        for b in strip:
+            b.setMinimumWidth(36)  # may shrink to its icon; fit_row then hides the text
+        fit_row(row, self.cinema.contentsRect().width() - 2 * 8, [([], strip)])
 
     def _toggle_layer(self, field: str, on: bool) -> None:
         """Tracking-layer shortcut under the camera (the same options as Settings)."""
@@ -958,8 +1001,7 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         super().resizeEvent(event)
-        # Narrow windows (a laptop at 150 %): the version label gives way first.
-        self.version_label.setVisible(self.width() >= 1100)
+        self._fit_rows()
         # The expanded console takes at most about a third of a short window.
         self.console.set_expanded_height(max(150, min(260, int(self.height() * 0.33))))
         a = self.services.user_settings.appearance
@@ -1857,6 +1899,7 @@ class MainWindow(QMainWindow):
             return
         self.workspace_name = name
         self.center.setCurrentIndex(1 if name == "watch" else 0)
+        self.center.updateGeometry()
         if self.workspace_control.value != name:
             self.workspace_control.set_value(name, animate=False)
         self._paint_icons()
@@ -1864,7 +1907,7 @@ class MainWindow(QMainWindow):
         log.info("Workspace: %s", "Watch Studio" if name == "watch" else "Doomscroll")
 
     def _apply_workspace_mapping(self) -> None:
-        from interactive_scrolling.actions.registry import mapping_for
+        from interactive_scrolling.watch.routing import mapping_for
 
         wanted = mapping_for(
             self.workspace_name, self.services.user_settings.mapping, self.watch.mode
@@ -1950,14 +1993,18 @@ class MainWindow(QMainWindow):
         self._paint_icons()
 
     def _refresh_clicked(self) -> None:
-        if self.refresh_button.text() == "Refreshing...":
-            return  # one refresh at a time
+        if getattr(self, "_refreshing", False):
+            return  # one refresh at a time (a flag: the text may be hidden in icon-only rows)
         if self.services.router.request(ActionType.REFRESH_FEED, "button"):
+            self._refreshing = True
             self.refresh_button.setText("Refreshing...")
+            self._fit_rows()
 
     def _on_outcome(self, outcome) -> None:  # type: ignore[no-untyped-def]
         if outcome.action is ActionType.REFRESH_FEED and outcome.source == "button":
+            self._refreshing = False
             self.refresh_button.setText("Refresh")
+            self._fit_rows()
             if outcome.succeeded:
                 log.info("Refreshed the Short's page.")
             else:
