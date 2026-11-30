@@ -242,6 +242,7 @@ class StudioWorkspace(QWidget):
         self.share_box = QCheckBox("Share my camera with my friend")
         self.share_box.setToolTip("Off until you switch it on; joining never sends your camera")
         self.share_mode = QComboBox()
+        self.share_mode.setAccessibleName("What to share from my camera")
         for mode in SHARE_CHOICES:
             self.share_mode.addItem(mode.label, mode)
         self.share_mode.setEnabled(False)

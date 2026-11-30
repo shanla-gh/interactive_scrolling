@@ -149,3 +149,86 @@ ran continuously; ordinary use does not do that.
 4. **A Narrator pass**, and a review at 175 % / 200 % and on a real 1366×768 laptop panel.
 5. **Iconography**: there is none yet beyond text and dots. A consistent icon set (own
    drawings, not Apple's SF Symbols) belongs with the redesign.
+
+## 6. Brief 015.2: UI/UX 2.0 (M150)
+
+### What changed
+
+| Change | Evidence |
+|---|---|
+| **Settings 2.0**: eleven pages consolidated into six categories (General, Appearance, Camera & Tracking, Gestures & Playback, Together & Audio, Advanced). Each section opens in its category; search spans all of them. | `test_normal_mode_ui.py`, `test_settings_search.py` |
+| **Workspace navigation**: Doomscroll / Watch tabs on the left of the top bar. Display preferences (theme, Studio / Broadcast) stay on the right. Found in review: the first version, a knob capsule, looked like the theme capsule beside it. | `test_icons_and_tabs.py`, `test_normal_mode_ui.py` |
+| **Own icon set**: vector line icons on a 24-unit grid, theme-coloured, rendered at 2×. Used for Auto Scroll, Refresh, Focus view, the microphone, the workspaces and Watch transport. No platform or third-party icons. | `ui/icons.py`, `test_icons_and_tabs.py` |
+| **Control strip** under the Short: speed, Auto Scroll, Refresh, Mute / Unmute (only while the microphone is on; turning it on keeps its confirmation in the Together panel), Focus view. Details stay in Settings. | screenshots |
+| **Previous / next previews**: strips of the neighbouring Shorts' last-seen frames, opacity 0.55. A neighbour is shown only if it was really seen. | `test_feed_history.py` |
+| **Watch Studio** layout: a Now playing card with transport controls (Play / pause primary), then the queue. | `test_watch_window.py` |
+| **Responsive rows** (`ui/responsive.py`): when the top bar or the strip does not fit, they compact in steps. The version goes first, then buttons become icon-only, then the product name goes. Words are never cut. | `test_icons_and_tabs.py` |
+| **Window minimum** 806 × 476 logical (Brief 015: 846 × 488). The centre stack follows the page on show. | `ui_review_0152.py` |
+| **Accessibility test**: every control in the main window and Settings has a spoken name through Qt's accessibility interface, including icon-only buttons, and none refuses keyboard focus. It found one unnamed control (camera share mode) and fixed it. | `test_accessibility.py` |
+
+### Review (`scripts/ui_review_0152.py`)
+
+Coverage: the main window, Watch, Diagnostics and Settings, in Black, Gray and White, at six
+settings:
+
+* 1920×1040 and 1366×728 at 100 %;
+* 1536×824 at 125 %;
+* 1280×688 at 150 %;
+* 1097×590 at 175 %;
+* 960×510 at 200 %.
+
+That is 72 renders. Each visible button and label is also checked for text cut horizontally
+or squeezed vertically.
+
+Defects found and fixed:
+
+1. 175 / 200 %: words cut in the top bar and the strip.
+2. The window minimum (1056 px) was wider than a 1920 px screen at 200 %.
+3. 200 %: Watch squeezed vertically (the Now playing card lost its content). It now scrolls.
+4. The "browser not connected" message overflowed the Short frame in short windows. Its font
+   now shrinks until it fits.
+5. In icon-only rows, the one-refresh-at-a-time guard read the (now empty) text.
+
+After the fixes, no cut text remains in any render.
+
+Remaining, judged acceptable:
+
+* In short windows the left column scrolls, and its viewport edge can cut a row (as in
+  Brief 015).
+* A few containers report less height than their hint while their inner scroll areas absorb it.
+
+### Performance (`reports/b152/ui_performance.json`, synthetic camera, this computer)
+
+| Operation | Brief 015 | Brief 015.2 |
+|---|---|---|
+| imports / construction / first paint | 422 / 552 / 91 ms | 419 / 228 / 78 ms |
+| theme switch (median) | 183 ms | 203 ms (icons are repainted) |
+| Diagnostics open / close | 16 / 10 ms | 21 / 14 ms |
+| resize (median / max) | 14 / 66 ms | 15 / 30 ms |
+| Settings first open / search | 139 / 11 ms | 142 / 11 ms |
+| UI stalls during operations | none | none |
+| frames processed: idle / during back-to-back UI operations | 51.3 / 45.4 per s | 52.4 / 45.0 per s |
+
+Diagnostics updates stop while it is collapsed (Brief 015, unchanged).
+
+### CVE 1.0 preparation (what exists; nothing is presented as delivered)
+
+* **Gesture actions come from one registry.** `actions/registry.py` (target, mappable,
+  shareable, effect trigger) and the workspace routing in `watch/routing.py` are the single
+  place where a future gesture gets an action. The mapping settings list only mappable
+  actions of implemented recognizers. Circle and Double Fist exist only as research labels,
+  never as settings.
+* **The action outcome bus** (`ActionOutcome`) already drives effects and Auto Scroll. A new
+  engine's confirmed gestures would reach the same consumers.
+* **Not done on purpose:**
+  * no "Engine" selector;
+  * no placeholder for unimplemented gestures;
+  * no renamed modules.
+
+  The brief forbids presenting CVE 1.0 before it exists.
+
+### Not done
+
+* A Narrator session.
+* A real 1366×768 panel: the review emulates it with Qt's scale factor.
+* Watch queue titles and thumbnails, which would need a metadata source; ids are shown.
