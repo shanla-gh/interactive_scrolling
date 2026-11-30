@@ -28,11 +28,11 @@ def main() -> int:
     sys.path.insert(0, str(ROOT))
     from PySide6.QtCore import QEventLoop, QTimer
     from PySide6.QtWidgets import QApplication
+    from tests.helpers import ScriptedTracker, camera_factory
 
     from interactive_scrolling.config.settings import AppSettings
     from interactive_scrolling.services import offline_services
     from interactive_scrolling.ui.main_window import MainWindow
-    from tests.helpers import ScriptedTracker, camera_factory
 
     app = QApplication(sys.argv[:1])
 
