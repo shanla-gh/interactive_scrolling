@@ -4,6 +4,43 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.0b1] - beta (not released; Director validation pending)
+
+Engineering Brief 014: the Motion Engine measured on the Director's new real recordings and
+on one independent recording, an encrypted Co-op session, and a WebView2-based Shared Feed
+player. **Gesture recognition is unchanged** from 0.13.0b1: none of the eleven experiments
+improved the new data enough to adopt (all are kept as options, off by default).
+
+### Added
+
+- **Encrypted Doomscroll Together session (protocol 2):** the session runs over TLS 1.3. The
+  certificate is bound to the invitation code through both authentication MACs, plain
+  connections are refused, and a 0.14 Guest meeting an older Host is told to upgrade. Gaze
+  sharing now also works on a plain private network (consent rules unchanged).
+- **Shared Feed player in Microsoft Edge WebView2** (pywebview 6.2.1), in its own process and
+  window: about 4 MB instead of about 300 MB for Qt WebEngine. It seeks when more than 0.6 s
+  from the Host and never plays while minimized.
+- **Motion evaluation tools:** `motion_eval_014.py` (prompt-based and time-aligned scoring,
+  per-direction precision and recall with intervals, latency components, a guarded one-time
+  independent evaluation), the stroke/return study, a learned-model check and alternative
+  recognizers; an optional movement-history arbiter and pose / whole-hand / re-commit options
+  (all off).
+- Self-test unchanged; the packaged app can start the player process
+  (`--shared-feed-player`).
+
+### Fixed
+
+- TLS 1.3 session tickets disabled: 3 of 40 sequential encrypted connects stalled until the
+  timeout on Windows (now 200 of 200 connect).
+- The gesture regression gate compared against the wrong recordings once new sessions existed
+  (its glob added them); it now uses the four recordings its baselines were made on.
+
+### Measured (see the Brief 014 report)
+
+- Independent H013-01, default settings: 34/53 prompted gestures, 6 wrong direction, 0 true
+  duplicates, 0 recognitions in 75 s of ordinary activity, decision p95 0.59 s. **The motion
+  acceptance targets are not met.**
+
 ## [0.13.0b1] - beta (not released; Director validation pending)
 
 Engineering Brief 013: Motion Engine 3.0 investigation, Shared Feed with the official

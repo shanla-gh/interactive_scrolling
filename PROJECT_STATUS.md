@@ -4,12 +4,51 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.13.0b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 013 (Motion Engine 3.0, independent media, gaze intelligence) implemented; **Director validation pending** |
-| Motion Engine | **MOTION ENGINE TARGETS NOT MET - FURTHER OPTIMIZATION REQUIRED** |
-| Engineering decision | NOT READY FOR PUBLIC RELEASE - DIRECTOR VALIDATION AND A DEDICATED MOTION RUN ON NEW RECORDINGS REQUIRED |
-| Repository | private development repository (Brief 013); public distribution undecided |
-| Last updated | 2026-11-29 |
+| Version | 0.14.0b1 - beta, **not released** (no tag) |
+| Active work | Engineering Brief 014 implemented; **Director validation pending** |
+| Motion Engine | **MOTION ENGINE TARGETS NOT MET - FURTHER OPTIMIZATION REQUIRED** (independent H013-01: 34/53, 6 wrong) |
+| Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY AND TWO-COMPUTER VERIFICATION REQUIRED |
+| Repository | private development repository; public distribution undecided |
+| Last updated | 2026-11-30 |
+
+## Brief 014 in one paragraph
+
+**Motion.** Measured on the Director's new sessions (development) and once on the independent
+H013-01. The 0.13 engine gets 67 % of the prompted gestures on development data (22 wrong) and
+64 % independently (6 wrong).
+
+The dominant failure is a **phase lock**: a missed first stroke (the pose is lost in fast
+motion, or the hand was re-detected while moving) lets its return fire as the opposite command,
+and the whole series stays inverted. A single movement is often ambiguous between stroke and
+return: amplitude is identical, and speed separates them in only 83 % of pairs. A learned
+model reaches 75 %.
+
+Eleven experiments, none adopted:
+- a speed arbiter;
+- pose relaxation;
+- direction re-commit;
+- lower distance;
+- open-palm whole-hand swipes;
+- a pose-free recognizer;
+- a logistic model;
+- downward-wait and flick-recovery changes.
+
+True duplicates: 0. The decision-delay p95 (0.53–0.59 s) is the flick-recovery wait on
+downward strokes.
+
+**Security.** The whole Co-op session now runs over TLS 1.3, bound to the invitation code;
+gaze sharing works on any private network.
+
+**Shared Feed.** The player runs in WebView2 (+4 MB instead of +300 MB). Sync measured: median
+position error 0.11–0.17 s, pause and resume in under 1 s. YouTube requires an application
+identity in the Referer for desktop apps, which needs a packaging decision.
+
+**Deferred:** gaze changes (the look-away candidate needs held-out data), voice, Dual Feed,
+effects.
+
+Details: [Brief 014 report](docs/milestones/BRIEF_014_REPORT.md),
+[Audit 016](docs/audits/INTEGRATION_AUDIT_016.md),
+[validation](docs/milestones/BRIEF_014_VALIDATION.md).
 
 ## Brief 013 in one paragraph
 

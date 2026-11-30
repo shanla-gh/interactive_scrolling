@@ -124,3 +124,64 @@ WebEngine).
   a prototype and must be reviewed before a public release.
 * A legal and policy review of III.I is required before public distribution (the *[summary]*
   lines above).
+
+## 5. Brief 014 update (0.14.0b1)
+
+### Policy review, second pass (read 2026-11-30)
+
+Read in full: the **Required Minimum Functionality** page, the **YouTube API Services Terms of
+Service**, the WebView2 SDK licence and Microsoft's WebView2 distribution page. The
+**Developer Policies** page was again returned verbatim only up to III.D.2; III.E, III.F, III.G
+and III.I were available only as a summary. **The policy review is therefore still not
+complete**: those sections must be read in full by a person before any public release.
+
+New findings that change the architecture:
+
+* **Client identification (RMF, verbatim):** "API Clients that use the YouTube embedded player
+  (including the YouTube IFrame Player API) must provide identification through the `HTTP
+  Referer` request header." For desktop apps: "set the `Referer` by adding it as an HTTP
+  Header", e.g. "`CoreWebView2HttpRequestHeaders.SetHeader`". The domain "must be your
+  application identifier ("app ID") that is registered with the store". For Windows outside a
+  store: "Use only the `Name` attribute" of the package identity. Also "Failure to comply with
+  these requirements might result in reduced functionality". **Our player is identified only by
+  `http://127.0.0.1:<port>`.** That is not the documented format. Fixing it needs an
+  application identity (for example MSIX packaging), which is a Director decision. Until then
+  the Shared Feed stays a **development feature**.
+* **"WebView Type": "use one of the OS-provided WebView types when available."** On Windows
+  that is WebView2, which supports the decision below.
+* **One autoplaying player per screen (RMF, verbatim):** "A page or screen must not have more
+  than one YouTube player that automatically plays content simultaneously." **Dual Feed (two
+  feeds playing side by side) conflicts with this as designed**: at most one feed may start
+  automatically, and the other needs the user's own play action.
+* *[summary]* III.I.9: no "background player". The WebView2 player pauses when minimized.
+* No rule on synchronized or multi-user viewing was found in any page read. Advertising: only
+  "modify, interfere with, replace, or block advertisements" (*[summary]* III.I.5). Our sync
+  only calls the documented `playVideo`, `pauseVideo` and `seekTo` on the Guest's own player.
+  **How a sync seek behaves while the Guest's player shows an ad was not observed** (no ad
+  appeared in any run). Before release it must be confirmed that the sync never skips an ad,
+  for example by not seeking while the player reports an ad.
+
+### Player engine: WebView2 (see `WEBVIEW2_VS_WEBENGINE.md`)
+
+The Guest's player runs in Microsoft Edge WebView2 in a separate process: about 4 MB instead
+of about 300 MB, and the frozen build plays. It seeks when more than 0.6 s from the Host,
+with no second seek within 2 s.
+
+### Synchronization (one computer; real Guest player, **simulated Host timeline**)
+
+`scripts/measure_shared_feed_014.py`, two runs with different Shorts
+(`reports/b14/shared_feed_sync2.json`, `..._sync3.json`):
+
+| Measure | Run 1 | Run 2 |
+|---|---|---|
+| First playing after the first share (cold player start) | 4.0 s | 4.0 s |
+| Host pause → Guest paused | 0.73 s | 0.76 s |
+| Host resume → Guest playing | 0.99 s | 0.78 s |
+| Host video change → Guest playing the new video | 0.50 s | 0.53 s |
+| Position error while both play, median / p95 | 0.11 / 1.56 s | 0.17 / 0.35 s |
+| Position error max (during a Host seek or change) | 11.6 s | 11.6 s |
+| Session traffic Host → Guest | 127 B/s | 131 B/s |
+
+The first version (1.5 s tolerance) left a steady 1.15 s offset (`shared_feed_sync.json`).
+**Not measured:** two computers, a real Host browser as the timeline, advertisements (none
+appeared in these runs), region and age restrictions, reconnect recovery with a real player.

@@ -15,6 +15,20 @@ distribution. Beta; nothing is published.
 | Offline start | yes: no network needed (models bundled); the browser extension talks to the app on 127.0.0.1 |
 | Self-test | `InteractiveScrolling.exe --self-test` with an empty data folder: **PASS** (2026-11-29, 0.11.0b1: three models verified; hand, segmentation and face inference ok; settings and statistics created) |
 
+## 0.14.0b1 package (Brief 014, CP 116.6)
+
+| Item | State |
+|---|---|
+| Size | 380 MiB unpacked, **164.6 MB zip** (0.13.0b1: 161.5 MB) |
+| Dependency changes | added pywebview 6.2.1 (BSD-3-Clause) with pythonnet 3.2.1, clr_loader 0.3.1, bottle 0.13.5, proxy_tools 0.1.0 (MIT) and the Microsoft WebView2 SDK DLLs (BSD-3-Clause-form licence permitting redistribution); about 4 MB |
+| Runtime requirement | the Microsoft Edge WebView2 Runtime for the Shared Feed player (part of Windows 11; most Windows 10 computers; not bundled). Without it the Guest is told to use screen sharing; everything else works |
+| Qt WebEngine | still excluded |
+| Self-test | `--self-test`, empty data folder: **PASS** (models verified, inference ok, media encryption ok, gaze available) |
+| Shared Feed player in the frozen build | `InteractiveScrolling.exe --shared-feed-player` connects back and plays a public Short (3.4 s from cold) |
+| Signing | unsigned (no certificate bought) |
+| Clean-machine verification | not done |
+| Published | no |
+
 ## 0.13.0b1 package (Brief 013, CP 103.5)
 
 | Item | State |
