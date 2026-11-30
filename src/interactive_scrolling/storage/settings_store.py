@@ -43,6 +43,7 @@ from interactive_scrolling.config.settings import (
     CreatorSettings,
     EffectsSettings,
     GestureSettings,
+    ResearchSettings,
     SensitivityPreset,
     TogetherSettings,
     WellbeingSettings,
@@ -92,6 +93,7 @@ class UserSettings:
     effects: EffectsSettings = field(default_factory=EffectsSettings)
     calibration: CalibrationProfile = field(default_factory=CalibrationProfile)
     together: TogetherSettings = field(default_factory=TogetherSettings)
+    research: ResearchSettings = field(default_factory=ResearchSettings)
 
 
 SECTIONS: dict[str, type] = {
@@ -101,6 +103,7 @@ SECTIONS: dict[str, type] = {
     "effects": EffectsSettings,
     "calibration": CalibrationProfile,
     "together": TogetherSettings,
+    "research": ResearchSettings,
 }
 """Simple settings sections stored as JSON objects (fields of bool, int, float, str, enum or
 optional int), validated field by field."""

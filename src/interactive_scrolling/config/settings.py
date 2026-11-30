@@ -557,6 +557,26 @@ class TogetherSettings:
             raise ConfigError(f"host_port must be 1024-65535, got {port!r}.")
 
 
+RESEARCH_MAX_MINUTES = (10, 20, 30, 60)
+
+
+@dataclass(frozen=True)
+class ResearchSettings:
+    """Research recording of live sessions (Brief 015). Consent is deliberately **not** a
+    setting: it is given for each recording."""
+
+    folder: str = ""
+    """Where research recordings go ("" = ``research_recordings`` in the data folder)."""
+    max_minutes: int = 30
+    """Hard length limit of one recording."""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.folder, str) or len(self.folder) > 400:
+            raise ConfigError("folder must be a path of at most 400 characters.")
+        if self.max_minutes not in RESEARCH_MAX_MINUTES:
+            raise ConfigError(f"max_minutes must be one of {RESEARCH_MAX_MINUTES}.")
+
+
 @dataclass
 class AppSettings:
     """Top-level application settings."""

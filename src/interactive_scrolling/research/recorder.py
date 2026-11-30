@@ -186,6 +186,7 @@ class ResearchRecorder:
         self.stats = _Stats()
         self.error: str | None = None
         self.running = False
+        self._manifest: dict | None = None
 
     # ------------------------------------------------------------------ control
 
@@ -226,13 +227,17 @@ class ResearchRecorder:
         return self.dir
 
     def stop(self) -> dict:
-        if not self.running:
+        """Finish the recording and write its manifest. Also needed after the writer stopped
+        by itself (low disk space, write error): the manifest is written exactly once."""
+        if self._thread is None:
             return {}
+        if self._manifest is not None:
+            return self._manifest
         self.running = False
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=30)
-        return self._write_manifest()
+        self._thread.join(timeout=30)
+        self._manifest = self._write_manifest()
+        return self._manifest
 
     # ------------------------------------------------------------------ input (any thread)
 

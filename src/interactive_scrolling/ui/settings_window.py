@@ -18,6 +18,7 @@ show the current value.
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -48,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from interactive_scrolling import __version__
 from interactive_scrolling.config.settings import (
+    RESEARCH_MAX_MINUTES,
     SUPPORTED_RESOLUTIONS,
     AppearanceSettings,
     CameraSettings,
@@ -1280,11 +1283,13 @@ class SettingsWindow(QDialog):
         layout.addWidget(
             hint(
                 "Camera images, hand and face landmarks are processed in memory on this "
-                "computer and never saved or sent anywhere. The live preview travels from your "
-                "browser to this app over this computer only. Doomscroll Together sends only "
-                "gesture actions and names, over your private network."
+                "computer and never sent anywhere. They are never saved either, unless you "
+                "start a research recording yourself (below). The live preview travels from "
+                "your browser to this app over this computer only. Doomscroll Together sends "
+                "only gesture actions and names, over your private network."
             )
         )
+        self._research_section(page)
         layout = page.section("Your data")
         self.data_folder = hint("", True)
         layout.addWidget(self.data_folder)
@@ -1309,6 +1314,7 @@ class SettingsWindow(QDialog):
         layout.addWidget(self.system_note)
 
         def load() -> None:
+            self.refresh_research()
             self.data_folder.setText(f"Settings and statistics: {w._data_folder()}")
             self.system_note.setText(
                 f"Version {__version__} (beta). Windows power throttling is switched off for "
@@ -1317,6 +1323,124 @@ class SettingsWindow(QDialog):
 
         page.load = load  # type: ignore[method-assign]
         return page
+
+    # ------------------------------------------------------------------ research recording
+
+    def _research_section(self, page: Page) -> None:
+        """Brief 015: record a live session for Computer Vision research, with consent given
+        for each recording (never stored), a hard length limit and a visible REC sign."""
+        layout = page.section("Research recording")
+        layout.addWidget(
+            hint(
+                "Records this session for improving gesture recognition: the raw camera video "
+                "(it shows you, including your face), the tracked hand points, what the app "
+                "recognized and did, and the moments you mark. It stays in the folder below, "
+                "is never uploaded, and stops by itself at the length limit, when the camera "
+                "stops or when the app closes. About 0.3 GB per minute at 1280x720."
+            )
+        )
+        grid = form()
+        self.research_folder = hint("", True)
+        folder_row = QHBoxLayout()
+        folder_row.addWidget(self.research_folder, 1)
+        folder_row.addWidget(button("Choose...", self._choose_research_folder))
+        grid.addRow("Folder", folder_row)
+        self.research_limit = QComboBox()
+        for minutes in RESEARCH_MAX_MINUTES:
+            self.research_limit.addItem(f"{minutes} minutes", minutes)
+        self.research_limit.currentIndexChanged.connect(lambda _i: self._research_limit_changed())
+        grid.addRow("Stop after", self.research_limit)
+        self.research_conditions = QLineEdit()
+        self.research_conditions.setPlaceholderText("Optional, e.g. evening, desk lamp, glasses")
+        self.research_conditions.setMaxLength(120)
+        grid.addRow("Conditions", self.research_conditions)
+        layout.addLayout(grid)
+        self.research_consent = QCheckBox(
+            "I agree to record raw camera video of myself for this one recording"
+        )
+        self.research_consent.toggled.connect(lambda _on: self.refresh_research())
+        layout.addWidget(self.research_consent)
+        row = QHBoxLayout()
+        self.research_button = button("Start research recording", self._toggle_research)
+        row.addWidget(self.research_button)
+        row.addWidget(button("Open folder", self._open_research_folder))
+        row.addStretch(1)
+        layout.addLayout(row)
+        self.research_status = hint("", True)
+        layout.addWidget(self.research_status)
+        self.window_.research_changed.connect(self.refresh_research)
+
+    def refresh_research(self) -> None:
+        w = self.window_
+        active = w.research.active
+        folder = w.research_folder()
+        try:
+            probe = folder if folder.exists() else folder.parent
+            free = f" ({shutil.disk_usage(probe).free / 2**30:.0f} GB free)"
+        except OSError:
+            free = " (not reachable)"
+        self.research_folder.setText(f"{folder}{free}")
+        with QSignalBlocker(self.research_limit):
+            index = self.research_limit.findData(self.user.research.max_minutes)
+            self.research_limit.setCurrentIndex(max(0, index))
+        self.research_limit.setEnabled(not active)
+        self.research_conditions.setEnabled(not active)
+        self.research_consent.setEnabled(not active)
+        self.research_button.setText(
+            "Stop research recording" if active else "Start research recording"
+        )
+        self.research_button.setEnabled(active or self.research_consent.isChecked())
+        if active:
+            r = w.research
+            self.research_status.setText(
+                f"Recording: {int(r.elapsed_s // 60)}:{int(r.elapsed_s % 60):02d}, "
+                f"{r.actions} action updates, {r.markers} markers."
+            )
+        elif w.research.last_result:
+            last = w.research.last_result
+            self.research_status.setText(
+                f"Last recording ({last['reason']}): {last.get('frames_written', 0)} frames, "
+                f"{last.get('frames_dropped', 0)} dropped, {last.get('measured_fps')} fps, "
+                f"in {last['dir']}"
+            )
+        else:
+            self.research_status.setText("Not recording.")
+
+    def _toggle_research(self) -> None:
+        w = self.window_
+        if w.research.active:
+            w.stop_research_recording("stopped by you")
+        else:
+            error = w.start_research_recording(
+                self.research_consent.isChecked(), self.research_conditions.text().strip()
+            )
+            # Consent covers one recording only: it is asked again next time.
+            set_checked(self.research_consent, False)
+            if error:
+                QMessageBox.warning(self, "Research recording", error)
+        self.refresh_research()
+
+    def _choose_research_folder(self) -> None:
+        if self.window_.research.active:
+            return
+        chosen = QFileDialog.getExistingDirectory(
+            self, "Folder for research recordings", str(self.window_.research_folder())
+        )
+        if chosen:
+            self.services.update_settings(research=replace(self.user.research, folder=chosen))
+            self.refresh_research()
+
+    def _research_limit_changed(self) -> None:
+        minutes = self.research_limit.currentData()
+        if minutes is not None:
+            self.services.update_settings(
+                research=replace(self.user.research, max_minutes=int(minutes))
+            )
+
+    def _open_research_folder(self) -> None:
+        folder = self.window_.research_folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def _open_data_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.window_._data_folder())))

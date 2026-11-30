@@ -301,3 +301,26 @@ def test_inference_input_downscaling(listener: RecordingListener, limit, expecte
         assert listener.frames[-1].tracking.image_width == 320
     finally:
         pipeline.shutdown()
+
+
+def test_processed_taps_see_every_frame_and_cannot_break_the_loop(
+    listener: RecordingListener,
+) -> None:
+    """Brief 015: the research recorder observes whole processed frames; a failing observer
+    must not stop processing or starve the listener."""
+    seen: list[ProcessedFrame] = []
+
+    def broken(_frame: ProcessedFrame) -> None:
+        raise RuntimeError("observer bug")
+
+    pipeline = VisionPipeline(listener, camera_factory(), lambda: ScriptedTracker())
+    pipeline.add_processed_tap(broken)
+    pipeline.add_processed_tap(seen.append)
+    pipeline.launch()
+    try:
+        pipeline.start_camera(SETTINGS)
+        assert wait_until(lambda: len(seen) >= 5 and len(listener.frames) >= 5)
+    finally:
+        pipeline.shutdown()
+    assert [f.capture_ns for f in seen] == [f.capture_ns for f in listener.frames][: len(seen)]
+    assert seen[0].image_rgb is not None

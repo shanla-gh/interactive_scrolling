@@ -49,6 +49,8 @@ from interactive_scrolling.core.pipeline import (
 from interactive_scrolling.core.stall_monitor import Stall, StallMonitor
 from interactive_scrolling.gestures.explain import event_label
 from interactive_scrolling.gestures.types import GestureEvent
+from interactive_scrolling.research.recorder import RecorderError
+from interactive_scrolling.research.session import LiveResearchSession
 from interactive_scrolling.services import ControlServices, offline_services
 from interactive_scrolling.storage.settings_store import (
     CALIBRATION_REPAIR_NOTICE,
@@ -64,7 +66,7 @@ from interactive_scrolling.ui.creator_overlay import CreatorOverlay
 from interactive_scrolling.ui.effects_panel import CalibrationDialog, VisualBehaviorPanel
 from interactive_scrolling.ui.gaze_controller import GazeController
 from interactive_scrolling.ui.gesture_panels import GestureHistory, GesturePanel, outcome_banner
-from interactive_scrolling.ui.hotkey import GlobalHotkey
+from interactive_scrolling.ui.hotkey import MOD_ALT, MOD_CONTROL, GlobalHotkey
 from interactive_scrolling.ui.panels import MotionPanel, OverlayPanel, TrackingPanel
 from interactive_scrolling.ui.preview_view import PreviewView
 from interactive_scrolling.ui.report_panels import DailyReportPanel, PerformancePanel
@@ -162,6 +164,9 @@ def broadcast_counters(session_s: float, report) -> str:  # type: ignore[no-unty
 
 
 class MainWindow(QMainWindow):
+    research_changed = Signal()
+    """Brief 015: a research recording started, ticked or stopped."""
+
     def __init__(
         self,
         settings: AppSettings,
@@ -208,6 +213,16 @@ class MainWindow(QMainWindow):
         )
         # Recognition diagnostics and the opt-in landmark recorder see every processed frame.
         self.pipeline.add_gesture_tap(self.services.gesture_tap)
+        # Brief 015: research recording of a live session (off until started with consent).
+        self.research = LiveResearchSession(self.research_folder())
+        self.pipeline.add_processed_tap(self.research.observe)
+        self.services.dispatcher.add_record_listener(self.research.on_action)
+        self.services.dispatcher.add_mode_listener(self.research.on_mode)
+        self.research_timer = QTimer(self)
+        self.research_timer.setInterval(1000)
+        self.research_timer.timeout.connect(self._research_tick)
+        self._research_keys: list[GlobalHotkey] = []
+        self._register_hotkeys = register_hotkey
 
         self.video = VideoView(settings.overlay)
         self.video.section = self.stall_monitor.section
@@ -456,6 +471,12 @@ class MainWindow(QMainWindow):
         self.status_pill = QLabel()
         self.status_pill.setObjectName("cameraStatus")
         layout.addWidget(self.status_pill)
+        # Brief 015: always visible while raw camera video is being recorded for research.
+        self.research_label = QLabel()
+        self.research_label.setObjectName("researchRecording")
+        self.research_label.setStyleSheet("color: #ff453a; font-weight: 700; padding: 0 10px;")
+        self.research_label.setVisible(False)
+        layout.addWidget(self.research_label)
         layout.addStretch(1)
 
         # Brief 012: the Director-approved sliding toggle, Black - Gray - White.
@@ -949,10 +970,14 @@ class MainWindow(QMainWindow):
         self._apply_camera_state(state)
         if state is CameraState.ERROR:
             log.error(message)
+            if self.research.active:
+                self.stop_research_recording("camera error")
             self.video.clear(f"Camera error\n\n{message}")
             self.creator.clear()
         elif state is CameraState.STOPPED:
             log.info(message)
+            if self.research.active:
+                self.stop_research_recording("camera stopped")
             self.video.clear("Camera is off.\n\nPress Start camera to begin.")
             self.creator.clear()
         elif state is CameraState.STARTING:
@@ -1393,6 +1418,86 @@ class MainWindow(QMainWindow):
     def open_appearance(self) -> None:
         self.open_settings("appearance")
 
+    # ------------------------------------------------------------------ research recording
+
+    def research_folder(self) -> Path:
+        folder = self.services.user_settings.research.folder
+        return Path(folder) if folder else self._data_folder() / "research_recordings"
+
+    def start_research_recording(self, consent: bool, conditions: str = "") -> str | None:
+        """Start recording this live session for Computer Vision research. Returns an error
+        text, or None when recording started."""
+        if self._camera_state is not CameraState.RUNNING:
+            return "Start the camera first."
+        if self.research.active:
+            return "A research recording is already running."
+        self.research.root = self.research_folder()
+        cam = self.requested_camera_settings()
+        camera = {
+            "index": cam.index,
+            "backend": cam.backend.value,
+            "size": [cam.width, cam.height],
+            "fps": cam.fps,
+            "note": "requested values; the delivered size and timing are in frames.jsonl",
+        }
+        try:
+            self.research.start(
+                consent=consent,
+                max_minutes=self.services.user_settings.research.max_minutes,
+                camera=camera,
+                conditions=conditions,
+            )
+        except (RecorderError, OSError) as exc:
+            return str(exc)
+        self.research.on_mode(None, self.services.dispatcher.mode, "recording started")
+        if self._register_hotkeys:
+            for n, (key, kind) in enumerate((("M", "missed"), ("W", "wrong"), ("U", "unsure"))):
+                hotkey = GlobalHotkey(lambda k=kind: self._research_mark(k), 0x4960 + n)
+                if hotkey.register(MOD_CONTROL | MOD_ALT, ord(key), f"Ctrl+Alt+{key}"):
+                    QCoreApplication.instance().installNativeEventFilter(hotkey)
+                    self._research_keys.append(hotkey)
+        self.research_timer.start()
+        self._research_tick()
+        self.research_label.setVisible(True)
+        return None
+
+    def stop_research_recording(self, reason: str = "stopped by you") -> dict:
+        result = self.research.stop(reason)
+        self.research_timer.stop()
+        for hotkey in self._research_keys:
+            hotkey.unregister()
+            QCoreApplication.instance().removeNativeEventFilter(hotkey)
+        self._research_keys.clear()
+        self.research_label.setVisible(False)
+        if result:
+            log.info(
+                "Research recording saved (%s): %s frames, %s dropped, %s markers.",
+                reason,
+                result.get("frames_written"),
+                result.get("frames_dropped"),
+                self.research.markers,
+            )
+            self.tray.notify("Research recording stopped", f"{reason}. Saved to {result['dir']}")
+        self.research_changed.emit()
+        return result
+
+    def _research_mark(self, kind: str) -> None:
+        if self.research.mark(kind):
+            self.video.show_gesture(f"MARKED: {kind.upper()}", palette.ACCENT_AMBER)
+
+    def _research_tick(self) -> None:
+        reason = self.research.poll()
+        if reason:
+            self.stop_research_recording(reason)
+            return
+        elapsed, remaining = self.research.elapsed_s, self.research.remaining_s
+        keys = " · Ctrl+Alt+M missed, W wrong, U unsure" if self._research_keys else ""
+        self.research_label.setText(
+            f"●  REC research {int(elapsed // 60)}:{int(elapsed % 60):02d} "
+            f"(stops in {int(remaining // 60) + 1} min){keys}"
+        )
+        self.research_changed.emit()
+
     def _data_folder(self) -> Path:
         store = self.services.store
         if store is not None:
@@ -1802,6 +1907,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.services.dispatcher.emergency_disable()
+        if self.research.active:
+            self.stop_research_recording("application closed")
         self.creator.close()
         self.preview_timer.stop()
         for dialog in self._dialogs.values():

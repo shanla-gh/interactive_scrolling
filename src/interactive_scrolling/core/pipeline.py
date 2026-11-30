@@ -161,6 +161,7 @@ class VisionPipeline:
         self._progress = progress or (lambda name: None)
         self._frame_taps: list[Callable[[np.ndarray, int, int], None]] = []
         self._gesture_taps: list[Callable[[TrackingResult, GestureFrame], None]] = []
+        self._processed_taps: list[Callable[[ProcessedFrame], None]] = []
         """Called with "capture" / "processing" after every frame (stall attribution)."""
         self._gestures_enabled = False
         self._gesture_reset_requested = False
@@ -447,6 +448,8 @@ class VisionPipeline:
                 self._processing_stats.add(processed.processing_ms)
                 self._latency_stats.add(processed.latency_ms)
                 self._safe_call(self._listener.on_frame, processed)
+                for processed_tap in self._processed_taps:
+                    self._safe_call(processed_tap, processed)
                 for tap in self._frame_taps:
                     # Optional presentation/analytics workers get the frame only after hand
                     # tracking and gesture recognition are complete (read-only, non-blocking).
@@ -472,6 +475,12 @@ class VisionPipeline:
         on the processing thread. Taps must return immediately and must not modify the image.
         Register taps before ``launch``."""
         self._frame_taps.append(tap)
+
+    def add_processed_tap(self, tap: Callable[[ProcessedFrame], None]) -> None:
+        """Register ``tap(processed_frame)``, called for every processed frame on the processing
+        thread, after the listener. Observers only (the research recorder): a tap must return
+        immediately and must not modify the frame. Register taps before ``launch``."""
+        self._processed_taps.append(tap)
 
     def set_gestures_enabled(self, enabled: bool) -> None:
         """Turn gesture recognition on or off. Thread-safe; any change resets the engine so no

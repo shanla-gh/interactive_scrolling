@@ -253,3 +253,75 @@ def test_annotator_labels_without_touching_the_recording(tmp_path, monkeypatch, 
     assert {a.cls for a in AnnotationStore(tmp_path / "ra").items} == {"verified", "ambiguous"}
     assert (tmp_path / "ra" / "frames.jsonl").read_bytes() == before
     w.close()
+
+
+def test_manifest_is_written_after_the_writer_stopped_by_itself(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    rec = ResearchRecorder(tmp_path, "test", consent_video=True, recording_id="r5")
+    rec.start()
+    for f in _frames(5):
+        rec.submit(f)
+    rec.running = False  # what the writer does on low disk space or a write error
+    rec.error = "stopped: free disk space fell below the safety margin"
+    manifest = rec.stop()
+    assert manifest and manifest["error"] == rec.error
+    assert (tmp_path / "r5" / "manifest.json").is_file()
+    assert rec.stop() is manifest  # exactly once
+
+
+def _live(tmp_path, monkeypatch, now):  # type: ignore[no-untyped-def]
+    from interactive_scrolling.research.session import LiveResearchSession
+
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    return LiveResearchSession(tmp_path, clock=lambda: now[0])
+
+
+def test_live_session_needs_consent_and_records_actions_and_markers(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    now = [100.0]
+    live = _live(tmp_path, monkeypatch, now)
+    with pytest.raises(RecorderError):
+        live.start(consent=False)
+    assert not live.active and not list(tmp_path.iterdir())
+    path = live.start(consent=True, max_minutes=10, camera={"fps": 30, "size": [320, 180]})
+    for f in _frames(10):
+        live.observe(f)
+    event = type("E", (), {"gesture": "index_swipe_up", "timestamp_ns": 1_100_000_000})()
+    fields = {
+        "record_id": "a1",
+        "event": event,
+        "action": "next",
+        "mode": "live",
+        "status": "completed",
+        "reason": "",
+        "source": "local",
+        "created_ns": 1,
+        "dispatched_ns": 2,
+        "completed_ns": 3,
+        "detail": "https://private",
+        "extra": {},
+    }
+    live.on_action(type("R", (), fields)())
+    assert live.mark("missed") and not live.mark("bogus")
+    assert live.poll() is None
+    result = live.stop("stopped by you")
+    assert result["frames_written"] == 10 and not live.active
+    reader = RecordingReader(path)
+    kinds = [e["kind"] for e in reader.events]
+    assert kinds[0] == "protocol" and "action" in kinds and "marker" in kinds
+    action = next(e for e in reader.events if e["kind"] == "action")
+    assert action["gesture_ns"] == 1_100_000_000 and "detail" not in action
+    assert "https://private" not in (path / "events.jsonl").read_text(encoding="utf-8")
+    assert Dataset(tmp_path).recordings[path.name]["role"] == "development"
+
+
+def test_live_session_stops_at_its_length_limit(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    now = [0.0]
+    live = _live(tmp_path, monkeypatch, now)
+    live.start(consent=True, max_minutes=10)
+    now[0] = 599.0
+    assert live.poll() is None
+    now[0] = 600.0
+    assert live.poll() == "length limit reached"
+    with pytest.raises(RecorderError):
+        _live(tmp_path, monkeypatch, now).start(consent=True, max_minutes=7)
+    live.stop("length limit reached")

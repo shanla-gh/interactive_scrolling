@@ -25,9 +25,10 @@ DEFAULT_LABEL = "Ctrl+Alt+D"
 
 
 class GlobalHotkey(QAbstractNativeEventFilter):
-    def __init__(self, callback: Callable[[], None]) -> None:
+    def __init__(self, callback: Callable[[], None], hotkey_id: int = HOTKEY_ID) -> None:
         super().__init__()
         self._callback = callback
+        self._id = hotkey_id
         self.registered = False
         self.label = ""
 
@@ -42,11 +43,11 @@ class GlobalHotkey(QAbstractNativeEventFilter):
         import ctypes
 
         user32 = ctypes.windll.user32
-        ok = bool(user32.RegisterHotKey(None, HOTKEY_ID, modifiers | MOD_NOREPEAT, key))
+        ok = bool(user32.RegisterHotKey(None, self._id, modifiers | MOD_NOREPEAT, key))
         self.registered = ok
         self.label = label if ok else ""
         if ok:
-            log.info("Emergency disable shortcut %s is active system-wide.", label)
+            log.info("Shortcut %s is active system-wide.", label)
         else:
             log.warning("Could not register %s (in use by another program).", label)
         return ok
@@ -55,7 +56,7 @@ class GlobalHotkey(QAbstractNativeEventFilter):
         if self.registered and sys.platform == "win32":
             import ctypes
 
-            ctypes.windll.user32.UnregisterHotKey(None, HOTKEY_ID)
+            ctypes.windll.user32.UnregisterHotKey(None, self._id)
             self.registered = False
 
     def nativeEventFilter(self, event_type: QByteArray | bytes, message: int) -> tuple[bool, int]:
@@ -63,7 +64,7 @@ class GlobalHotkey(QAbstractNativeEventFilter):
             from ctypes import wintypes
 
             msg = wintypes.MSG.from_address(int(message))
-            if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_ID:
+            if msg.message == WM_HOTKEY and msg.wParam == self._id:
                 self._callback()
                 return True, 0
         return False, 0
