@@ -251,4 +251,12 @@ can happen in parallel whenever the Director chooses.
 
 ## Delivery state
 
-{{DELIVERY}}
+* All Brief 015.2 work is committed locally on `main`.
+* **The push was not performed.** `git push origin main` was refused by the permission
+  system in this environment. It was not retried or worked around.
+* `origin/main` is still at `5c13370` (Brief 015), and local `main` is ahead of it. The exact
+  HEAD and count: `git log -1 --oneline` and `git rev-list --count origin/main..main`.
+* To publish to the private repository, the Director runs `git push origin main` in
+  `E:\interactive_scrolling`.
+* Nothing was tagged or released, and the repository's visibility was not changed. Git
+  identity and configuration are untouched.

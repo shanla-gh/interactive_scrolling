@@ -48,7 +48,7 @@ Nothing listed as done here is unverified.
 | M148 Research lab verification | done (963b954, 2ed93f7) | repeated_failures, --unique-frames, 15.1 unique fps measured, readiness gate in CV_RESEARCH_LAB_015 §11 |
 | M149 Data collection guide review | done (f662e42) | tiers (12 essential 60 min / 12 high value 26 min / 5 optional 10 min), pilot after D016-01, D016-07 other hand, Settings 2.0 paths, iPhone `--mirrored`; new commands run in PowerShell |
 | M150 UI 2.0 | done (2a87d3b, f35eef0, 8552621) | workspace tabs, icons, responsive rows, 72-render review at 100-200 %, min 806x476, accessibility test, perf |
-| M151 Integration and packaging | not started | |
+| M151 Integration and packaging | done (da24910, 1429b78, 173c17e) | gate x5 clean; suites 1084/0/1 x3; browser 29/29 x3; hardware 5/5; live pass; combined benchmark clean after the effect-sound fix; build 0.15.2b1 + self-test PASS; Audit 018 and all documents |
 
 ## Latest verified commit
 
@@ -60,4 +60,4 @@ Nothing listed as done here is unverified.
 
 ## Next action
 
-M151: gate, suites, browser/hardware tests, combined benchmark, version 0.15.2b1, build + self-test, Audit 018, report/validation/status/roadmap/changelog, evidence, push attempt.
+Brief 015.2 complete. The push was refused by the permission system; the Director runs `git push origin main` (see the report's delivery state).
