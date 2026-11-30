@@ -242,6 +242,7 @@ class CameraSettingsForm(QWidget):
         row = QHBoxLayout(device)
         row.setContentsMargins(0, 0, 0, 0)
         self.camera_combo = QComboBox()
+        self.camera_combo.setAccessibleName("Camera")  # its row also holds Scan: no buddy
         self.camera_combo.setToolTip("Camera device")
         for index in range(4):
             self.camera_combo.addItem(f"Camera {index}", index)
@@ -884,6 +885,7 @@ class SettingsWindow(QDialog):
         layout.addWidget(self.clown)
         rows = form()
         self.makeup = QSlider(Qt.Orientation.Horizontal)
+        self.makeup.setAccessibleName("White makeup strength")
         self.makeup.setRange(int(MIN_MAKEUP_OPACITY * 100), int(MAX_MAKEUP_OPACITY * 100))
         self.makeup_value = QLabel()
         self.makeup.valueChanged.connect(lambda v: self.makeup_value.setText(f"{v} %"))
