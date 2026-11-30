@@ -150,6 +150,12 @@ def test_dataset_split_and_holdout_protection(tmp_path) -> None:  # type: ignore
     ds.open_holdout("h1", "abc123", "cfg1")
     with pytest.raises(DatasetError):  # a second, different candidate: no longer independent
         ds.open_holdout("h1", "def456", "cfg2")
+    from interactive_scrolling.research.dataset import holdout_of
+
+    assert holdout_of(tmp_path / "h1") and not holdout_of(tmp_path / "s1a")
+    ds.register("h1", "development", group="session2")  # a spent holdout may be demoted ...
+    with pytest.raises(DatasetError):  # ... but never becomes independent again
+        ds.register("h1", "holdout", group="session2")
     (tmp_path / "h1" / "frames.jsonl").write_text("changed", encoding="utf-8")
     assert Dataset(tmp_path).verify("h1") == ["changed since registration: frames.jsonl"]
 
@@ -219,3 +225,31 @@ def test_recorder_does_not_block_when_the_writer_is_slow(tmp_path, monkeypatch) 
     assert time.perf_counter() - t0 < 0.5  # submit never waits for the disk
     rec.stop()
     assert json.loads((tmp_path / "r4" / "manifest.json").read_text())["frames_written"] > 0
+
+
+def test_annotator_labels_without_touching_the_recording(tmp_path, monkeypatch, qtbot) -> None:  # type: ignore[no-untyped-def]
+    from interactive_scrolling.research.annotator import Annotator
+
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    rec = ResearchRecorder(
+        tmp_path, "test", consent_video=True, recording_id="ra", clock=lambda: 1_100_000_000
+    )
+    rec.start()
+    for f in _frames(30):
+        rec.submit(f)
+    rec.event("prompt", label="intended_up", text="Swipe up")
+    rec.stop()
+    before = (tmp_path / "ra" / "frames.jsonl").read_bytes()
+    w = Annotator(tmp_path / "ra")
+    qtbot.addWidget(w)
+    w.slider.setValue(5)
+    w.set_in()
+    w.slider.setValue(20)
+    w.set_out()
+    w.label.setCurrentText("intended_up")
+    w.add()
+    w.import_prompts()
+    assert w.list.count() == 2
+    assert {a.cls for a in AnnotationStore(tmp_path / "ra").items} == {"verified", "ambiguous"}
+    assert (tmp_path / "ra" / "frames.jsonl").read_bytes() == before
+    w.close()

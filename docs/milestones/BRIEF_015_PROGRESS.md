@@ -29,9 +29,9 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 
 | Milestone | Prerequisites | Status | Evidence |
 |---|---|---|---|
-| M117 Baseline and execution | – | in progress | this file |
-| M118 Video quality | – | not started | |
-| M119 Player identity | M118 | not started | |
+| M117 Baseline and execution | – | done (baseline recorded; this file kept current) | this file |
+| M118 Video quality | – | **implemented and measured** (`aae6c92`): preview frames 354x630 → 474x842 for 474x842 painted, no upscaling; WebView2 quality is YouTube's adaptive choice | VIDEO_QUALITY_015.md |
+| M119 Player identity | M118 | **mechanism implemented and verified locally** (`95b61df`); **identity blocked on the Director** (signing certificate, SDK) | PLAYER_IDENTITY_015.md |
 | M120 Shared Feed completion | M119 | not started | |
 | M121 Native voice | session security (Brief 014) | not started | |
 | M122 Multiplayer reliability | – | not started | |
@@ -41,17 +41,17 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 | M126 Watch Studio | M119, M120 | not started | |
 | M127 Dual Feed | M119 (one-autoplay rule) | not started | |
 | M128 Text chat | M121 | not started | |
-| M129 Camera / iPhone | – | not started | |
-| M130 CV research lab | M129 | not started | |
-| M131 Annotation and dataset | M130 | not started | |
-| M132 Replay and failure analysis | M130, M131 | not started | |
+| M129 Camera / iPhone | – | camera benchmark tool done and run on the laptop webcam (MSMF and DirectShow: 60 fps request delivers 30 unique fps; 1080p request delivers 720p); iPhone options research and CAMERA_COMPATIBILITY_015 still to write; no iPhone connected (by the brief) | `reports/b15/camera_*.json` (local) |
+| M130 CV research lab | M129 | **recorder, reader, replay, protocols implemented and tested** (`87464b1`); synthetic end-to-end recording verified (653 frames, 0 dropped, checksums ok, 29.3 fps measured); in-app natural-session recording not yet | tests/unit/test_research_lab.py |
+| M131 Annotation and dataset | M130 | annotations, dataset manifest with holdout guard, annotation window and dataset CLI implemented and tested | research_annotate_015, research_dataset_015 |
+| M132 Replay and failure analysis | M130, M131 | failure analysis implemented; run on dev session S13 right: flags the known phase lock in `b13_rhythm_up_x6` (missed up then down; suppressed up series) and the left/right reversals in `b13_left_x4`; replay of a research recording through the real tracker verified | research_analyze_015 |
 | M133 Data collection guide | M129–M132 | not started | |
 | M134 UI 2.0 | features | not started | |
 | M135 Regression / performance / packaging | all | not started | |
 
 ## Latest verified commit
 
-`dc184b6` (Brief 014).
+`95b61df` (M119).
 
 ## Outstanding problems
 
@@ -59,5 +59,6 @@ continue from **Next action**. Nothing listed as "done" here is unverified.
 
 ## Next action
 
-Investigate the video-quality path (M118): the tab-capture preview pipeline
-(`browser_extension/preview*.js`, `integrations/youtube/preview.py`) and the WebView2 player.
+Commit the annotation window and dataset CLI checkpoint, then write CV_RESEARCH_LAB_015,
+CAMERA_COMPATIBILITY_015 (incl. iPhone options, research only) and DATASET_PROTOCOL_016, then
+the Director Data Collection Guide (M133) using only the tested commands above.

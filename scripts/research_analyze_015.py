@@ -71,7 +71,9 @@ def main() -> int:
     parser.add_argument("--final", action="store_true", help="allow a registered holdout")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
-    if "holdout" in str(args.source).lower() and not args.final:
+    from interactive_scrolling.research.dataset import holdout_of
+
+    if holdout_of(args.source) and not args.final:
         print(
             "refused: this looks like an independent holdout; use --final only for the frozen evaluation"
         )

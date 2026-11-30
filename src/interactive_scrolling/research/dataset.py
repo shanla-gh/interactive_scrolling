@@ -68,12 +68,7 @@ class Dataset:
                 "be split across roles (correlated data would leak into the evaluation)"
             )
         existing = self.recordings.get(recording_id)
-        if (
-            existing
-            and existing["role"] == "holdout"
-            and existing.get("opened")
-            and role == "holdout"
-        ):
+        if existing and existing.get("opened") and role == "holdout":
             raise DatasetError(
                 "this holdout was already opened; it cannot become independent again"
             )
@@ -141,3 +136,20 @@ class Dataset:
         )
         self.save()
         return self.root / recording_id
+
+
+def _named_holdout(path: Path) -> bool:
+    return path.name.lower().startswith("holdout") or path.parent.name.lower() == "holdout"
+
+
+def holdout_of(recording_dir: Path) -> bool:
+    """Whether ``recording_dir`` is an independent holdout: registered as one in the dataset
+    beside it (``dataset.json``), or named like the legacy ones (``recordings/holdout/...``).
+    Tools that look at data refuse it unless the frozen final evaluation is requested."""
+    recording_dir = Path(recording_dir)
+    if _named_holdout(recording_dir):
+        return True
+    if not (recording_dir.parent / "dataset.json").is_file():
+        return False
+    entry = Dataset(recording_dir.parent).recordings.get(recording_dir.name)
+    return bool(entry and entry["role"] == "holdout")
