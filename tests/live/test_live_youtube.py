@@ -169,6 +169,24 @@ def test_real_youtube_shorts_end_to_end() -> None:
         like = run(ActionType.LIKE_SHORT)
         assert like.status is ActionStatus.REJECTED
         assert "not signed in" in like.reason
+        # Brief 015 (M124): speed on the real site, read back from the page.
+        video_rate = (
+            "document.querySelector('ytd-reel-video-renderer[is-active] video, video')"
+            "?.playbackRate"
+        )
+        speed = controller.set_playback_rate(1.5, uuid.uuid4().hex)
+        print(f"set_playback_rate 1.5: {speed.status.value} {speed.reason} {speed.detail}")
+        assert speed.status is ActionStatus.SUCCEEDED and speed.detail == "1.5x"
+        time.sleep(3.0)
+        kept = page.eval(video_rate)
+        print(f"rate after 3 s: {kept}; reported: {controller.status().rate}")
+        assert kept == 1.5
+        assert run(ActionType.NEXT_SHORT).status is ActionStatus.SUCCEEDED
+        time.sleep(2.0)
+        print(
+            f"rate on the next Short: {page.eval(video_rate)} (reported {controller.status().rate})"
+        )
+        controller.set_playback_rate(1.0, uuid.uuid4().hex)
     finally:
         browser.close()
         bridge.stop()
