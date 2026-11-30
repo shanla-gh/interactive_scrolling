@@ -29,7 +29,13 @@ TEST_FAKE_AUDIO_ENV = "INTERACTIVE_SCROLLING_VOICE_FAKE_AUDIO"
 
 
 def browser_arguments() -> str:
-    args = ["--autoplay-policy=no-user-gesture-required"]
+    # Real host addresses in ICE candidates (instead of mDNS ".local" names, which only resolve
+    # on the same LAN): the candidates go only to the authenticated friend inside the encrypted
+    # session, and a VPN path (e.g. 100.64.0.0/10) needs them even before a microphone is on.
+    args = [
+        "--autoplay-policy=no-user-gesture-required",
+        "--disable-features=WebRtcHideLocalIpsWithMdns",
+    ]
     fake = os.environ.get(TEST_FAKE_AUDIO_ENV)
     if fake:
         args += [

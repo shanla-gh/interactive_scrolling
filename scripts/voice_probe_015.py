@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import ipaddress
 import json
 import os
 import statistics
@@ -59,7 +60,8 @@ def main() -> int:
     os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
         "--use-fake-device-for-media-stream "
         f'--use-file-for-fake-audio-capture="{tone}" '
-        "--autoplay-policy=no-user-gesture-required"
+        "--autoplay-policy=no-user-gesture-required "
+        "--disable-features=WebRtcHideLocalIpsWithMdns"  # as the voice process
     )
     import psutil
     import webview
@@ -75,6 +77,16 @@ def main() -> int:
     def relay_to(target: str):  # type: ignore[no-untyped-def]
         def relay(msg: dict) -> None:
             relay_log.append(msg["type"])
+            if msg["type"] == "ice":
+                fields = str(msg["candidate"].get("candidate", "")).split()
+                address = fields[4] if len(fields) > 4 else ""
+                kind = fields[7] if len(fields) > 7 else "?"
+                try:  # the address itself is not kept (private network information)
+                    private = ipaddress.ip_address(address).is_private
+                    shown = "private address" if private else "public address"
+                except ValueError:
+                    shown = "mDNS name" if address.endswith(".local") else "other"
+                report.setdefault("candidates", []).append(f"{kind}: {shown}")
             text = json.dumps(msg)
             threading.Thread(
                 target=lambda: windows[target].evaluate_js(f"voice.signal({text})"), daemon=True
@@ -200,6 +212,18 @@ def main() -> int:
                 "seconds": args.seconds,
                 "stats_B": last,
                 "packets_per_s": round(recv / args.seconds, 1),
+                "kbit_per_s_incl_rtp_headers": round(
+                    (
+                        (last.get("bytesReceived") or 0)
+                        + (last.get("headerBytesReceived") or 0)
+                        - (first.get("bytesReceived") or 0)
+                        - (first.get("headerBytesReceived") or 0)
+                    )
+                    * 8
+                    / 1000
+                    / args.seconds,
+                    1,
+                ),
                 "loss_total": last.get("packetsLost"),
                 "rtt_ms_median": round(statistics.median(rtts) * 1000, 2) if rtts else None,
                 "jitter_ms_median": round(statistics.median(jit) * 1000, 2) if jit else None,

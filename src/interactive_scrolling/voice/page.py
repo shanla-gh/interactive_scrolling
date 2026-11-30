@@ -174,7 +174,7 @@ window.voice = {
     const report = await V.pc.getStats();
     report.forEach(s => {
       if (s.type === "transport") Object.assign(out, {dtlsState: s.dtlsState, dtlsCipher: s.dtlsCipher, srtpCipher: s.srtpCipher, tlsVersion: s.tlsVersion, selectedPair: s.selectedCandidatePairId});
-      if (s.type === "inbound-rtp" && s.kind === "audio") Object.assign(out, {packetsReceived: s.packetsReceived, packetsLost: s.packetsLost, jitter: s.jitter, jitterBufferDelay: s.jitterBufferDelay, jitterBufferEmittedCount: s.jitterBufferEmittedCount, concealedSamples: s.concealedSamples, totalSamplesReceived: s.totalSamplesReceived, audioLevel: s.audioLevel, codecId: s.codecId});
+      if (s.type === "inbound-rtp" && s.kind === "audio") Object.assign(out, {packetsReceived: s.packetsReceived, bytesReceived: s.bytesReceived, headerBytesReceived: s.headerBytesReceived, packetsLost: s.packetsLost, jitter: s.jitter, jitterBufferDelay: s.jitterBufferDelay, jitterBufferEmittedCount: s.jitterBufferEmittedCount, concealedSamples: s.concealedSamples, totalSamplesReceived: s.totalSamplesReceived, audioLevel: s.audioLevel, codecId: s.codecId});
       if (s.type === "outbound-rtp" && s.kind === "audio") Object.assign(out, {packetsSent: s.packetsSent, bytesSent: s.bytesSent});
     });
     report.forEach(s => {
