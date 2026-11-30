@@ -21,8 +21,8 @@ Usage (PowerShell, in E:\\interactive_scrolling):
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -59,6 +59,11 @@ def parse() -> argparse.Namespace:
         action="store_true",
         help="verification only: a drawn test scene instead of the camera (no person recorded)",
     )
+    p.add_argument(
+        "--quick",
+        action="store_true",
+        help="verification only (with --synthetic): every step lasts a tenth of its time",
+    )
     return p.parse_args()
 
 
@@ -76,8 +81,18 @@ def main() -> int:
     if protocol is None:
         print(f"unknown protocol {args.protocol}; --list shows them")
         return 2
+    if args.quick:
+        from dataclasses import replace
+
+        protocol = replace(
+            protocol, steps=tuple(replace(s, seconds=s.seconds / 10) for s in protocol.steps)
+        )
+    if args.quick and not args.synthetic:
+        print("--quick is for verification with --synthetic only")
+        return 2
     if args.synthetic:
         args.consent = True  # nothing of a person is recorded
+        args.gaze_consent = True
     if not args.consent:
         print(
             "This records raw camera video of you. Add --consent to agree (the files stay on this computer)."
@@ -158,9 +173,15 @@ def main() -> int:
                 None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
             )
             self.pos_frac: tuple[float, float] | None = None
+            self.flash = False
 
         def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]
             p = QPainter(self)
+            if self.flash:
+                # Sync flash: a brightness jump visible on the face in any camera's video and
+                # logged on the recording clock, to align a separate (iPhone) recording.
+                p.fillRect(self.rect(), QColor("#ffffff"))
+                return
             p.fillRect(self.rect(), QColor("#101010"))
             if self.pos_frac:
                 x, y = self.pos_frac[0] * self.width(), self.pos_frac[1] * self.height()
@@ -230,23 +251,15 @@ def main() -> int:
         dot.hide()
         manifest = recorder.stop()
         pipeline.shutdown()
-        if args.role != "development" or args.group:
-            try:
-                Dataset(args.out).register(
-                    rec_id,
-                    args.role,
-                    args.group or datetime.now().strftime("%Y%m%d"),
-                    {"conditions": args.conditions, "protocol": protocol.id, "camera": camera_info},
-                )
-            except Exception as exc:
-                print(f"dataset registration failed: {exc}")
-        else:
+        try:
             Dataset(args.out).register(
                 rec_id,
-                "development",
-                datetime.now().strftime("%Y%m%d"),
+                args.role,
+                args.group or datetime.now().strftime("%Y%m%d"),
                 {"conditions": args.conditions, "protocol": protocol.id, "camera": camera_info},
             )
+        except Exception as exc:  # the recording is kept and valid; register it by hand
+            print(f"dataset registration failed: {exc}")
         prompt.setText(
             f"Done ({reason}). {manifest.get('frames_written', 0)} frames, {manifest.get('measured_fps')} fps measured. Saved to {recorder.dir}"
         )
@@ -291,9 +304,27 @@ def main() -> int:
                 role=args.role,
                 conditions=args.conditions,
             )
+            if protocol.gaze:
+                # The gaze calibration in use belongs to the recording (offline gaze replay).
+                from interactive_scrolling.gaze.calibration_store import FILE_NAME
+                from interactive_scrolling.storage.paths import data_dir
+
+                calibration = data_dir() / FILE_NAME
+                if calibration.is_file():
+                    shutil.copy2(calibration, recorder.dir / FILE_NAME)
+                recorder.event("note", text=f"gaze calibration copied: {calibration.is_file()}")
             state["step_end"] = now + 3.0
             prompt.setText("Get ready...")
             return
+        if protocol.gaze and state.get("flash_until"):
+            if now < state["flash_until"]:
+                return
+            state["flash_until"] = 0.0
+            dot.flash = False
+            dot.update()
+            if state.get("finishing"):
+                stop("finished")
+                return
         if protocol.free:
             remaining = state["started"] + args.minutes * 60 - now
             prompt.setText(f"{protocol.title}: behave naturally. " + " ".join(protocol.notes))
@@ -333,6 +364,18 @@ def main() -> int:
                     dot.update()
             timer_label.setText(f"{state['step_end'] - now:.1f} s")
             return
+        at_edge = state["step"] in (-1, len(protocol.steps) - 1)
+        if protocol.gaze and at_edge and state.get("flashed") != state["step"]:
+            # Sync flash at the start and the end (about 0.5 s of white screen).
+            state["flashed"] = state["step"]
+            state["finishing"] = state["step"] >= 0
+            dot.pos_frac = None
+            dot.flash = True
+            dot.showFullScreen()
+            dot.repaint()
+            recorder.event("sync_flash", phase="end" if state["finishing"] else "start")
+            state["flash_until"] = now + 0.5
+            return
         state["step"] += 1
         state["target"] = -1
         if state["step"] >= len(protocol.steps):
@@ -353,7 +396,6 @@ def main() -> int:
     timer.setTimerType(Qt.TimerType.PreciseTimer)
     timer.timeout.connect(tick)
     timer.start(33)
-    _ = threading
     app.exec()
     if not state["done"]:
         stop("window closed")

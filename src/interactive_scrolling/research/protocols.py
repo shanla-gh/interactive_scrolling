@@ -108,6 +108,12 @@ PROTOCOLS: dict[str, Protocol] = {
             Step("intended_up", 15, "Bring your hand INTO the picture already moving up, 4 times."),
             REST,
             Step(
+                "intended_up",
+                15,
+                "Swipe UP while your OTHER hand briefly passes in front of it, 3 times.",
+            ),
+            REST,
+            Step(
                 "ordinary_activity",
                 15,
                 "Move your hand in and out of the picture without gestures.",
@@ -129,6 +135,9 @@ PROTOCOLS: dict[str, Protocol] = {
             REST,
             Step("intended_up", 15, "Very SMALL but intended swipes UP, 5 times."),
             Step("intended_up", 15, "LARGE swipes UP, 4 times."),
+            REST,
+            Step("intended_up", 15, "RELAXED, lazy swipes UP, as when tired. 5 times."),
+            Step("intended_down", 15, "RELAXED, lazy swipes DOWN. 5 times."),
         ),
     ),
     "P05": Protocol(
@@ -161,6 +170,28 @@ PROTOCOLS: dict[str, Protocol] = {
                 20,
                 "Open and close your hands casually, as people do without meaning anything.",
             ),
+        ),
+    ),
+    "P06": Protocol(
+        "P06",
+        "Gesture arbitration conflicts",
+        "Moments where two gestures could both be read: the material for deciding which wins.",
+        (
+            REST,
+            Step("open_palm", 15, "Open your palm WHILE moving the hand upward, 3 times."),
+            Step("intended_up", 15, "Swipe UP and end with an open hand, 3 times."),
+            REST,
+            Step(
+                "circle_cw", 20, "Start a CLOCKWISE finger circle with an upward stroke, 3 times."
+            ),
+            Step("intended_up", 15, "Swipe UP with a slight curve (not a circle), 4 times."),
+            REST,
+            Step(
+                "double_fist_right",
+                15,
+                "RIGHT-hand double fist while the hand drifts sideways, 3 times.",
+            ),
+            Step("half_heart", 15, "Form the HALF-HEART while moving the hand slightly, 3 times."),
         ),
     ),
     "N01": Protocol(
@@ -208,6 +239,12 @@ PROTOCOLS: dict[str, Protocol] = {
             Step("gaze_targets", 25, "Lean back about 30 cm and look at each dot.", GRID9),
             Step(
                 "gaze_look_away", 10, "Look AWAY from the screen (out of the window, at the desk)."
+            ),
+            Step(
+                "gaze_targets",
+                20,
+                "Keep looking at the centre dot and slowly turn your head left, right, up and down.",
+                ((0.5, 0.5),),
             ),
             Step("gaze_eyes_closed", 6, "Close your eyes."),
             Step(

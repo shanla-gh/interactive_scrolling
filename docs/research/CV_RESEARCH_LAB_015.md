@@ -30,6 +30,7 @@ anything.
 | Prompted protocols | `research/protocols.py`, `scripts/research_record_015.py` | P00–P05, N01, S01, G01, G02; Test Mode (recognized, never dispatched) |
 | Reader | `research/replay.py` `RecordingReader` | exact frame lookup by sidecar line; integrity check |
 | Video import and replay | `research/replay.py` `iter_video`, `replay`, `thin` | research recordings or ordinary files (.mp4, .mov, .avi, .mkv, .m4v, .webm, HEVC included) through the current tracker and engine, as a dry run |
+| Video file import | `scripts/research_import_015.py` | a video file (iPhone `.mov`, other cameras) becomes a research recording with its own timestamps, the current engine's output and the source file's SHA-256; the source is untouched |
 | Annotations | `research/annotations.py`, `research/annotator.py`, `scripts/research_annotate_015.py` | intended-gesture labels with confidence classes, kept apart from raw data |
 | Dataset | `research/dataset.py`, `scripts/research_dataset_015.py` | development / validation / holdout roles, session groups, frozen-candidate holdout opening |
 | Failure analysis | `research/analysis.py`, `scripts/research_analyze_015.py` | suspicious moments with clip windows; scoring against annotations |
