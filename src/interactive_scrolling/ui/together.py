@@ -291,6 +291,11 @@ class TogetherPanel(QWidget):
         root.addWidget(guest)
         self.pages.append(guest)
 
+        # -- voice (Brief 015): inserted by the window with add_voice
+        self._voice_slot = QVBoxLayout()
+        self._voice_slot.setContentsMargins(0, 0, 0, 0)
+        root.addLayout(self._voice_slot)
+
         # -- shared session details
         self.last = _label("", "hint")
         root.addWidget(self.last)
@@ -314,6 +319,9 @@ class TogetherPanel(QWidget):
         self.error.setVisible(False)
         root.addWidget(self.error)
         self.show_status(CoopStatus(role="off", state="no session"))
+
+    def add_voice(self, widget: QWidget) -> None:
+        self._voice_slot.addWidget(widget)
 
     # ------------------------------------------------------------------ dialogs
 

@@ -92,6 +92,8 @@ from interactive_scrolling.ui.theme import ElidedLabel, repolish
 from interactive_scrolling.ui.together import TogetherPanel
 from interactive_scrolling.ui.tray import TrayController
 from interactive_scrolling.ui.video_view import VideoView
+from interactive_scrolling.ui.voice_controller import VoiceController
+from interactive_scrolling.ui.voice_panel import VoicePanel
 from interactive_scrolling.ui.wrapped import (
     WrappedData,
     WrappedDialog,
@@ -287,6 +289,11 @@ class MainWindow(QMainWindow):
         self.today_panel = DailyReportPanel(user.analytics_enabled)
         self.performance_panel = PerformancePanel()
         self.coop_panel = TogetherPanel()
+        # Brief 015: voice for Doomscroll Together (off until each person turns it on).
+        self.voice = VoiceController(parent=self)
+        self.services.on_voice = self.voice.on_session_message
+        self.voice_panel = VoicePanel(self.voice)
+        self.coop_panel.add_voice(self.voice_panel)
         self.coop_panel.player_name = user.together.player_name or "Player 1"
         self.coop_panel.host_port = user.together.host_port
         self.coop_panel.renew_requested.connect(self._renew_invitation)
@@ -1663,6 +1670,7 @@ class MainWindow(QMainWindow):
         self.performance_panel.show_report(services.performance)
         coop = services.coop_status()
         self.session_panel.show_coop(coop)
+        self.voice.sync_session(coop.role, coop.approved, coop.peer, services.voice_send())
         session_s = services.current_session_s()
         self.session_clock.setText(short_duration(session_s))
         self.connection_details.setText(self._connection_text(status, preview, coop))
@@ -1917,6 +1925,7 @@ class MainWindow(QMainWindow):
         self.services.dispatcher.emergency_disable()
         if self.research.active:
             self.stop_research_recording("application closed")
+        self.voice.shutdown()
         self.creator.close()
         self.preview_timer.stop()
         for dialog in self._dialogs.values():

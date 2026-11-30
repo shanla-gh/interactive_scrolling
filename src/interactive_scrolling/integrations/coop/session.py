@@ -242,6 +242,22 @@ class CoopStatus:
 # ====================================================================== host
 
 
+VOICE_MAX_PER_S = 40
+"""Voice signalling is a handful of messages per call; more than this per second is refused."""
+
+
+def _voice_check(data: dict[str, Any], times: deque[float], now: float) -> dict[str, Any]:
+    from interactive_scrolling.voice.link import VoiceLinkError, check
+
+    if len(times) == times.maxlen and now - times[0] < 1.0:
+        raise p.CoopProtocolError("too many voice messages")
+    times.append(now)
+    try:
+        return check(data)
+    except VoiceLinkError as exc:
+        raise p.CoopProtocolError(str(exc)) from exc
+
+
 class CoopHost:
     def __init__(
         self,
@@ -289,6 +305,9 @@ class CoopHost:
         self.on_gaze: Callable[[str, float | None, float | None, bool], None] | None = None
         """Brief 011: a friend's validated gaze position (network thread)."""
         self.on_gaze_clear: Callable[[], None] | None = None
+        self.on_voice: Callable[[dict[str, Any]], None] | None = None
+        """Brief 015: a validated voice message from the approved Guest (network thread)."""
+        self._voice_times: deque[float] = deque(maxlen=VOICE_MAX_PER_S)
         dispatcher.add_admission_check(self.admission)
         dispatcher.add_record_listener(self._on_record)
 
@@ -451,6 +470,20 @@ class CoopHost:
             self.gaze.guest_capable = False
             self.gaze.secure = False
         self._clear_gaze()
+
+    def _voice_in(self, data: dict[str, Any]) -> None:
+        msg = _voice_check(data, self._voice_times, self._clock())
+        if self.on_voice is not None:
+            with contextlib.suppress(Exception):
+                self.on_voice(msg)
+
+    def send_voice(self, payload: dict[str, Any]) -> bool:
+        """A voice message to the approved Guest (signed like every session message)."""
+        with self._lock:
+            ok = self._approved and self._guest is not None
+        if ok:
+            self._send(payload)
+        return ok
 
     def _guest_gaze_consent(self, data: dict[str, Any]) -> None:
         share = data.get("share")
@@ -756,6 +789,11 @@ class CoopHost:
         elif kind == "gaze":
             # Display data only: validated and handed to the UI; never to the dispatcher.
             self._guest_gaze(data, now_ms)
+        elif kind == "voice":
+            with self._lock:
+                approved = self._approved
+            p.require(approved, "voice before approval")
+            self._voice_in(data)
         elif kind == "bye":
             self._close_guest("guest left")
         else:
@@ -844,6 +882,9 @@ class CoopGuest:
         """Request to Host result for the latest shared action (network and Host execution)."""
         self._sent_at: dict[str, float] = {}
         self.gaze = g.GuestGaze()
+        self.on_voice: Callable[[dict[str, Any]], None] | None = None
+        """Brief 015: a validated voice message from the Host (network thread)."""
+        self._voice_times: deque[float] = deque(maxlen=VOICE_MAX_PER_S)
         self.encrypted: str | None = None
         """Brief 014: the negotiated TLS cipher of the session connection."""
         self.feed: fd.FeedState | None = None
@@ -1116,6 +1157,12 @@ class CoopGuest:
                     ActionResult(status, f"host: {reason}" if reason else "", "on the host")
                 )
                 waiter[0].set()
+        elif kind == "voice":
+            p.require(self.approved, "voice before approval")
+            msg = _voice_check(data, self._voice_times, self._clock())
+            if self.on_voice is not None:
+                with contextlib.suppress(Exception):
+                    self.on_voice(msg)
         elif kind == "shared":
             if data.get("action") in p.SHARED_ACTIONS and data.get("outcome") in p.OUTCOMES:
                 self.last = p.SharedAction(
@@ -1128,6 +1175,16 @@ class CoopGuest:
                 )
         else:
             raise p.CoopProtocolError(f"unexpected message type {kind!r}")
+
+    def send_voice(self, payload: dict[str, Any]) -> bool:
+        """A voice message to the Host, once approved (signed like every session message)."""
+        if not (self.connected and self.approved):
+            return False
+        try:
+            self._send(payload)
+            return True
+        except (CoopError, ConnectionClosed, OSError):
+            return False
 
     def set_gaze_consent(self, enabled: bool) -> None:
         self.gaze.consent = enabled

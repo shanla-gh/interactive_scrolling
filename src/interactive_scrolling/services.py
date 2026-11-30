@@ -273,6 +273,7 @@ class ControlServices:
             self._coop_host = host
             host.on_gaze = self._remote_gaze
             host.on_gaze_clear = self._remote_gaze_clear
+            host.on_voice = self._voice_in
         host.set_gaze_consent(self.user_settings.effects.gaze_share and gaze_available())
         return host.start(name, port, bind)
 
@@ -293,6 +294,7 @@ class ControlServices:
         self.leave_coop()
         guest = CoopGuest(name)
         guest.gaze.consent = self.user_settings.effects.gaze_share and gaze_available()
+        guest.on_voice = self._voice_in
         guest.connect(address, port, code)
         self._coop_guest = guest
         self._local_controller = self.dispatcher.set_controller(CoopGuestController(guest))
@@ -304,6 +306,24 @@ class ControlServices:
         guest.disconnect()
         self._coop_guest = None
         self.dispatcher.set_controller(getattr(self, "_local_controller", None))
+
+    # ------------------------------------------------------------------ voice (Brief 015)
+
+    on_voice = None
+    """Set by the window: called (network thread) with a validated voice message."""
+
+    def _voice_in(self, msg: dict) -> None:
+        callback = self.on_voice
+        if callback is not None:
+            callback(msg)
+
+    def voice_send(self):  # type: ignore[no-untyped-def]
+        """The current session's voice sender (``send(dict) -> bool``), or None."""
+        guest = getattr(self, "_coop_guest", None)
+        if guest is not None and guest.connected:
+            return guest.send_voice
+        host = getattr(self, "_coop_host", None)
+        return host.send_voice if host is not None else None
 
     # ------------------------------------------------------------------ Shared Feed
 

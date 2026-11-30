@@ -63,6 +63,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help=argparse.SUPPRESS,  # internal: the Shared Feed player process (Brief 014)
     )
     parser.add_argument(
+        "--voice-host",
+        nargs=2,
+        metavar=("PORT", "TOKEN"),
+        help=argparse.SUPPRESS,  # internal: the voice process (Brief 015)
+    )
+    parser.add_argument(
         "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -186,6 +192,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         port, token = args.shared_feed_player
         return run(int(port), token)
+    if args.voice_host:
+        from interactive_scrolling.voice.process import run as run_voice
+
+        port, token = args.voice_host
+        return run_voice(int(port), token)
     try:
         settings = build_settings(args)
     except ConfigError as exc:
