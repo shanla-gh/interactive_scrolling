@@ -1,3 +1,4 @@
+# ruff: noqa: E501 - measurement tool
 """Brief 015 (M118): where does the in-app Shorts preview lose picture quality?
 
 Real chain, this computer: the application (synthetic camera scene) with the real bridge, a
@@ -184,10 +185,12 @@ def main() -> int:
         report["page"] = metrics
         if "rect" in metrics:
             dpr = metrics["dpr"]
-            x, y, w, h = metrics["rect"]
+            _x, _y, w, h = metrics["rect"]
             report["browser_paints_short_px"] = [round(w * dpr), round(h * dpr)]
         report["received_px"] = list(statistics.mode(sizes)) if sizes else None
-        report["jpeg_kb_median"] = round(statistics.median(byte_counts) / 1024, 1) if byte_counts else None
+        report["jpeg_kb_median"] = (
+            round(statistics.median(byte_counts) / 1024, 1) if byte_counts else None
+        )
         report["received_fps"] = round(status.fps, 1)
         report["transport_ms_median"] = status.transport_ms
         view = window.preview
@@ -195,25 +198,43 @@ def main() -> int:
         dpr_app = view.devicePixelRatioF()
         report["app_displays_px"] = [round(rect.width() * dpr_app), round(rect.height() * dpr_app)]
         if report["received_px"]:
-            report["upscale_factor"] = round(report["app_displays_px"][1] / report["received_px"][1], 2)
+            report["upscale_factor"] = round(
+                report["app_displays_px"][1] / report["received_px"][1], 2
+            )
         # Same-instant comparison of sharpness at the app's displayed size.
         frame = bridge.preview.latest()
         shot = page.call(
             "Page.captureScreenshot",
             format="png",
-            clip={"x": metrics["rect"][0], "y": metrics["rect"][1], "width": metrics["rect"][2], "height": metrics["rect"][3], "scale": 1},
+            clip={
+                "x": metrics["rect"][0],
+                "y": metrics["rect"][1],
+                "width": metrics["rect"][2],
+                "height": metrics["rect"][3],
+                "scale": 1,
+            },
             captureBeyondViewport=False,
         )
-        ref = cv2.imdecode(np.frombuffer(base64.b64decode(shot["data"]), np.uint8), cv2.IMREAD_COLOR)
+        ref = cv2.imdecode(
+            np.frombuffer(base64.b64decode(shot["data"]), np.uint8), cv2.IMREAD_COLOR
+        )
         got = cv2.imdecode(np.frombuffer(frame.jpeg, np.uint8), cv2.IMREAD_COLOR) if frame else None
         disp = (max(2, report["app_displays_px"][0]), max(2, report["app_displays_px"][1]))
         if ref is not None and got is not None:
             report["sharpness_browser"] = round(sharpness(ref, disp), 1)
             report["sharpness_app_frame"] = round(sharpness(got, disp), 1)
-            report["sharpness_ratio"] = round(report["sharpness_app_frame"] / max(report["sharpness_browser"], 1e-6), 3)
+            report["sharpness_ratio"] = round(
+                report["sharpness_app_frame"] / max(report["sharpness_browser"], 1e-6), 3
+            )
             tag = (ARGS.profile or "default").replace(" ", "_")
-            cv2.imwrite(str(ARGS.out / f"browser_reference_{tag}.png"), cv2.resize(ref, disp, interpolation=cv2.INTER_AREA))
-            cv2.imwrite(str(ARGS.out / f"app_received_{tag}.png"), cv2.resize(got, disp, interpolation=cv2.INTER_CUBIC))
+            cv2.imwrite(
+                str(ARGS.out / f"browser_reference_{tag}.png"),
+                cv2.resize(ref, disp, interpolation=cv2.INTER_AREA),
+            )
+            cv2.imwrite(
+                str(ARGS.out / f"app_received_{tag}.png"),
+                cv2.resize(got, disp, interpolation=cv2.INTER_CUBIC),
+            )
         window.grab().save(str(ARGS.out / f"app_window_{(ARGS.profile or 'default')}.png"))
         window.stop_preview()
         pump(app, 1.0)

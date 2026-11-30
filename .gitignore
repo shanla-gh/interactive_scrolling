@@ -47,3 +47,6 @@ screenshots/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Brief 015: local research recordings (raw camera video, never committed)
+research_recordings/

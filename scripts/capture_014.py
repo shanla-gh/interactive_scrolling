@@ -77,7 +77,11 @@ def main() -> int:
         "01_02_inventory_and_separation.png",
         "1, 2",
         "New recording inventory and dataset separation",
-        [*lines, "Development: the two s13 sessions. Independent: H013-01 (run once, frozen commit c1f2cf8).", "Historical regression set: the four recordings of Briefs 006-013 (gate pinned to them)."],
+        [
+            *lines,
+            "Development: the two s13 sessions. Independent: H013-01 (run once, frozen commit c1f2cf8).",
+            "Historical regression set: the four recordings of Briefs 006-013 (gate pinned to them).",
+        ],
         "manifests",
     )
 
