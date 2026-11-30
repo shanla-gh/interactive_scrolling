@@ -51,6 +51,7 @@ together with this notice and the Apache 2.0 license text.
 | psutil | 7.2.2 | BSD-3-Clause |
 | websockets | 15.0.1 | BSD-3-Clause |
 | cryptography (Brief 013: the Studio media certificate) | 50.0.2 | Apache-2.0 OR BSD-3-Clause (wheel metadata `License-Expression`); the Windows wheel bundles OpenSSL (Apache-2.0); depends on cffi 2.1.1 (MIT-0) and pycparser 3.12 (BSD-3-Clause) |
+| pywebview (Brief 014: the Shared Feed player window) | 6.2.1 | BSD-3-Clause; bundles the Microsoft WebView2 SDK DLLs (`Microsoft.Web.WebView2.Core.dll`, `...WinForms.dll`, `WebView2Loader.dll`): Microsoft license text "Redistribution and use in source and binary forms ... are permitted" with three conditions (BSD-3-Clause form; NuGet Microsoft.Web.WebView2, read 2026-11-30). Depends on pythonnet 3.2.1 (MIT), clr_loader 0.3.1 (MIT), bottle 0.13.5 (MIT), proxy_tools 0.1.0 (MIT). Uses the Microsoft Edge WebView2 Runtime installed on Windows (not bundled) |
 
 Notable transitive dependencies (pulled in by mediapipe): matplotlib (PSF-based Matplotlib
 license), sounddevice (MIT), absl-py (Apache-2.0), flatbuffers (Apache-2.0), certifi

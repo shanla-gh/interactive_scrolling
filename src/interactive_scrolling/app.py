@@ -57,6 +57,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="check models, inference and data folders without opening the camera, then exit",
     )
     parser.add_argument(
+        "--shared-feed-player",
+        nargs=2,
+        metavar=("PORT", "TOKEN"),
+        help=argparse.SUPPRESS,  # internal: the Shared Feed player process (Brief 014)
+    )
+    parser.add_argument(
         "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -175,6 +181,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(args.log_level)
     if args.self_test:
         return self_test()
+    if args.shared_feed_player:
+        from interactive_scrolling.ui.player_host import run
+
+        port, token = args.shared_feed_player
+        return run(int(port), token)
     try:
         settings = build_settings(args)
     except ConfigError as exc:

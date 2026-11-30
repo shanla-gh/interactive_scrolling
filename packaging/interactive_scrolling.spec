@@ -19,7 +19,9 @@ for model in MODELS:
         raise SystemExit(f"{model.filename} missing or invalid: run scripts/download_model.py")
 
 datas, binaries, hiddenimports = [], [], []
-for package in ("mediapipe",):
+# Brief 014: pywebview (WebView2 SDK DLLs in webview/lib), pythonnet (Python.Runtime.dll) and
+# clr_loader (its .NET host DLLs) for the Shared Feed player process.
+for package in ("mediapipe", "webview", "pythonnet", "clr_loader"):
     d, b, h = collect_all(package)
     datas += d
     binaries += b

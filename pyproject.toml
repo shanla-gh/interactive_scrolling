@@ -30,6 +30,7 @@ dependencies = [
     "psutil>=7.2,<8",
     "websockets>=15.0.1,<16",
     "cryptography>=50.0.2,<51",
+    "pywebview>=6.2.1,<7; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
