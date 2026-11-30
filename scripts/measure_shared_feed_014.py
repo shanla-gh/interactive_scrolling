@@ -66,37 +66,40 @@ def main() -> int:
         real_send(payload)
 
     host._send = counting_send
-    script = [  # (seconds, video, paused, position at that moment)
-        (0.0, args.a, False, 0.0),
-        (10.0, args.a, True, None),
-        (14.0, args.a, False, None),
-        (18.0, args.a, False, 2.0),
-        (22.0, args.b, False, 0.0),
+    script = [  # (seconds, video, paused, position at that moment, rate)
+        (0.0, args.a, False, 0.0, 1.0),
+        (10.0, args.a, True, None, 1.0),
+        (14.0, args.a, False, None, 1.0),
+        (18.0, args.a, False, 2.0, 1.0),
+        (22.0, args.b, False, 0.0, 1.0),
+        (28.0, args.b, False, None, 1.5),  # Brief 015.2: the Host switches to 1.5x
     ]
     t0 = time.monotonic()
-    host_state = {"video": args.a, "paused": False, "base": 0.0, "since": t0}
+    host_state = {"video": args.a, "paused": False, "base": 0.0, "since": t0, "rate": 1.0}
     marks: list[tuple[str, float]] = []
     samples: list[dict] = []
     step = [0]
 
     def host_position(now: float) -> float:
         s = host_state
-        return s["base"] if s["paused"] else s["base"] + (now - s["since"])
+        return s["base"] if s["paused"] else s["base"] + (now - s["since"]) * s["rate"]
 
     def tick() -> None:
         now = time.monotonic()
         el = now - t0
         while step[0] < len(script) and el >= script[step[0]][0]:
-            _, video, paused, pos = script[step[0]]
+            _, video, paused, pos, rate = script[step[0]]
             base = host_position(now) if pos is None else pos
-            host_state.update(video=video, paused=paused, base=base, since=now)
+            host_state.update(video=video, paused=paused, base=base, since=now, rate=rate)
             marks.append((f"{step[0]}:{video}:{'pause' if paused else 'play'}", now))
-            host.send_feed(video, paused, base, force=True)
+            host.send_feed(video, paused, base, force=True, rate=rate)
             step[0] += 1
-        host.send_feed(host_state["video"], host_state["paused"], host_position(now))
+        host.send_feed(
+            host_state["video"], host_state["paused"], host_position(now), rate=host_state["rate"]
+        )
         feed = guest.feed
         if feed is not None:
-            player.follow(feed.video, feed.paused, feed.expected_position(time.time()))
+            player.follow(feed.video, feed.paused, feed.expected_position(time.time()), feed.rate)
         samples.append(
             {
                 "t": round(el, 2),
@@ -106,9 +109,11 @@ def main() -> int:
                 "guest_video": player.video,
                 "guest_state": player.state,
                 "guest_pos": round(player.position, 2),
+                "host_rate": host_state["rate"],
+                "guest_rate": player.rate,
             }
         )
-        if el > 32:
+        if el > 40:
             app.quit()
 
     timer = QTimer()
@@ -134,7 +139,32 @@ def main() -> int:
         and s["guest_video"] == s["host_video"]
         and s["guest_pos"] >= 0
     ]
+
+    def err(rate: float) -> dict | None:
+        values = sorted(
+            abs(x["guest_pos"] - x["host_pos"])
+            for x in samples
+            if x["guest_state"] == "playing"
+            and not x["host_paused"]
+            and x["guest_video"] == x["host_video"]
+            and x["guest_pos"] >= 0
+            and x["host_rate"] == rate
+            and x["t"] > (30.0 if rate != 1.0 else 0.0)  # 2 s to settle after the change
+        )
+        if not values:
+            return None
+        return {
+            "n": len(values),
+            "median_ms": round(statistics.median(values) * 1000),
+            "p90_ms": round(values[int(0.9 * (len(values) - 1))] * 1000),
+        }
+
     result = {
+        "position_error_1x": err(1.0),
+        "position_error_1_5x": err(1.5),
+        "guest_rates_reported_at_1_5x": sorted(
+            {x["guest_rate"] for x in samples if x["host_rate"] == 1.5 and x["t"] > 30.0}
+        ),
         "host": "simulated timeline (scripted clock)",
         "guest": "real WebView2 player, loopback TLS session",
         "first_playing_s": first_after(m["0"], lambda s: s == "playing"),
