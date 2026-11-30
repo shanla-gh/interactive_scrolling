@@ -131,8 +131,16 @@ class Browser:
             "--autoplay-policy=no-user-gesture-required",
             "--lang=en-US",
         ]
+        # Brief 015.2 (M137): a fresh Edge profile on this computer signs in implicitly with the
+        # Windows account and starts syncing; sync installs the account's extensions, one of
+        # which (AdBlock) opened its welcome tab at random moments and took the active tab
+        # from the fixture (the intermittent "no YouTube Shorts tab is active" failures), and
+        # the user's synced data landed in throw-away test profiles. No sync, and only our
+        # extension.
+        args.append("--disable-sync")
         if extension:
             args.append(f"--load-extension={EXTENSION_DIR}")
+            args.append(f"--disable-extensions-except={EXTENSION_DIR}")
         args.extend(extra_args)
         self.port = port
         # The browser's own temporary files go inside the throw-away profile, which close()
@@ -152,6 +160,16 @@ class Browser:
             time.sleep(0.1)
         self.close()
         raise RuntimeError("browser did not start")
+
+    def foreign_pages(
+        self, allowed: tuple[str, ...] = ("about:blank", "https://www.youtube.com/")
+    ) -> list[str]:
+        """Pages the tests did not open (a browser-opened tab steals the active tab)."""
+        return [
+            t["url"]
+            for t in self.targets()
+            if t["type"] == "page" and not t["url"].startswith(allowed)
+        ]
 
     def targets(self) -> list[dict]:
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json/list") as response:

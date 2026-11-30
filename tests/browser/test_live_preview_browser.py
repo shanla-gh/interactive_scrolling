@@ -68,6 +68,9 @@ def stack() -> Iterator[tuple[Browser, BridgeServer, YouTubeShortsController, Se
         page.wait_for("document.readyState === 'complete' && !!document.querySelector('video')")
         assert wait_until(lambda: controller.status().ready, timeout_s=10), controller.status()
         yield browser, bridge, controller, page, worker
+        # Brief 015.2 (M137): a page the tests did not open would take the active tab.
+        foreign = browser.foreign_pages()
+        assert not foreign, f"the browser opened pages by itself: {foreign}"
     finally:
         browser.close()
         bridge.stop()

@@ -55,6 +55,9 @@ def stack() -> Iterator[tuple[Browser, BridgeServer, YouTubeShortsController, Se
         page = browser.new_tab()
         serve_youtube_fixture(page, {"/shorts/": (FIXTURE, "text/html")})
         yield browser, bridge, controller, page
+        # Brief 015.2 (M137): a page the tests did not open would take the active tab.
+        foreign = browser.foreign_pages()
+        assert not foreign, f"the browser opened pages by itself: {foreign}"
     finally:
         browser.close()
         bridge.stop()
