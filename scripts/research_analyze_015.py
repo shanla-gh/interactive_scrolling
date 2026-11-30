@@ -4,6 +4,8 @@
 * A research recording directory (``research_recordings/<id>``): uses its sidecar as recorded
   (the engine output of the live session), or with ``--replay`` replays its video through the
   current tracker and engine (dry run).
+* An ordinary video file (.mp4, .mov, .avi, .mkv, .m4v, .webm): replayed through the current
+  tracker and engine with its own timestamps (dry run).
 * A legacy gesture recording (``recordings/gestures_*.json``, landmarks only): replays the
   landmarks through the current engine (no video, so tracking cannot be re-run).
 
@@ -25,6 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VIDEO_SUFFIXES = (".mp4", ".mov", ".avi", ".mkv", ".m4v", ".webm")
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from interactive_scrolling.research import analysis  # noqa: E402
@@ -80,7 +83,21 @@ def main() -> int:
         return 2
     segments: list = []
     annotations: list = []
-    if args.source.is_dir():
+    if args.source.suffix.lower() in VIDEO_SUFFIXES:
+        # An ordinary video file (phone, screen recorder, other camera): its own timestamps are
+        # kept (variable frame rate is not resampled), tracking and engine run as a dry run.
+        from interactive_scrolling.config.settings import GestureSettings, TrackingSettings
+        from interactive_scrolling.gestures.engine import GestureEngine
+        from interactive_scrolling.research.replay import iter_video, replay
+        from interactive_scrolling.vision.hand_tracker import MediaPipeHandTracker
+        from interactive_scrolling.vision.model_assets import default_model_path
+
+        records = replay(
+            iter_video(args.source),
+            lambda: MediaPipeHandTracker(TrackingSettings(), default_model_path()),
+            lambda: GestureEngine(GestureSettings()),
+        )
+    elif args.source.is_dir():
         from interactive_scrolling.research.replay import RecordingReader, iter_video, replay
 
         if args.replay:
