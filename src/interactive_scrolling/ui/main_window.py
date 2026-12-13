@@ -2190,10 +2190,11 @@ class MainWindow(QMainWindow):
         self._show_hand_state(live)
         if self.console.showing:
             self.performance_panel.show_live(m, self.pipeline.gesture_ms_mean if live else None)
-            tab = self.console.current_tab()
-            if tab == "Camera":
+            # The camera and eye details live in the Tracking tab (three tabs since Brief 015;
+            # the refresh still waited for the old "Camera" and "Eye tracking" tabs, so both
+            # stayed empty - found and fixed in Brief 016A).
+            if self.console.current_tab() == "Tracking":
                 self.camera_details.setText(self._camera_text(m, live))
-            elif tab == "Eye tracking":
                 self.eye_details.setText(self._eye_text())
         if self.camera_form.isVisible():
             requested = int(self.camera_form.fps_combo.currentData())
@@ -2212,9 +2213,10 @@ class MainWindow(QMainWindow):
             f"Requested      {requested.width}x{requested.height} at {requested.fps} fps "
             f"(device {requested.index})",
         ]
+        engine = ["", *status_lines(self.cve.modules(), self.pipeline.frame_truth_snapshot())]
         if not live:
             lines.append("Camera         off")
-            return chr(10).join(lines)
+            return chr(10).join(lines + engine)
         lines += [
             f"Delivered      {m.frame_width}x{m.frame_height}, {m.capture_fps:.1f} fps measured",
             f"Processed      {m.processing_fps:.1f} fps (hand inference "
@@ -2228,8 +2230,7 @@ class MainWindow(QMainWindow):
             f"Displayed      {self.video.display_rate.rate():.1f} fps on screen",
         ]
         # Brief 016A: the engine's modules and the camera's frame truth (measured only).
-        lines += ["", *status_lines(self.cve.modules(), self.pipeline.frame_truth_snapshot())]
-        return chr(10).join(lines)
+        return chr(10).join(lines + engine)
 
     def _eye_text(self) -> str:
         effects = self.services.user_settings.effects
