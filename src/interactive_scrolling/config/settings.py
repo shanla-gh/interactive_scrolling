@@ -325,6 +325,22 @@ def _valid_color(value: str) -> bool:
     )
 
 
+HAND_COLOR_MODES = ("unified", "split", "static")
+DEFAULT_HAND_PALETTE = "#ff4d5e,#3dff9a,#4d8dff,#ffb547,#c06bff,#2de2f2"
+"""Red, green, blue, then amber, violet, cyan: distinct neighbours, readable on dark video."""
+
+
+def parse_hand_palette(text: str) -> tuple[str, ...]:
+    """``"#ff0000, #00ff00"`` -> colours; raises ConfigError for anything not ``#rrggbb``."""
+    colors = tuple(c.strip().lower() for c in text.split(",") if c.strip())
+    if not 2 <= len(colors) <= 12:
+        raise ConfigError("a hand colour palette needs 2 to 12 colours")
+    for c in colors:
+        if c == "auto" or not _valid_color(c):
+            raise ConfigError(f"{c!r} is not a #rrggbb colour")
+    return colors
+
+
 @dataclass(frozen=True)
 class AppearanceSettings:
     """Visual customization of the overlays (Developer and Content Creator Mode)."""
@@ -357,7 +373,22 @@ class AppearanceSettings:
     not change the quality YouTube streams): ``auto`` (frames as large as the preview is
     painted), ``performance`` (the 0.14 size: less CPU) or ``high`` (sharpest, more CPU)."""
 
+    hand_color_mode: str = "unified"
+    """Brief 016A RGB hand feedback: ``unified`` (both hands change colour together when an
+    action is confirmed), ``split`` (each hand on its own), ``static`` (``skeleton_color``)."""
+    hand_palette: str = DEFAULT_HAND_PALETTE
+    """Comma-separated ``#rrggbb`` colours the hand steps through (2-12; custom palette)."""
+    hand_color_cooldown_ms: int = 475
+    """Visual cooldown between colour changes (450-1500 ms). Visual only: recognition and
+    action cooldowns do not read it."""
+
     def __post_init__(self) -> None:
+        if self.hand_color_mode not in HAND_COLOR_MODES:
+            raise ConfigError(f"hand_color_mode must be one of {HAND_COLOR_MODES}.")
+        parse_hand_palette(self.hand_palette)
+        value = self.hand_color_cooldown_ms
+        if isinstance(value, bool) or not isinstance(value, int) or not 450 <= value <= 1500:
+            raise ConfigError(f"hand_color_cooldown_ms must be 450-1500, got {value!r}.")
         if self.theme not in ("black", "white", "gray"):
             raise ConfigError(f"theme must be black, white or gray, got {self.theme!r}.")
         if self.preview_quality not in PREVIEW_QUALITIES:

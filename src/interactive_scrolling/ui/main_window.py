@@ -70,6 +70,7 @@ from interactive_scrolling.ui.effects_panel import CalibrationDialog, VisualBeha
 from interactive_scrolling.ui.gaze_controller import GazeController
 from interactive_scrolling.ui.gesture_panels import GestureHistory, GesturePanel, outcome_banner
 from interactive_scrolling.ui.hotkey import MOD_ALT, MOD_CONTROL, GlobalHotkey
+from interactive_scrolling.ui.motion_preference import reduced_motion
 from interactive_scrolling.ui.panels import MotionPanel, OverlayPanel, TrackingPanel
 from interactive_scrolling.ui.preview_view import PreviewView
 from interactive_scrolling.ui.report_panels import DailyReportPanel, PerformancePanel
@@ -111,6 +112,7 @@ from interactive_scrolling.vision.compositing import MaskCompositor
 from interactive_scrolling.visualization import palette
 from interactive_scrolling.visualization.clown import ClownEffect, clown_stage
 from interactive_scrolling.visualization.eye_overlay import EyeOverlay
+from interactive_scrolling.visualization.hand_feedback import HandFeedback
 
 log = logging.getLogger(__name__)
 
@@ -261,6 +263,11 @@ class MainWindow(QMainWindow):
             "segmentation", "broadcast", wanted
         )
         self.creator.mirrored = settings.mirror_preview
+        # Brief 016A RGB hand feedback: one colour state for every view of the hands.
+        self.hand_feedback = HandFeedback(reduced_motion=reduced_motion)
+        self.hand_feedback.apply(user_settings.appearance)
+        self.video.renderer.feedback = self.hand_feedback
+        self.creator.renderer.feedback = self.hand_feedback
         self.creator.developer_requested.connect(lambda: self.set_ui_mode("developer"))
         self.creator.background_requested.connect(lambda: self.set_ui_mode("background"))
         self.creator.quit_requested.connect(self.close)
@@ -1070,6 +1077,7 @@ class MainWindow(QMainWindow):
     _apply_effects = apply_effects
 
     def apply_appearance(self, appearance) -> None:  # type: ignore[no-untyped-def]
+        self.hand_feedback.apply(appearance)
         self.video.set_appearance(appearance)
         self.creator.set_appearance(appearance)
         self.services.update_settings(appearance=appearance)
@@ -1270,6 +1278,7 @@ class MainWindow(QMainWindow):
         self.services.dispatcher.submit(event)
 
     def _on_record(self, record: ActionRecord) -> None:
+        self.hand_feedback.on_record(record)  # Brief 016A: colour on confirmed actions only
         first = self.history.outcome_of(record.record_id) is None
         self.history.update_record(record)
         self.control_bar.show_record(record)

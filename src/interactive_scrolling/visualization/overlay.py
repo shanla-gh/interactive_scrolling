@@ -24,6 +24,7 @@ from interactive_scrolling.vision.landmarks import (
 )
 from interactive_scrolling.visualization import palette
 from interactive_scrolling.visualization.geometry import ViewTransform
+from interactive_scrolling.visualization.hand_feedback import HandFeedback
 
 VECTOR_LOOKAHEAD_S = 0.15
 """Arrows show where the point would be after this time at its measured velocity."""
@@ -49,6 +50,8 @@ class OverlayRenderer:
         self._label_font.setBold(True)
         self.style = AppearanceSettings()
         """Colour and size customization (``auto`` colours hands by handedness)."""
+        self.feedback: HandFeedback | None = None
+        """Brief 016A RGB hand feedback, shared by every view of the hands (None: static)."""
 
     def set_style(self, style: AppearanceSettings) -> None:
         self.style = style
@@ -86,6 +89,10 @@ class OverlayRenderer:
             if style.skeleton_color == "auto"
             else style.skeleton_color
         )
+        test = False
+        if self.feedback is not None:
+            color = self.feedback.color_for(hand.handedness, color)
+            test = self.feedback.test_active()
         points = [
             QPointF(*transform.map_normalized(float(x), float(y))) for x, y, _ in hand.landmarks
         ]
@@ -113,7 +120,7 @@ class OverlayRenderer:
         if options.show_bounding_box:
             self._paint_bounding_box(painter, transform, hand, color)
         if options.show_skeleton:
-            self._paint_skeleton(painter, points, color)
+            self._paint_skeleton(painter, points, color, test)
         if options.show_landmarks:
             self._paint_landmarks(painter, points, color)
         if options.show_labels:
@@ -126,10 +133,15 @@ class OverlayRenderer:
                 painter, transform, palm, motion.palm, palette.ACCENT_AMBER, label=False
             )
 
-    def _paint_skeleton(self, painter: QPainter, points: Sequence[QPointF], color: str) -> None:
+    def _paint_skeleton(
+        self, painter: QPainter, points: Sequence[QPointF], color: str, test: bool = False
+    ) -> None:
         k = self.style.line_scale
+        # A Gesture Test acknowledgement: dashed bones - recognised, deliberately not executed
+        # (never mistaken for a real action, which changes the colour instead).
+        line = Qt.PenStyle.DashLine if test else Qt.PenStyle.SolidLine
         glow = QPen(_color(color, 45), 6.0 * k, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        core = QPen(_color(color, 230), 2.0 * k, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        core = QPen(_color(color, 230), 2.0 * k, line, Qt.PenCapStyle.RoundCap)
         for pen in (glow, core):
             painter.setPen(pen)
             for a, b in HAND_CONNECTIONS:

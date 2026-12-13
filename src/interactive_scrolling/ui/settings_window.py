@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from interactive_scrolling import __version__
 from interactive_scrolling.config.settings import (
+    DEFAULT_HAND_PALETTE,
     RESEARCH_MAX_MINUTES,
     SUPPORTED_RESOLUTIONS,
     AppearanceSettings,
@@ -60,6 +61,7 @@ from interactive_scrolling.config.settings import (
     OverlayCorner,
     TogetherSettings,
     WellbeingSettings,
+    parse_hand_palette,
 )
 from interactive_scrolling.product import gaze_available
 from interactive_scrolling.ui.settings_dialog import GestureSettingsDialog
@@ -946,6 +948,58 @@ class SettingsWindow(QDialog):
         rows.addRow("Trail length", self.trail)
         layout.addLayout(rows)
 
+        layout = page.section("Hand colour feedback")
+        layout.addWidget(
+            hint(
+                "The hands change colour each time an action is confirmed (for example the next "
+                "Short really appeared). A gesture that is only recognised, refused or failed "
+                "does not change it. In Gesture test the bones turn dashed instead."
+            )
+        )
+        rows = form()
+        self.hand_mode = QComboBox()
+        for value, text in (
+            ("unified", "Unified RGB (both hands together)"),
+            ("split", "Split (left and right hand separately)"),
+            ("static", "Static (the colour above; never changes)"),
+        ):
+            self.hand_mode.addItem(text, value)
+        self.hand_mode.activated.connect(
+            lambda _: self._hand_feedback_change(hand_color_mode=self.hand_mode.currentData())
+        )
+        rows.addRow("Colour changes", self.hand_mode)
+        self.hand_palette = QLineEdit()
+        self.hand_palette.setPlaceholderText("#ff4d5e, #3dff9a, #4d8dff")
+        self.hand_palette.setToolTip("2 to 12 colours as #rrggbb, separated by commas")
+        self.hand_palette.editingFinished.connect(
+            lambda: self._hand_feedback_change(hand_palette=self.hand_palette.text())
+        )
+        reset = QPushButton("Default")
+        reset.clicked.connect(lambda: self._hand_feedback_change(hand_palette=DEFAULT_HAND_PALETTE))
+        palette_box = QWidget()
+        palette_row = QHBoxLayout(palette_box)
+        palette_row.setContentsMargins(0, 0, 0, 0)
+        palette_row.addWidget(self.hand_palette, 1)
+        palette_row.addWidget(reset)
+        rows.addRow("Palette", palette_box)
+        self.hand_swatches = QLabel()
+        rows.addRow("", self.hand_swatches)
+        self.hand_cooldown = spin(450, 1500, 25, 0, " ms")
+        self.hand_cooldown.valueChanged.connect(
+            lambda v: self._hand_feedback_change(hand_color_cooldown_ms=int(v))
+        )
+        rows.addRow("At most one change every", self.hand_cooldown)
+        layout.addLayout(rows)
+        self.hand_error = hint("", True)
+        layout.addWidget(self.hand_error)
+        layout.addWidget(
+            hint(
+                "Colours never flash faster than about twice a second. With Windows animation "
+                "effects off (Reduced Motion) they change instantly instead of fading.",
+                True,
+            )
+        )
+
         layout = page.section("Progressive clown transformation")
         self.clown = QCheckBox("Red nose, then lips, then light white makeup as you keep scrolling")
         self.clown.toggled.connect(lambda on: self._effects_change(clown_enabled=on))
@@ -998,6 +1052,7 @@ class SettingsWindow(QDialog):
             e = self.user.effects
             set_checked(self.auto_color, a.skeleton_color == "auto")
             self.pick_color.setEnabled(a.skeleton_color != "auto")
+            self._load_hand_feedback()
             for box, value in (
                 (self.landmark, a.landmark_scale),
                 (self.line, a.line_scale),
@@ -1022,6 +1077,37 @@ class SettingsWindow(QDialog):
 
         page.load = load  # type: ignore[method-assign]
         return page
+
+    def _hand_feedback_change(self, **changes: object) -> None:
+        try:
+            appearance = replace(self.user.appearance, **changes)
+        except ConfigError as exc:
+            self.hand_error.setText(str(exc))
+            return
+        self.hand_error.setText("")
+        self.window_.apply_appearance(appearance)
+        self._load_hand_feedback()
+
+    def _load_hand_feedback(self) -> None:
+        a = self.user.appearance
+        with QSignalBlocker(self.hand_mode):
+            self.hand_mode.setCurrentIndex(max(0, self.hand_mode.findData(a.hand_color_mode)))
+        colors = parse_hand_palette(a.hand_palette)
+        self.hand_palette.setText(", ".join(colors))
+        self.hand_swatches.setText(
+            " ".join(f'<span style="color:{c}; font-size:16px">●</span>' for c in colors)
+        )
+        with QSignalBlocker(self.hand_cooldown):
+            self.hand_cooldown.setValue(a.hand_color_cooldown_ms)
+        static = a.hand_color_mode == "static"
+        self.hand_palette.setEnabled(not static)
+        self.hand_cooldown.setEnabled(not static)
+        # The skeleton colour is the Static colour; with RGB feedback it is not used.
+        self.auto_color.setEnabled(static)
+        self.pick_color.setEnabled(static and a.skeleton_color != "auto")
+        tip = "" if static else "Used when Hand colour feedback is set to Static"
+        self.auto_color.setToolTip(tip)
+        self.pick_color.setToolTip(tip)
 
     def _auto_color(self, on: bool) -> None:
         self.pick_color.setEnabled(not on)

@@ -163,6 +163,27 @@ def section_from_json(cls: type, data: Any, label: str, warnings: list[str]) -> 
     return value
 
 
+HAND_FEEDBACK_NOTICE = (
+    "your own skeleton colour is kept (hand colour feedback: Static); choose Unified RGB in "
+    "Settings > Appearance > Visual effects to try it"
+)
+
+
+def _keep_chosen_skeleton_colour(
+    data: Any, appearance: AppearanceSettings, migrations: list[str]
+) -> AppearanceSettings:
+    """Brief 016A: RGB hand feedback is the new default, but a colour the user chose before it
+    existed is a choice to respect - those settings start in Static mode instead."""
+    if (
+        isinstance(data, dict)
+        and "hand_color_mode" not in data
+        and appearance.skeleton_color != "auto"
+    ):
+        migrations.append(HAND_FEEDBACK_NOTICE)
+        return replace(appearance, hand_color_mode="static")
+    return appearance
+
+
 def _gesture_settings_to_json(settings: GestureSettings) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for f in fields(GestureSettings):
@@ -418,6 +439,9 @@ class SettingsStore:
             gestures = _migrate_style_v05(gestures, self.migrations)
         if version <= 5:
             gestures = _bound_personal_v6(gestures, self.migrations)
+        sections["appearance"] = _keep_chosen_skeleton_colour(
+            raw.get("appearance"), sections["appearance"], self.migrations
+        )
         return UserSettings(gestures, mapping, analytics, port, token, **sections)
 
     def _backup_v1(self) -> None:
