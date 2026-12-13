@@ -8,7 +8,7 @@ behaviour-preserving and was verified before the next:
 | Step | Change | Verification |
 |---|---|---|
 | 1 | `cve/camera_truth.py` added; the capture loop calls `observe()`; frames carry `repeat` | 10 unit tests; integration test with a repeating camera (frames marked **and** still processed) |
-| 2 | `cve/hand_stage.py`: the processing loop's inference-input and motion steps moved behind `HandStage`; replay uses it too | full suite; gate x5 no regression; replay test with the user's motion settings |
+| 2 | `cve/hand_stage.py`: the processing loop's inference-input and motion steps moved behind `HandStage`; replay uses it too | full suite; gate x5 no regression; `test_cve_hand_stage.py` (downscale, timestamps, settings reach the analyzer in both paths; added at the end of the brief) |
 | 3 | `cve/engine.py`: the main window builds `ComputerVisionEngine`, which builds the same `VisionPipeline` and `AuxiliaryWorker`s | full suite 1105 passed; gate x5 no regression |
 | 4 | features switch modules through `set_consumer` instead of `set_enabled` | regression test for the overriding owners |
 | 5 | Diagnostics read `cve.modules()` and the frame truth | unit and regression tests |

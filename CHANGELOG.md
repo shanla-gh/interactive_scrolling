@@ -4,6 +4,55 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.0a1] - alpha (not released; Director data collection next)
+
+Engineering Brief 016A (Computer Vision Foundation & Pre-Data Engineering). **Gesture
+recognition is unchanged**: the regression gate passes in all five configurations, and every
+new recognizer is research code that the app does not run.
+
+### Added
+
+- **Computer Vision Engine 1.0** (`cve/`): one owner for the camera, hand, motion, face and
+  segmentation stages.
+  - Optional modules run on demand per consumer.
+  - Replay and the live app share one per-frame hand path.
+  - Diagnostics → Tracking shows each module's measured state, rate and cost.
+- **Frame truth**: every frame is checked for being an exact repeat of the previous one.
+  - Diagnostics show driver-reported, delivered and **unique** fps, the repeat share, frame
+    intervals and approximate brightness, with a hint when the camera pads its rate.
+  - Research recordings store the repeat flag per frame.
+- **RGB hand feedback**: the hand overlay changes colour when an action is **confirmed**.
+  - Modes: Unified RGB (default), Split by hand, Static; custom palette.
+  - A 475 ms visual cooldown that drops rather than queues; no strobing; no fade under
+    Reduced Motion.
+  - Gesture Test shows dashed bones instead of a colour change.
+  - A skeleton colour chosen earlier is kept (Static).
+- **Research lab** (scripts only):
+  - candidates on identical frames;
+  - movement-level scoring with frozen rules and p50/p95/p99 latency;
+  - degradations without interpolation (`dup15` = a padding camera);
+  - failure timelines;
+  - leave-one-recording-out ML with causal features;
+  - D016 session adapter with holdout refusal;
+  - tracker and pipeline benchmarks.
+- **Research candidates**, not connected to Live Control:
+  - phase-lifecycle recognizer (rejected on real data);
+  - circular Refresh (too many false circles);
+  - Double Fist with anatomical handedness (v2: 0 false in 19.6 min; real sensitivity
+    untested).
+
+### Fixed
+
+- "Copy diagnostics" raised an error and copied nothing (a property called as a method).
+- The camera and eye details in Diagnostics → Tracking never refreshed (they waited for tabs
+  that no longer exist).
+- Hiding the Broadcast overlay switched person segmentation off under an active
+  background-removed Studio share. Share frames then stopped (fail-safe: no raw frame leaked).
+- Offline replay ran its own copy of the per-frame steps, with the default motion settings
+  only. It now runs the live pipeline's code (`cve/hand_stage.py`) and accepts the app's
+  settings. Research analysis keeps the defaults on purpose, so results are reproducible.
+- The version label said "beta" for every version.
+
 ## [0.15.2b1] - beta (not released; Director validation pending)
 
 Engineering Brief 015.2 (Product & Design Evolution II). **Gesture and gaze recognition are

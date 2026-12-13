@@ -17,7 +17,7 @@ from exactly that.
 
 | Area | Finding | Consequence | Action |
 |---|---|---|---|
-| Duplicate processing | `research/replay.py` had its own copy of the inference-input downscale and built `MotionAnalyzer()` with **default** settings, while the live app passes the user's settings | an offline replay could disagree with the live app on the same frames | one per-frame path: `cve/hand_stage.py`, used by both (tested) |
+| Duplicate processing | `research/replay.py` had its own copy of the inference-input downscale and built `MotionAnalyzer()` with **default** settings, while the live app passes the user's settings | an offline replay could disagree with the live app on the same frames | one per-frame path: `cve/hand_stage.py`, used by both; replay accepts the app's motion settings (research analysis keeps the defaults for reproducibility); `test_cve_hand_stage.py` |
 | Coupling | Broadcast overlay and Studio "background removed" sharing both switched the segmentation worker with `set_enabled(bool)` | hiding the Broadcast overlay switched segmentation **off** under an active background-removed share; share frames then stopped (fail-safe: no raw frame leaked) | per-consumer demand: `set_consumer(module, consumer, wanted)`; regression test |
 | Diagnostics | `_performance_summary` called the `gesture_ms_mean` property as a method | "Copy diagnostics" always raised `TypeError`; nothing was copied | fixed; regression test |
 | Diagnostics | the camera and eye detail texts moved into the Tracking tab (three-tab console), but their refresh waited for tabs named "Camera" / "Eye tracking" | both details stayed empty since that change (6649c7d) | fixed; regression test |

@@ -229,13 +229,18 @@ def replay(
     engine_factory: Callable[[], object] | None = None,
     limit: int | None = None,
     inference_max_width: int | None = None,
+    motion_settings: object | None = None,
 ) -> list[dict]:
     """Dry-run replay; returns records in the recorder's format (``engine`` filled when an
-    engine factory is given)."""
+    engine factory is given). ``motion_settings`` None means the defaults, which research
+    analysis uses on purpose (reproducible across users); pass the app's settings to replay
+    what this user's live engine would have done."""
     from interactive_scrolling.research.recorder import _gesture_record, _hand_record
 
     out = []
-    stream = process_frames(frames, tracker_factory, engine_factory, inference_max_width)
+    stream = process_frames(
+        frames, tracker_factory, engine_factory, inference_max_width, motion_settings
+    )
     try:
         for n, (f, tracking, g) in enumerate(stream):
             out.append(
