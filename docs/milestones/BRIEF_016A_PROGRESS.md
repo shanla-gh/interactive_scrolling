@@ -35,7 +35,7 @@ Director data; nothing may touch the protected recordings (`recordings/holdout/`
 | 12 | M162 RGB hand visual feedback (product) | - | COMPLETED (`RGB_VISUAL_FEEDBACK_016.md`) |
 | 13 | M163 Watch Studio integration study, UI follow-up, CVE presentation | 4, 12 | COMPLETED (hosting probe; Tracking-tab defect fixed) |
 | 14 | M164 data collection guide compatibility | 3, 8, 10 | COMPLETED (session adapter; unique-fps acceptance; D016-05 Essential) |
-| 15 | M165 regression, performance, combined workload; Audit 019; report | all | IN_PROGRESS (gate x5 clean; suites; camera measurement, package, report pending) |
+| 15 | M165 regression, performance, combined workload; Audit 019; report | all | COMPLETED (gate x5 clean; suites 0 failed; package self-test PASS; camera refused - see report) |
 
 ## Completed work
 
@@ -59,16 +59,14 @@ Director data; nothing may touch the protected recordings (`recordings/holdout/`
 
 ## Current experiment
 
-Final verification: full suite on the final code, in-memory camera measurement
-(`scripts/camera_truth_016.py`, nothing stored), packaged build and self-test, then
-`BRIEF_016A_VALIDATION.md` and `BRIEF_016A_REPORT.md`.
+None. Brief 016A is complete; the report is `docs/milestones/BRIEF_016A_REPORT.md`.
 
 ## Latest verified commit
 
-`4d879c2` (recordings report unique fps). Pushed: no (see the report for the push attempt).
+See the report's Delivery state (final HEAD, push status and the final suite run).
 
 ## Exact next action
 
-If interrupted: run the full suite with `--basetemp=build\pytest_tmp_final`, then the camera
-script, then `scripts/build.ps1` (PowerShell) and the self-test; write the validation and report documents
-from `reports/b16a/` (every figure there has been checked against its report file).
+The Director: push (`git push origin main`), then the data collection pilot (guide section 4
+and section 13). Then Brief 016B, starting with the production baseline on the D016 sessions
+(`scripts/cve_lab.py --session ...`).

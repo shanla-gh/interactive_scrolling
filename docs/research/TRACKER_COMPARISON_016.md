@@ -46,8 +46,8 @@ Findings:
    frames; nothing else drops below 0.95. Exposure (light) is likely to matter more than the
    choice of tracker — consistent with the camera finding (`CAMERA_PERFORMANCE_016.md`).
 2. **VIDEO mode is right for the app**: about 10 ms faster per frame than IMAGE mode, at the
-   cost of a small lag in fast strokes (p95 error 3.4 vs 1.4 px — 0.04 palm lengths, far below
-   the 0.8 palm decision distance).
+   cost of a small lag in fast strokes (p95 error 3.4 vs 1.4 px at 1280 width — about 2 % of the 160 px stroke;
+   the hand's palm size in the photograph was not measured).
 3. **Inference width barely changes latency** (the model input size is fixed); 320 loses
    accuracy and some detection in fast strokes. Keep 640.
 4. Jitter at rest is under 0.5 px even with noise: not a cause of false swipes.

@@ -43,6 +43,14 @@ Rebuilt 2026-11-27: `dist\InteractiveScrolling-0.4.0b1-windows-x64.zip`; `--self
 empty data folder PASS (three models verified, hand/segmentation/face inference ok, settings and
 statistics created). Same machine; the second-computer check remains open.
 
+## Brief 016A (0.16.0a1)
+
+Rebuilt 2026-12-13: `dist\InteractiveScrolling-0.16.0a1-windows-x64.zip` (166.4 MB; 405 MB
+unpacked; browser extension 0.7.0 inside, unchanged). `--self-test` with an empty data folder
+PASS (`reports/b16a/selftest.txt`). No new runtime dependency. Same machine; the
+second-computer and clean-machine checks remain open. Not signed; alpha, not released, nothing
+uploaded.
+
 ## Brief 012 (0.12.0b1)
 
 Rebuilt 2026-11-29: `dist\InteractiveScrolling-0.12.0b1-windows-x64.zip` (157.8 MB, browser

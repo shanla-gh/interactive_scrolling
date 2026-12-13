@@ -4,12 +4,47 @@ Source of truth for the current state of the project. Update it with every check
 
 | | |
 |---|---|
-| Version | 0.15.2b1 - beta, **not released** (no tag) |
-| Active work | Engineering Brief 015.2 complete (see the report); **Director validation pending**; recommendation: the Director collects the Essential recordings, then Brief 016 |
-| Motion Engine | **unchanged and frozen in Briefs 015 and 015.2** (targets still not met; H013-01 is spent); research readiness gate passed (two questions depend on iPhone material) |
+| Version | 0.16.0a1 - alpha, **not released** (no tag) |
+| Active work | Engineering Brief 016A complete (see the report). **Next: the Director's data collection** (`DIRECTOR_DATA_COLLECTION_GUIDE_016.md`, pilot first), then Brief 016B on that data |
+| Motion Engine | **unchanged** in Brief 016A (gate: no regression ×5). Every 016A recognizer is research code that the app does not run; the phase-lifecycle candidate was rejected on real data |
 | Engineering decision | NOT READY FOR PUBLIC RELEASE - MOTION ENGINE, YOUTUBE APP IDENTITY AND TWO-COMPUTER VERIFICATION REQUIRED |
 | Repository | private development repository; public distribution undecided |
-| Last updated | 2026-12-01 |
+| Last updated | 2026-12-13 |
+
+## Brief 016A in one paragraph
+
+**Engine.**
+* Computer Vision Engine 1.0 (`cve/`): one owner for camera, hand, motion, face and
+  segmentation.
+  * Modules run on demand.
+  * Live and replay share one per-frame path.
+  * Diagnostics show measured module status.
+* No measurable cost against the previous pipeline (same input, 30 s runs).
+* Frame truth: exact repeated frames are detected and shown as unique fps. It is recorded
+  per research frame.
+* Four defects found by the audit and fixed:
+  * Copy diagnostics;
+  * Tracking-tab details never refreshing;
+  * segmentation switched off under a Studio share;
+  * the alpha / beta label.
+
+**Product.**
+* RGB hand feedback: the hand changes colour only on confirmed actions.
+  * Unified, Split or Static.
+  * A drop-not-queue visual cooldown; no strobing; Reduced Motion respected.
+  * Gesture Test is shown with dashed bones.
+* The Watch Studio player can be hosted in-process (WebView2 probe). A 016B prototype is
+  recommended.
+
+**Research.** Done without new data and without opening protected recordings:
+* Synthetic trajectories reproduce the phase lock.
+* A phase-lifecycle candidate is better on synthetic data but worse on real data. Root
+  cause: real flicks dwell at the top and return as fast as they went.
+* Causal ML reaches about 80 % on stroke-vs-return decisions (speed rule 76 %).
+* Circle: geometry alone gives about 2 false circles per minute.
+* Double Fist v2: 0 false in 19.6 min; real sensitivity untested.
+* The tracker lab shows motion blur, not the tracker, dominates loss.
+* The D016 session adapter was verified with a synthetic pilot.
 
 ## Brief 015.2 in one paragraph
 
