@@ -324,3 +324,52 @@ def test_processed_taps_see_every_frame_and_cannot_break_the_loop(
         pipeline.shutdown()
     assert [f.capture_ns for f in seen] == [f.capture_ns for f in listener.frames][: len(seen)]
     assert seen[0].image_rgb is not None
+
+
+class _RepeatingCamera:
+    """Delivers each image twice (a driver padding a slow sensor), as fresh arrays."""
+
+    def __init__(self, settings) -> None:  # type: ignore[no-untyped-def]
+        self.actual_width = settings.width
+        self.actual_height = settings.height
+        self.reported_fps = 30.0
+        self.reads = 0
+
+    def open(self) -> None:
+        pass
+
+    def read(self):  # type: ignore[no-untyped-def]
+        import time
+
+        from interactive_scrolling.vision.camera import Frame
+
+        time.sleep(0.005)
+        image = np.zeros((self.actual_height, self.actual_width, 3), np.uint8)
+        image[0, 0, 0] = (self.reads // 2) % 256
+        self.reads += 1
+        return Frame(image_bgr=image, index=self.reads - 1, timestamp_ns=time.perf_counter_ns())
+
+    def close(self) -> None:
+        pass
+
+
+def test_repeated_camera_images_are_marked_and_still_processed(
+    listener: RecordingListener,
+) -> None:
+    """Brief 016A (CP 154.3): exact repeats are flagged per frame and counted in the frame
+    truth; recognition still receives every frame (production behaviour unchanged)."""
+    tracker = ScriptedTracker(moving_hand_script)
+    pipeline = VisionPipeline(listener, _RepeatingCamera, lambda: tracker)
+    pipeline.launch()
+    try:
+        pipeline.start_camera(SETTINGS)
+        assert wait_until(lambda: len(listener.frames) >= 12)
+        flags = [f.repeat for f in listener.frames]
+        assert any(flags) and not all(flags)
+        truth = pipeline.frame_truth_snapshot()
+        assert truth is not None
+        assert truth.driver_reported_fps == 30.0
+        assert truth.repeat_share == pytest.approx(0.5, abs=0.15)
+    finally:
+        pipeline.shutdown()
+    assert pipeline.frame_truth_snapshot() is None

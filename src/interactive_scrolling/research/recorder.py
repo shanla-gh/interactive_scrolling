@@ -135,6 +135,7 @@ def frame_record(frame, frame_id: int) -> dict:  # type: ignore[no-untyped-def]
         "id": frame_id,
         "capture_ns": frame.capture_ns,
         "sample_ns": frame.sample_ns,
+        "repeat": bool(getattr(frame, "repeat", False)),
         "completed_ns": frame.completed_ns,
         "inference_ms": None if frame.inference_ms is None else round(frame.inference_ms, 2),
         "w": t.image_width,

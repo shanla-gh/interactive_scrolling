@@ -135,6 +135,11 @@ class CreatorOverlay(QWidget):
         self.renderer = OverlayRenderer()
         self.renderer.set_style(appearance)
         self.segmenter = segmenter
+        self.want_segmentation = (
+            segmenter.set_enabled if segmenter is not None else (lambda wanted: None)
+        )
+        """Declares whether this overlay needs person segmentation; the application replaces
+        it with a CVE consumer declaration (Brief 016A) so other consumers are not overridden."""
         self.compositor = MaskCompositor()
         self.smoother = LandmarkSmoother()
         self._drawn_tracking = None
@@ -165,7 +170,7 @@ class CreatorOverlay(QWidget):
         self.resize(settings.width, settings.height)
         self.setWindowOpacity(settings.opacity)
         if self.segmenter is not None:
-            self.segmenter.set_enabled(settings.transparent_background and self.isVisible())
+            self.want_segmentation(settings.transparent_background and self.isVisible())
         if reposition:
             self._place()
         self.update()
@@ -264,13 +269,13 @@ class CreatorOverlay(QWidget):
         super().showEvent(event)
         _no_activate(self)
         if self.segmenter is not None:
-            self.segmenter.set_enabled(self.settings.transparent_background)
+            self.want_segmentation(self.settings.transparent_background)
 
     def hideEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         super().hideEvent(event)
         if self.segmenter is not None:
             # The model does not run while nothing could display its result.
-            self.segmenter.set_enabled(False)
+            self.want_segmentation(False)
 
     def _in_grip(self, pos: QPoint) -> bool:
         return pos.x() >= self.width() - GRIP_PX and pos.y() >= self.height() - GRIP_PX

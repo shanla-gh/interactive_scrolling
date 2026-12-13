@@ -35,9 +35,11 @@ import numpy as np
 from interactive_scrolling.config.settings import CameraSettings, MotionSettings
 from interactive_scrolling.core.mailbox import LatestValueMailbox
 from interactive_scrolling.core.timing import NS_PER_MS, Clock, RateMeter, RollingStats, now_ns
+from interactive_scrolling.cve.camera_truth import FrameRateMonitor, FrameTruth
+from interactive_scrolling.cve.hand_stage import HandStage
 from interactive_scrolling.gestures.engine import GestureEngine
 from interactive_scrolling.gestures.types import GestureEvent, GestureFrame
-from interactive_scrolling.motion.analyzer import MotionAnalyzer, MotionFrame
+from interactive_scrolling.motion.analyzer import MotionFrame
 from interactive_scrolling.vision.camera import CameraError, CameraReadError, Frame
 from interactive_scrolling.vision.hand_tracker import HandTracker
 from interactive_scrolling.vision.landmarks import HandObservation, TrackingResult
@@ -95,6 +97,10 @@ class ProcessedFrame:
     """Time spent in gesture recognition for this frame."""
     sample_ns: int | None = None
     """The camera driver's sample time of the frame on the same clock, if available."""
+    repeat: bool = False
+    """Brief 016A: the camera image is bit-identical to the previous delivered frame (a
+    driver padding a slow sensor to its nominal rate); see ``cve.camera_truth``. Recognition
+    still processes the frame (production behaviour unchanged); research can exclude it."""
 
     @property
     def latency_ms(self) -> float:
@@ -132,6 +138,7 @@ class PipelineListener(Protocol):
 class _SessionFrame:
     session: int
     frame: Frame
+    repeat: bool = False
 
 
 class VisionPipeline:
@@ -152,10 +159,12 @@ class VisionPipeline:
         progress: Callable[[str], None] | None = None,
     ) -> None:
         self._listener = listener
-        self._inference_max_width = inference_max_width
         self._camera_factory = camera_factory
         self._tracker_factory = tracker_factory
-        self._analyzer = MotionAnalyzer(motion_settings)
+        # Brief 016A: the per-frame hand steps are shared with offline replay (cve.hand_stage).
+        self._hand_stage = HandStage(motion_settings, inference_max_width)
+        self.frame_truth = FrameRateMonitor()
+        """Delivered versus unique frames of the current camera session (cve.camera_truth)."""
         self._gesture_engine = gesture_engine
         self._on_gesture_event = on_gesture_event
         self._progress = progress or (lambda name: None)
@@ -320,6 +329,10 @@ class VisionPipeline:
                 if stop.is_set() or self._camera_state is not CameraState.STARTING:
                     return
                 self._frame_size = (camera.actual_width, camera.actual_height)
+                reported = getattr(camera, "reported_fps", None)
+                self.frame_truth.start_session(
+                    float(settings.fps), float(reported) if reported else None
+                )
                 self._camera_state = CameraState.RUNNING
                 self._notify_camera(
                     CameraState.RUNNING,
@@ -342,7 +355,10 @@ class VisionPipeline:
                 failures = 0
                 self._frames_captured += 1
                 self._capture_rate.tick(frame.timestamp_ns)
-                self._mailbox.publish(_SessionFrame(session, frame))
+                repeat = self.frame_truth.observe(
+                    frame.image_bgr, frame.timestamp_ns, frame.sample_ns
+                )
+                self._mailbox.publish(_SessionFrame(session, frame, repeat))
                 self._progress("capture")
         except CameraError as exc:
             error = str(exc)
@@ -392,7 +408,7 @@ class VisionPipeline:
                     continue
                 if item.session != current_session:
                     current_session = item.session
-                    self._analyzer.reset()
+                    self._hand_stage.reset()
                     if self._gesture_engine is not None:
                         self._gesture_engine.reset()
                 frame = item.frame
@@ -403,9 +419,7 @@ class VisionPipeline:
                 if tracker is not None:
                     t0 = self._clock()
                     try:
-                        hands = tracker.process(
-                            self._inference_input(image_rgb), frame.timestamp_ns // NS_PER_MS
-                        )
+                        hands = self._hand_stage.infer(tracker, image_rgb, frame.timestamp_ns)
                         inference_failures = 0
                     except Exception as exc:
                         inference_failures += 1
@@ -419,15 +433,9 @@ class VisionPipeline:
                             )
                     inference_ms = (self._clock() - t0) / NS_PER_MS
                     self._inference_stats.add(inference_ms)
-                tracking = TrackingResult(
-                    frame_index=frame.index,
-                    timestamp_ns=frame.timestamp_ns,
-                    image_width=frame.width,
-                    image_height=frame.height,
-                    hands=hands,
-                    inference_ms=inference_ms,
+                tracking, motion = self._hand_stage.observe(
+                    frame.index, frame.timestamp_ns, frame.width, frame.height, hands, inference_ms
                 )
-                motion = self._analyzer.update(tracking)
                 gestures, gesture_ms = self._recognize(tracking, motion)
                 completed = self._clock()
                 processed = ProcessedFrame(
@@ -442,6 +450,7 @@ class VisionPipeline:
                     gestures=gestures,
                     gesture_ms=gesture_ms,
                     sample_ns=frame.sample_ns,
+                    repeat=item.repeat,
                 )
                 self._frames_processed += 1
                 self._processing_rate.tick(completed)
@@ -494,6 +503,12 @@ class VisionPipeline:
     def gesture_ms_mean(self) -> float | None:
         return self._gesture_stats.mean()
 
+    def frame_truth_snapshot(self) -> FrameTruth | None:
+        """Delivered versus unique frames of the running camera session (``None`` when off)."""
+        if self._camera_state is not CameraState.RUNNING:
+            return None
+        return self.frame_truth.snapshot(self._clock())
+
     def _recognize(
         self, tracking: TrackingResult, motion: MotionFrame
     ) -> tuple[GestureFrame | None, float | None]:
@@ -522,15 +537,6 @@ class VisionPipeline:
             for event in frame.events:
                 self._safe_call(self._on_gesture_event, event)
         return frame, elapsed
-
-    def _inference_input(self, image_rgb: np.ndarray) -> np.ndarray:
-        """Optionally downscale the frame for inference (landmarks are normalized)."""
-        limit = self._inference_max_width
-        height, width = image_rgb.shape[:2]
-        if limit is None or width <= limit:
-            return image_rgb
-        size = (limit, max(1, round(height * limit / width)))
-        return cv2.resize(image_rgb, size, interpolation=cv2.INTER_AREA)
 
     def _load_tracker(self) -> HandTracker | None:
         assert self._tracker_factory is not None

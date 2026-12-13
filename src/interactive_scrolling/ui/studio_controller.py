@@ -152,11 +152,11 @@ class StudioController(QObject):
 
     def set_share_mode(self, mode: ShareMode) -> None:
         self.media.set_mode(mode)
-        segmenter = getattr(self.window, "segmenter", None)
-        if segmenter is not None:
-            creator = self.window.creator
-            needed_by_creator = creator.isVisible() and creator.settings.transparent_background
-            segmenter.set_enabled(mode is ShareMode.BACKGROUND_REMOVED or needed_by_creator)
+        cve = getattr(self.window, "cve", None)
+        if cve is not None:
+            # Brief 016A: one consumer among others; the Broadcast overlay's own need no longer
+            # switches this off (it used to, freezing a background-removed share).
+            cve.set_consumer("segmentation", "studio sharing", mode is ShareMode.BACKGROUND_REMOVED)
 
     def _gaze_share(self, enabled: bool) -> None:
         from dataclasses import replace

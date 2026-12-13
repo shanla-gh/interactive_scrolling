@@ -89,6 +89,18 @@ FORBIDDEN: dict[str, tuple[str, ...]] = {
         "interactive_scrolling.gestures",
         "interactive_scrolling.storage",
     ),
+    # Brief 016A (CP 153.4): the Computer Vision Engine observes and interprets; product actions
+    # (permissions, playback, browser commands, acknowledgements) stay with the Action Router.
+    "cve": (
+        "PySide6",
+        "mediapipe",
+        "interactive_scrolling.ui",
+        "interactive_scrolling.visualization",
+        "interactive_scrolling.actions",
+        "interactive_scrolling.integrations",
+        "interactive_scrolling.storage",
+        "interactive_scrolling.services",
+    ),
 }
 
 

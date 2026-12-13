@@ -199,34 +199,22 @@ def process_frames(
     tracker_factory: TrackerFactory,
     engine_factory: Callable[[], object] | None = None,
     inference_max_width: int | None = None,
+    motion_settings: object | None = None,
 ) -> Iterator[tuple[VideoFrame, object, object]]:
-    """Yield ``(frame, tracking, gesture_frame)`` through the same stages as
-    ``core.pipeline``: optional inference downscale, tracker, motion analysis, gesture engine.
-    A dry run: nothing is dispatched. ``gesture_frame`` is None without an engine factory."""
-    from interactive_scrolling.motion.analyzer import MotionAnalyzer
-    from interactive_scrolling.vision.landmarks import TrackingResult
+    """Yield ``(frame, tracking, gesture_frame)`` through the same per-frame code as
+    ``core.pipeline`` (``cve.hand_stage.HandStage``: inference downscale, tracker, tracking
+    result, motion analysis), then the gesture engine. A dry run: nothing is dispatched.
+    ``gesture_frame`` is None without an engine factory."""
+    from interactive_scrolling.cve.hand_stage import HandStage
 
     tracker = tracker_factory()
     engine = engine_factory() if engine_factory else None
-    analyzer = MotionAnalyzer()
+    stage = HandStage(motion_settings, inference_max_width)  # type: ignore[arg-type]
     try:
         for f in frames:
-            image = f.image_rgb
-            height, width = image.shape[:2]
-            if inference_max_width and width > inference_max_width:
-                size = (inference_max_width, max(1, round(height * inference_max_width / width)))
-                small = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
-            else:
-                small = image
-            hands = tracker.process(small, f.t_ns // 1_000_000)  # type: ignore[attr-defined]
-            tracking = TrackingResult(
-                frame_index=f.index,
-                timestamp_ns=f.t_ns,
-                image_width=width,
-                image_height=height,
-                hands=tuple(hands),
-            )
-            motion = analyzer.update(tracking)
+            height, width = f.image_rgb.shape[:2]
+            hands = stage.infer(tracker, f.image_rgb, f.t_ns)  # type: ignore[arg-type]
+            tracking, motion = stage.observe(f.index, f.t_ns, width, height, hands)
             g = engine.update(tracking, motion) if engine is not None else None  # type: ignore[attr-defined]
             yield f, tracking, g
     finally:

@@ -48,6 +48,7 @@ from interactive_scrolling.core.pipeline import (
     VisionPipeline,
 )
 from interactive_scrolling.core.stall_monitor import Stall, StallMonitor
+from interactive_scrolling.cve.engine import ComputerVisionEngine
 from interactive_scrolling.gestures.explain import event_label
 from interactive_scrolling.gestures.types import GestureEvent
 from interactive_scrolling.integrations.youtube.protocol import PLAYBACK_RATES
@@ -213,7 +214,9 @@ class MainWindow(QMainWindow):
         # attributes every UI stall to the running handler, GC and worker progress.
         self.stall_monitor = StallMonitor(on_stall=self._report_stall)
         self.bridge = PipelineBridge(self)
-        self.pipeline = VisionPipeline(
+        # Brief 016A: the Computer Vision Engine owns the perception modules (camera, hand,
+        # motion and gestures; optional face landmarks and segmentation on their own threads).
+        self.cve = ComputerVisionEngine(
             listener=self.bridge,
             camera_factory=camera_factory,
             tracker_factory=tracker_factory,
@@ -222,7 +225,11 @@ class MainWindow(QMainWindow):
             gesture_engine=self.services.engine,
             on_gesture_event=self._on_gesture_event,
             progress=self.stall_monitor.worker_progress,
+            segmenter_factory=segmenter_factory,
+            face_factory=face_factory,
+            on_face_result=lambda r: self.services.add_face(r.timestamp_ns / 1e9, r.value),
         )
+        self.pipeline: VisionPipeline = self.cve.pipeline
         # Recognition diagnostics and the opt-in landmark recorder see every processed frame.
         self.pipeline.add_gesture_tap(self.services.gesture_tap)
         # Brief 015: research recording of a live session (off until started with consent).
@@ -240,27 +247,18 @@ class MainWindow(QMainWindow):
         self.video.section = self.stall_monitor.section
         user_settings = self.services.user_settings
         self.video.set_appearance(user_settings.appearance)
-        # Optional person segmentation for the creator overlay. It receives frames only after
-        # hand tracking (read-only) and runs only while the transparent overlay is visible.
-        self.segmenter: AuxiliaryWorker | None = None
-        if segmenter_factory is not None:
-            self.segmenter = AuxiliaryWorker("segmentation", segmenter_factory, max_fps=15.0)
-            self.pipeline.add_frame_tap(self.segmenter.submit)
-        # Optional face landmarks, shared by the clown effect and eye analytics. The worker
-        # runs only while one of the two features is enabled.
-        self.face_worker: AuxiliaryWorker | None = None
-        if face_factory is not None:
-            self.face_worker = AuxiliaryWorker(
-                "face landmarks",
-                face_factory,
-                max_fps=15.0,
-                on_result=lambda r: self.services.add_face(r.timestamp_ns / 1e9, r.value),
-            )
-            self.pipeline.add_frame_tap(self.face_worker.submit)
+        # Optional person segmentation (Broadcast transparency, Studio background removal) and
+        # face landmarks (gaze, eye analytics, two effects): CVE modules that receive frames
+        # only after hand tracking (read-only) and run only while a consumer needs them.
+        self.segmenter: AuxiliaryWorker | None = self.cve.segmentation
+        self.face_worker: AuxiliaryWorker | None = self.cve.face
         self.clown = ClownEffect()
         self.eyes = EyeOverlay()
         self.creator = CreatorOverlay(
             user_settings.creator, user_settings.appearance, self.segmenter
+        )
+        self.creator.want_segmentation = lambda wanted: self.cve.set_consumer(
+            "segmentation", "broadcast", wanted
         )
         self.creator.mirrored = settings.mirror_preview
         self.creator.developer_requested.connect(lambda: self.set_ui_mode("developer"))
@@ -1335,14 +1333,14 @@ class MainWindow(QMainWindow):
 
     def _update_face_worker(self) -> None:
         effects = self.services.user_settings.effects
-        if self.face_worker is not None:
-            gaze = getattr(self, "gaze_ui", None)
-            self.face_worker.set_enabled(
-                effects.clown_enabled
-                or effects.eye_analytics_enabled
-                or effects.eye_overlay
-                or (gaze is not None and gaze.wanted)
-            )
+        gaze = getattr(self, "gaze_ui", None)
+        for consumer, wanted in (
+            ("clown effect", effects.clown_enabled),
+            ("eye analytics", effects.eye_analytics_enabled),
+            ("eye overlay", effects.eye_overlay),
+            ("gaze", gaze is not None and gaze.wanted),
+        ):
+            self.cve.set_consumer("face", consumer, wanted)
         if not effects.eye_overlay:
             self.eyes.reset()
         self.clown.set_makeup_opacity(effects.clown_makeup_opacity)
@@ -1396,8 +1394,7 @@ class MainWindow(QMainWindow):
             log.warning("Face landmarks are not available in this build.")
             return
         worker = self.face_worker
-        was_enabled = worker.enabled
-        worker.set_enabled(True)
+        self.cve.set_consumer("face", "eye calibration", True)
 
         def latest():  # type: ignore[no-untyped-def]
             result = worker.latest()
@@ -1405,7 +1402,7 @@ class MainWindow(QMainWindow):
 
         dialog = CalibrationDialog(latest, self)
         dialog.exec()
-        worker.set_enabled(was_enabled)
+        self.cve.set_consumer("face", "eye calibration", False)
         self._update_face_worker()
         result = dialog.result
         if result is not None and result.reliable:
@@ -1697,7 +1694,7 @@ class MainWindow(QMainWindow):
 
     def _performance_summary(self) -> dict:
         summary: dict = {}
-        mean = self.pipeline.gesture_ms_mean()
+        mean = self.pipeline.gesture_ms_mean  # a property (Brief 016A fix)
         if mean is not None:
             summary["gesture_recognition_ms_mean"] = round(mean, 3)
         metrics = self.pipeline.metrics()
@@ -2291,18 +2288,13 @@ class MainWindow(QMainWindow):
         self.settings_window.close()
         self.tray.hide()
         self.studio.shutdown()
-        if self.segmenter is not None:
-            self.segmenter.shutdown()
-        if self.face_worker is not None:
-            self.face_worker.shutdown()
         self.hotkey.unregister()
         self.status_timer.stop()
         self.diagnostics_timer.stop()
         self.heartbeat_timer.stop()
         self.stall_monitor.stop()
         logging.getLogger("interactive_scrolling").removeHandler(self.log_handler)
-        if not self.pipeline.shutdown(timeout_s=5.0):
-            log.error("Pipeline did not shut down cleanly.")
+        self.cve.shutdown(timeout_s=5.0)  # optional modules, then the pipeline
         self.services.shutdown()
         event.accept()
         if self._quit_on_close:

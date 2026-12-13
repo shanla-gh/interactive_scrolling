@@ -24,7 +24,7 @@ from typing import Protocol
 import numpy as np
 
 from interactive_scrolling.core.mailbox import LatestValueMailbox
-from interactive_scrolling.core.timing import NS_PER_MS, RollingStats
+from interactive_scrolling.core.timing import NS_PER_MS, RateMeter, RollingStats
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +76,10 @@ class AuxiliaryWorker[R]:
         """off, loading, running, unavailable (with ``message``)."""
         self.message = ""
         self.inference = RollingStats(60)
+        self.result_age = RollingStats(60)
+        """Brief 016A: capture of the frame -> result available (ms): how old this module's
+        observations are when consumers read them (queueing + rate limit + inference)."""
+        self.result_rate = RateMeter(2.0, clock)
         self.processed = 0
         self._thread = threading.Thread(target=self._run, name=f"aux-{name}", daemon=True)
         self._thread.start()
@@ -165,6 +169,8 @@ class AuxiliaryWorker[R]:
                     continue
                 done = self._clock()
                 self.inference.add((done - last_ns) / NS_PER_MS)
+                self.result_age.add((done - job.timestamp_ns) / NS_PER_MS)
+                self.result_rate.tick(done)
                 self.processed += 1
                 if self._enabled.is_set():
                     result = AuxResult(value, job.timestamp_ns, job.session, done)
