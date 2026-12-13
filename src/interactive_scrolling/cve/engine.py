@@ -39,6 +39,7 @@ from interactive_scrolling.core.pipeline import (
     TrackerState,
     VisionPipeline,
 )
+from interactive_scrolling.cve.camera_truth import FrameTruth
 from interactive_scrolling.gestures.engine import GestureEngine
 from interactive_scrolling.gestures.types import GestureEvent
 
@@ -61,6 +62,49 @@ class ModuleStatus:
     inference_ms: float | None
     result_age_ms: float | None
     detail: str = ""
+
+
+def _fmt(value: float | None, unit: str, digits: int = 1) -> str:
+    return "-" if value is None else f"{value:.{digits}f} {unit}"
+
+
+def status_lines(modules: list[ModuleStatus], truth: FrameTruth | None) -> list[str]:
+    """Diagnostics text for the engine: only measured values ("-" when there is none)."""
+    lines = ["Vision engine (CVE 1.0)"]
+    for mod in modules:
+        kind = "optional" if mod.optional else "core"
+        parts = [f"  {mod.title:<18s} {mod.state:<12s} {kind:<8s}"]
+        if mod.rate_hz is not None:
+            parts.append(f"{mod.rate_hz:.1f}/s")
+        if mod.inference_ms is not None:
+            parts.append(f"{mod.inference_ms:g} ms per frame")
+        if mod.result_age_ms is not None:
+            parts.append(f"result age {mod.result_age_ms:.0f} ms")
+        if mod.detail:
+            parts.append(mod.detail)
+        lines.append("  ".join(parts).rstrip())
+    if truth is not None and truth.frames:
+        lines += [
+            f"Frame truth (last {truth.window_s:.0f} s, {truth.frames} frames)",
+            f"  Driver reports  {_fmt(truth.driver_reported_fps, 'fps')}",
+            f"  Delivered       {_fmt(truth.delivered_fps, 'fps')}",
+            f"  Unique          {_fmt(truth.unique_fps, 'fps')}"
+            + (
+                f" ({truth.repeat_share * 100:.0f} % exact repeats, longest run "
+                f"{truth.longest_repeat_run})"
+                if truth.repeat_share is not None
+                else ""
+            ),
+            f"  Frame interval  median {_fmt(truth.arrival_interval_median_ms, 'ms')}, "
+            f"p95 {_fmt(truth.arrival_interval_p95_ms, 'ms')}, "
+            f"max {_fmt(truth.arrival_interval_max_ms, 'ms')}",
+            f"  Brightness      {_fmt(truth.brightness, '/ 255 (approximate)', 0)}",
+        ]
+        if truth.repeat_share is not None and truth.repeat_share >= 0.3:
+            lines.append(
+                "  Many frames are exact repeats: the camera is padding (often too little light)."
+            )
+    return lines
 
 
 class ComputerVisionEngine:

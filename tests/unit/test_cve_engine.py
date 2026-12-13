@@ -127,3 +127,38 @@ def test_module_status_reports_measured_values_only() -> None:
         assert status["hand"].state == "running"
     finally:
         engine.shutdown()
+
+
+def test_status_text_shows_measurements_and_flags_a_padding_camera() -> None:
+    from interactive_scrolling.cve.camera_truth import FrameTruth
+    from interactive_scrolling.cve.engine import ModuleStatus, status_lines
+
+    modules = [
+        ModuleStatus("camera", "Camera", False, "running", 30.0, None, None, "15.0 unique"),
+        ModuleStatus("face", "Face landmarks", True, "off", None, None, None),
+    ]
+    truth = FrameTruth(
+        frames=90,
+        window_s=3.0,
+        requested_fps=30.0,
+        driver_reported_fps=30.0,
+        delivered_fps=30.0,
+        unique_fps=15.0,
+        repeat_share=0.5,
+        longest_repeat_run=1,
+        arrival_interval_median_ms=33.3,
+        arrival_interval_p95_ms=35.0,
+        arrival_interval_max_ms=40.0,
+        driver_interval_median_ms=33.3,
+        brightness=None,
+        unverifiable_frames=0,
+    )
+    text = "\n".join(status_lines(modules, truth))
+    assert "Camera" in text and "30.0/s" in text and "15.0 unique" in text
+    # An optional module that is off shows no invented numbers.
+    face = next(line for line in text.splitlines() if "Face landmarks" in line)
+    assert "/s" not in face and "ms" not in face
+    assert "Unique          15.0 fps (50 % exact repeats" in text
+    assert "Brightness      -" in text
+    assert "padding" in text
+    assert status_lines(modules, None)[-1].strip().startswith("Face landmarks")

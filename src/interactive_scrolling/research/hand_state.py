@@ -16,8 +16,9 @@ Recognition, per track:
 
 * states from the production pose classifier (``gestures.pose.analyze_pose``): fist, open or
   other; a state counts after ``min_state_s`` (single-frame flickers do not);
-* a double fist is fist -> open -> fist (v1: any non-fist release), the release lasting ``min_release_s`` to
-  ``max_release_s``, the whole sequence within ``max_total_s``, starting from a non-fist hand;
+* a double fist is fist -> open -> fist (v1: any non-fist release), the release lasting
+  ``min_release_s`` to ``max_release_s``, the whole sequence within ``max_total_s``, starting
+  from a non-fist hand;
 * the hand must be still: median palm speed over the sequence at most ``max_palm_speed``
   palm lengths per second (a fist *swipe* is a moving fist: not a double fist);
 * after an event, the hand must open again (``rearm``) before another: one event per gesture.

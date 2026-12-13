@@ -13,7 +13,7 @@ import json
 import logging
 import threading
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -48,7 +48,7 @@ from interactive_scrolling.core.pipeline import (
     VisionPipeline,
 )
 from interactive_scrolling.core.stall_monitor import Stall, StallMonitor
-from interactive_scrolling.cve.engine import ComputerVisionEngine
+from interactive_scrolling.cve.engine import ComputerVisionEngine, status_lines
 from interactive_scrolling.gestures.explain import event_label
 from interactive_scrolling.gestures.types import GestureEvent
 from interactive_scrolling.integrations.youtube.protocol import PLAYBACK_RATES
@@ -1718,6 +1718,10 @@ class MainWindow(QMainWindow):
             if isinstance(value, int | float):
                 summary[name] = round(float(value), 2)
         summary["ui_stalls"] = getattr(self.stall_monitor, "stall_count", None)
+        truth = self.pipeline.frame_truth_snapshot()
+        if truth is not None:
+            summary["frame_truth"] = truth.as_dict()
+        summary["vision_modules"] = [asdict(m) for m in self.cve.modules()]
         return summary
 
     def copy_diagnostics(self) -> None:
@@ -2223,6 +2227,8 @@ class MainWindow(QMainWindow):
             f"p95 {m.latency_p95_ms or 0:.0f} ms",
             f"Displayed      {self.video.display_rate.rate():.1f} fps on screen",
         ]
+        # Brief 016A: the engine's modules and the camera's frame truth (measured only).
+        lines += ["", *status_lines(self.cve.modules(), self.pipeline.frame_truth_snapshot())]
         return chr(10).join(lines)
 
     def _eye_text(self) -> str:

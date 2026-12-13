@@ -149,8 +149,17 @@ class MovementScore:
         }
 
 
-def match_movements(moves: list[TruthMove], events: list[LabEvent]) -> MovementScore:
-    """Assign directional events to ground-truth movements (``MATCH_RULES``)."""
+def match_movements(
+    moves: list[TruthMove], events: list[LabEvent], details: list | None = None
+) -> MovementScore:
+    """Assign directional events to ground-truth movements (``MATCH_RULES``). ``details``, if
+    given, receives ``(event, owner movement or None, outcome)`` for every directional event
+    (outcome: correct, duplicate, misread_return, false) - for failure visualization."""
+
+    def note(e: LabEvent, owner: TruthMove | None, outcome: str) -> None:
+        if details is not None:
+            details.append((e, owner, outcome))
+
     late = int(MATCH_RULES["late_s"] * NS)
     score = MovementScore(intended=sum(1 for m in moves if m.move.command))
     hits: dict[int, int] = {}
@@ -164,19 +173,24 @@ def match_movements(moves: list[TruthMove], events: list[LabEvent]) -> MovementS
                 owner = tm  # the latest such movement wins
         if owner is None:
             score.false_commands += 1
+            note(e, None, "false")
             continue
         if owner.move.command:
             hits[owner.index] = hits.get(owner.index, 0) + 1
             if hits[owner.index] == 1:
                 score.correct += 1
                 score.latencies_s.append((e.t_ns - owner.t0_ns) / NS)
+                note(e, owner, "correct")
             else:
                 score.duplicates += 1
+                note(e, owner, "duplicate")
         elif owner.move.kind == "return":
             score.return_misread += 1
             misread.add(owner.index)
+            note(e, owner, "misread_return")
         else:
             score.false_commands += 1
+            note(e, owner, "false")
     score.missed = score.intended - score.correct
     run = best = 0
     for tm in moves:

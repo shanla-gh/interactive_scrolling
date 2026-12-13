@@ -24,6 +24,8 @@ def test_copy_diagnostics_copies_and_saves(qtbot, tmp_path, monkeypatch) -> None
     monkeypatch.setattr(window, "_data_folder", lambda: tmp_path)
     summary = window._performance_summary()
     assert "ui_stalls" in summary
+    # Brief 016A: the engine's measured module states travel with the report.
+    assert {m["name"] for m in summary["vision_modules"]} >= {"camera", "hand", "motion"}
     window.copy_diagnostics()
     assert '"' in window.last_diagnostics_text
     assert list((tmp_path / "diagnostics").iterdir())
