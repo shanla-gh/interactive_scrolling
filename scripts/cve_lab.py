@@ -295,6 +295,67 @@ def run_sessions(dirs: list[Path], names: list[str], degrade_spec: str) -> dict:
     return out
 
 
+def prompt_events(dirs: list[Path], factory) -> list[dict]:  # type: ignore[no-untyped-def]
+    """Run one candidate per session (a fresh one each, from ``factory``) and count its events
+    per prompt: ``session``, ``segment``, ``label``, ``task``, ``repetitions`` (what the prompt
+    asked for, when its text names a count) and ``events`` (gesture name -> count). Frames
+    before the first prompt form a ``setup`` row. Holdout sessions are refused."""
+    from interactive_scrolling.research.sessions import (
+        SETUP_LABEL,
+        load_session,
+        session_prompts,
+        task_of,
+    )
+
+    rows: list[dict] = []
+    for d in dirs:
+        _, frames = load_session(d)
+        prompts = [
+            {"segment": -1, "label": SETUP_LABEL, "repetitions": None},
+            *session_prompts(d),
+        ]
+        candidate = factory()
+        counted: dict[int, Counter] = defaultdict(Counter)
+        for f in frames:
+            for e in candidate.update(tracking_of(f, False)):
+                counted[f["segment"]][e.gesture] += 1
+        for p in prompts:
+            rows.append(
+                {
+                    "session": d.name,
+                    "segment": p["segment"],
+                    "label": p["label"],
+                    "task": task_of(p["label"]).kind,
+                    "repetitions": p["repetitions"],
+                    "events": dict(counted.get(p["segment"], {})),
+                }
+            )
+    return rows
+
+
+def prompt_summary(rows: list[dict], wanted: dict[str, str]) -> dict:
+    """Per prompt label: prompts, repetitions asked for, events of the wanted gesture
+    (``wanted`` maps a label to the gesture its prompt asks for) and other events. Events
+    during prompts that want none of them are listed as ``unexpected`` (false events)."""
+    per: dict[str, dict] = {}
+    for r in rows:
+        want = wanted.get(r["label"])
+        s = per.setdefault(
+            r["label"],
+            {"prompts": 0, "asked": 0, "found": 0, "other": 0, "unexpected": 0},
+        )
+        s["prompts"] += 1
+        s["asked"] += r["repetitions"] or 0
+        for gesture, n in r["events"].items():
+            if want is None:
+                s["unexpected"] += n
+            elif gesture == want:
+                s["found"] += n
+            else:
+                s["other"] += n
+    return per
+
+
 def table_summary(table: Table) -> dict:
     tot, finger = Cell(), Cell()
     for row, cell in table.rows.items():

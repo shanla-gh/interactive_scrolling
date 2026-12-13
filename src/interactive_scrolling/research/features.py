@@ -192,3 +192,22 @@ def recording_examples(frames: list[dict], group: str, expectation_for) -> list[
             continue
         out.extend(segment_examples(seg, names[e.gesture.value], group))
     return out
+
+
+def session_examples(frames: list[dict], group: str) -> list[Example]:
+    """Examples of every directional prompt of a Brief 016 research session (frames from
+    ``research.sessions.load_session``; its D016 labels map through ``TASKS``, and
+    ``ambiguous`` prompts are never used)."""
+    from collections import defaultdict
+
+    from interactive_scrolling.research.sessions import task_of
+
+    segments: dict[tuple[int, str], list[dict]] = defaultdict(list)
+    for f in frames:
+        segments[(f["segment"], f["label"])].append(f)
+    out: list[Example] = []
+    for (_, label), seg in segments.items():
+        task = task_of(label)
+        if task.kind == "direction" and task.value is not None:
+            out.extend(segment_examples(seg, task.value, group))
+    return out

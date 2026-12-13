@@ -142,3 +142,124 @@ def test_manifest_reports_unique_fps_so_a_padding_camera_cannot_pass_the_fps_che
     assert manifest["measured_fps"] == pytest.approx(30.0, abs=0.1)
     assert manifest["repeated_frames"] == 30
     assert manifest["unique_fps"] == pytest.approx(15.0, abs=0.1)
+
+
+def _record_prompts(tmp_path, monkeypatch, steps, recording_id: str = "D016-05"):  # type: ignore[no-untyped-def]
+    """Record ``steps`` = [(label, text, frames)] where frames are lab ``(t_ns, hands, w, h)``
+    tuples; each step's clock restarts after the previous one."""
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    monkeypatch.setattr("interactive_scrolling.research.recorder.QUEUE_FRAMES", 5000)
+    clock = {"t": 0}
+    rec = ResearchRecorder(
+        tmp_path,
+        "test",
+        consent_video=True,
+        camera={"fps": 30},
+        recording_id=recording_id,
+        clock=lambda: clock["t"],
+    )
+    rec.start()
+    image = np.zeros((90, 160, 3), np.uint8)
+    offset, n = 1_000_000_000, 0
+    for k, (label, text, frames) in enumerate(steps):
+        base = frames[0][0]
+        clock["t"] = offset
+        rec.event("prompt", label=label, text=text, seconds=5, step=k)
+        for t_ns, hands, w, h in frames:
+            img = image.copy()
+            img[0, 0] = n % 255
+            n += 1
+            assert rec.submit(_Frame(img, offset + t_ns - base, _Tracking(w, h, tuple(hands))))
+        offset += frames[-1][0] - base + 100_000_000
+    rec.stop()
+    return tmp_path / recording_id
+
+
+def _lab_scripts():  # type: ignore[no-untyped-def]
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+
+def test_prompts_carry_the_requested_repetitions(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from interactive_scrolling.research.sessions import session_prompts
+
+    synthetic = render(Scenario("s", "s", rhythmic("up", 2)))
+    frames = [(f.t_ns, f.hands, W, H) for f in synthetic]
+    directory = _record_prompts(
+        tmp_path,
+        monkeypatch,
+        [
+            ("ordinary_activity", "Use the mouse as usual.", frames),
+            ("intended_up", "Swipe UP. 2 times.", frames),
+        ],
+        recording_id="D016-01",
+    )
+    prompts = session_prompts(directory)
+    assert [(p["segment"], p["label"], p["repetitions"]) for p in prompts] == [
+        (0, "ordinary_activity", None),
+        (1, "intended_up", 2),
+    ]
+
+
+def test_session_examples_match_the_segment_examples(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from interactive_scrolling.research.features import session_examples
+
+    directory, _, _ = _record_session(tmp_path, monkeypatch)
+    _, frames = load_session(directory)
+    examples = session_examples(frames, "D016-01")
+    assert [e.label for e in examples] == [1, 0] * 3
+    during = [f for f in frames if f["label"] == "intended_up"]
+    expected = segment_examples(during, "up", "D016-01")
+    assert [e.features for e in examples] == [e.features for e in expected]
+
+
+def test_double_fist_lab_counts_per_prompt_on_a_recorded_session(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    _lab_scripts()
+    from cve_lab import prompt_events, prompt_summary
+    from hand_state_lab_016 import clip
+    from interactive_scrolling.research.hand_state import DoubleFistRecognizer, HandStateParams
+    from interactive_scrolling.vision.landmarks import Handedness
+
+    swipes = render(Scenario("s", "s", rhythmic("up", 3)))
+    directory = _record_prompts(
+        tmp_path,
+        monkeypatch,
+        [
+            ("double_fist_right", "Double fist, RIGHT hand. 1 times.", clip(Handedness.RIGHT, 0.3)),
+            ("double_fist_left", "Double fist, LEFT hand. 1 times.", clip(Handedness.LEFT, 0.3)),
+            ("intended_up", "Swipe UP. 3 times.", [(f.t_ns, f.hands, W, H) for f in swipes]),
+        ],
+    )
+    wanted = {"double_fist_right": "double_fist_right", "double_fist_left": "double_fist_left"}
+    rows = prompt_events([directory], lambda: DoubleFistRecognizer(HandStateParams()))
+    per = prompt_summary(rows, wanted)
+    assert per["double_fist_right"] == {
+        "prompts": 1,
+        "asked": 1,
+        "found": 1,
+        "other": 0,
+        "unexpected": 0,
+    }
+    assert per["double_fist_left"] == {
+        "prompts": 1,
+        "asked": 1,
+        "found": 1,
+        "other": 0,
+        "unexpected": 0,
+    }
+    assert per["intended_up"]["unexpected"] == 0 and per["intended_up"]["asked"] == 3
+
+
+def test_event_labs_refuse_holdout_sessions(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    _lab_scripts()
+    from cve_lab import prompt_events
+
+    directory, _, _ = _record_session(tmp_path, monkeypatch, recording_id="H016-01")
+    (tmp_path / "dataset.json").write_text(
+        json.dumps({"recordings": {"H016-01": {"role": "holdout", "group": "20261215"}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ProtectedSessionError):
+        prompt_events([directory], lambda: None)

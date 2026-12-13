@@ -21,6 +21,7 @@ Holdout sessions are refused (``research.dataset.holdout_of``): the lab never op
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,3 +121,29 @@ def load_session(directory: Path, *, allow_holdout: bool = False) -> tuple[dict,
             }
         )
     return meta, frames
+
+
+_REPETITIONS = re.compile(r"(\d+) times")
+
+
+def session_prompts(directory: Path, *, allow_holdout: bool = False) -> list[dict]:
+    """The prompts of a session in order: ``segment`` (the lab's prompt number, as in
+    ``load_session``), ``label``, ``text`` and ``repetitions`` - the count the prompt asked for
+    ("... 4 times"), or None when the text names none (rests, free activity)."""
+    directory = Path(directory)
+    if holdout_of(directory) and not allow_holdout:
+        raise ProtectedSessionError(f"{directory} is a holdout session; the lab never opens it")
+    prompts = [e for e in _lines(directory / "events.jsonl") if e.get("kind") == "prompt"]
+    prompts.sort(key=lambda e: e["t_ns"])
+    out = []
+    for k, p in enumerate(prompts):
+        match = _REPETITIONS.search(p.get("text", ""))
+        out.append(
+            {
+                "segment": k,
+                "label": p["label"],
+                "text": p.get("text", ""),
+                "repetitions": int(match.group(1)) if match else None,
+            }
+        )
+    return out

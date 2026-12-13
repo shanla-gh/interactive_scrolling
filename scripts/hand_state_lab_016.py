@@ -26,7 +26,15 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from cve_lab import REC, SETS, guard  # noqa: E402
+from cve_lab import (  # noqa: E402
+    REC,
+    SETS,
+    environment,
+    guard,
+    prompt_events,
+    prompt_summary,
+    sha256,
+)
 from evaluate_gestures import load, tracking_of  # noqa: E402
 from interactive_scrolling.research.hand_state import DoubleFistRecognizer  # noqa: E402
 from interactive_scrolling.research.lab import ProductionCandidate, run_frames  # noqa: E402
@@ -94,15 +102,71 @@ def cases() -> list[tuple[str, str | None, list]]:
     return out
 
 
+def evaluate_sessions(dirs, factory, wanted, title, json_path) -> int:  # type: ignore[no-untyped-def]
+    """Brief 016 sessions: per prompt label, the repetitions asked for, the candidate's events of
+    the wanted gesture, its other events, its events during prompts that want none (false), and
+    what production emitted during the same prompts (arbitration)."""
+    rows = prompt_events(dirs, factory)
+    production = prompt_events(dirs, ProductionCandidate)
+    cand = prompt_summary(rows, wanted)
+    prod = prompt_summary(production, {})
+    print(f"{title}: {len(dirs)} session(s)")
+    print(
+        f"{'prompt label':24s} {'prompts':>7s} {'asked':>6s} {'found':>6s} {'other':>6s} {'false':>6s}   production events"
+    )
+    for label in sorted(cand):
+        c, p = cand[label], prod[label]
+        print(
+            f"{label:24s} {c['prompts']:7d} {c['asked']:6d} {c['found']:6d} {c['other']:6d} {c['unexpected']:6d}   {p['unexpected']}"
+        )
+    if json_path:
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(
+            json.dumps(
+                {
+                    "environment": environment(),
+                    "sessions": [d.name for d in dirs],
+                    "candidate": {"rows": rows, "per_label": cand},
+                    "production": {"rows": production, "per_label": prod},
+                },
+                indent=1,
+            ),
+            encoding="utf-8",
+        )
+        print(f"written {json_path}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", type=Path)
+    ap.add_argument(
+        "--session",
+        type=Path,
+        action="append",
+        default=[],
+        help="evaluate on Brief 016 research session folders instead (repeatable; holdouts refused)",
+    )
     ap.add_argument("--v1", action="store_true", help="any non-fist release (v1)")
     args = ap.parse_args()
     from interactive_scrolling.research.hand_state import HandStateParams
 
     params = HandStateParams(open_release=not args.v1)
-    result: dict = {"version": "v1" if args.v1 else "v2", "synthetic": [], "real_specificity": {}}
+    if args.session:
+        return evaluate_sessions(
+            args.session,
+            lambda: DoubleFistRecognizer(params),
+            {"double_fist_right": "double_fist_right", "double_fist_left": "double_fist_left"},
+            "DOUBLE FIST on sessions",
+            args.json,
+        )
+    result: dict = {
+        "environment": environment(),
+        "dataset": [{"file": n, "sha256": sha256(REC / n)} for n in SETS["dev-all"]],
+        "version": "v1" if args.v1 else "v2",
+        "synthetic": [],
+        "real_specificity": {},
+    }
     ok = 0
     all_cases = cases()
     print(f"{'case':34s} {'want':20s} {'candidate':34s} production")

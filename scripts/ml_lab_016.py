@@ -26,7 +26,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from cve_lab import REC, SETS, environment, guard, sha256  # noqa: E402
 from evaluate_gestures import expectation_for, load  # noqa: E402
-from interactive_scrolling.research.features import FEATURES, recording_examples  # noqa: E402
+from interactive_scrolling.research.features import (  # noqa: E402
+    FEATURES,
+    recording_examples,
+    session_examples,
+)
 from interactive_scrolling.research.models import (  # noqa: E402
     Boosted,
     Forest,
@@ -37,6 +41,7 @@ from interactive_scrolling.research.models import (  # noqa: E402
     arrays,
     grouped_cv,
 )
+from interactive_scrolling.research.sessions import load_session  # noqa: E402
 
 MODELS = {
     "majority": Majority,
@@ -63,16 +68,42 @@ def main() -> int:
         default="",
         help="comma-separated time-scale factors for training copies, e.g. 0.8,1.25",
     )
+    ap.add_argument(
+        "--session",
+        type=Path,
+        action="append",
+        default=[],
+        help="a Brief 016 research session folder (repeatable); replaces --set. Holdout "
+        "sessions are refused.",
+    )
     ap.add_argument("--json", type=Path)
     args = ap.parse_args()
-    paths = [REC / p for p in SETS[args.set]]
-    for p in paths:
-        guard(p)
-    frames_by = {p.stem: load(p) for p in paths}
+    if args.session:
+        paths = [d / "frames.jsonl" for d in args.session]
+        names = [d.name for d in args.session]
+        if len(set(names)) != len(names):
+            print("two sessions share a recording id; each must be its own validation group")
+            return 2
+        frames_by = {d.name: load_session(d)[1] for d in args.session}  # refuses holdouts
+
+        def examples_of(frames: list[dict], name: str) -> list:
+            return session_examples(frames, name)
+    else:
+        paths = [REC / p for p in SETS[args.set]]
+        for p in paths:
+            guard(p)
+        frames_by = {p.stem: load(p) for p in paths}
+
+        def examples_of(frames: list[dict], name: str) -> list:
+            return recording_examples(frames, name, expectation_for)
+
     examples = []
     for name, frames in frames_by.items():
-        examples.extend(recording_examples(frames, name, expectation_for))
+        examples.extend(examples_of(frames, name))
     x, y, g = arrays(examples)
+    if len(set(g)) < 2:
+        print("leave-one-recording-out needs examples from at least two recordings")
+        return 2
     print(
         f"{len(examples)} decision-point examples ({int(y.sum())} strokes, {int((1 - y).sum())} returns) from {len(paths)} recordings"
     )
@@ -83,12 +114,13 @@ def main() -> int:
     augmented = {}
     for f in factors:
         for name, frames in frames_by.items():
-            augmented.setdefault(name, []).extend(
-                recording_examples(time_scaled(frames, f), name, expectation_for)
-            )
+            augmented.setdefault(name, []).extend(examples_of(time_scaled(frames, f), name))
     result: dict = {
         "environment": environment(),
-        "dataset": [{"file": p.name, "sha256": sha256(p)} for p in paths],
+        "dataset": [
+            {"file": f"{p.parent.name}/{p.name}" if args.session else p.name, "sha256": sha256(p)}
+            for p in paths
+        ],
         "features": list(FEATURES),
         "examples": len(examples),
         "strokes": int(y.sum()),
