@@ -28,14 +28,14 @@ Director data; nothing may touch the protected recordings (`recordings/holdout/`
 | 5 | Gate x5 + full suite after the architecture change | 4 | COMPLETED (1105 passed; gate clean) |
 | 6 | M156 lifecycle: synthetic trajectories, production phase-lock reproduction, candidate lifecycle | - | COMPLETED (candidate rejected on real data) |
 | 7 | M157 temporal ML: causal features, grouped validation, baselines | 6 (movements) | COMPLETED |
-| 8 | M158 lab: experiment runner, frozen evaluation rules, manifests, visualizations | 6, 7 | IN_PROGRESS (runner done; visualization pending) |
-| 9 | M155 tracker comparison interface and preliminary measurements | 4 | NOT_STARTED |
-| 10 | M159 circle candidate; M160 hand state + double fist candidate | 6 | NOT_STARTED |
-| 11 | M161 gaze research preparation | 4 | NOT_STARTED |
-| 12 | M162 RGB hand visual feedback (product) | - | NOT_STARTED |
-| 13 | M163 Watch Studio integration study, UI follow-up, CVE status presentation | 4, 12 | NOT_STARTED |
-| 14 | M164 data collection guide compatibility | 3, 8, 10 | NOT_STARTED |
-| 15 | M165 regression, performance, combined workload; Audit 019; report | all | NOT_STARTED |
+| 8 | M158 lab: experiment runner, frozen evaluation rules, manifests, visualizations | 6, 7 | COMPLETED (failure timelines; p99 latency) |
+| 9 | M155 tracker comparison interface and preliminary measurements | 4 | COMPLETED (`TRACKER_COMPARISON_016.md`) |
+| 10 | M159 circle candidate; M160 hand state + double fist candidate | 6 | COMPLETED (circle not ready; Double Fist v2 promising) |
+| 11 | M161 gaze research preparation | 4 | COMPLETED (`GAZE_RESEARCH_016.md`) |
+| 12 | M162 RGB hand visual feedback (product) | - | COMPLETED (`RGB_VISUAL_FEEDBACK_016.md`) |
+| 13 | M163 Watch Studio integration study, UI follow-up, CVE presentation | 4, 12 | COMPLETED (hosting probe; Tracking-tab defect fixed) |
+| 14 | M164 data collection guide compatibility | 3, 8, 10 | COMPLETED (session adapter; unique-fps acceptance; D016-05 Essential) |
+| 15 | M165 regression, performance, combined workload; Audit 019; report | all | IN_PROGRESS (gate x5 clean; suites; camera measurement, package, report pending) |
 
 ## Completed work
 
@@ -59,38 +59,16 @@ Director data; nothing may touch the protected recordings (`recordings/holdout/`
 
 ## Current experiment
 
-None running. Next: commit, then M159 circle / M160 hand state.
+Final verification: full suite on the final code, in-memory camera measurement
+(`scripts/camera_truth_016.py`, nothing stored), packaged build and self-test, then
+`BRIEF_016A_VALIDATION.md` and `BRIEF_016A_REPORT.md`.
 
 ## Latest verified commit
 
-`9bb8c47` (work above not yet committed at the time of writing).
-
-## Results
-
-* Synthetic scenarios (movement level): production reproduces the reported phase lock
-  deterministically (`missed_first_up`: 6 Down, 0 Up; `dropout_first_stroke`: 5 Down). Totals:
-  production 61/86 correct, 22 misread returns, longest lock 6; PhaseLifecycle 79/86, 7, 2.
-* Real development recordings (6, weak labels; `reports/b16a/lab_dev_v1.json`,
-  `lab_dev_ablation.json`): directional finger rows production 104/140 (22 wrong), candidate
-  95/140 (51 wrong). The candidate fixes the canonical right-hand rhythmic-up lock but
-  re-phases into the wrong phase on real flicks. Disabling re-phasing does not help (88/140).
-* Lab segment scorer reproduces benchmark_motion exactly for production (65/81, 1 wrong, 6
-  extra, 11 negatives on the frozen four).
-* ML (`reports/b16a/ml_dev*.json`, 447 decision-point examples, leave-one-recording-out):
-  speed rule 75.6 %, logistic 78.7 %, forest 79.0 %, boosting 79.9 %; forest with time-scale
-  augmentation of training folds 80.8 %. Inference < 30 us.
-
-## Failed experiments
-
-* PhaseLifecycle v1 (pose-independent fingertip lifecycle + engagement + speed-evidence
-  re-phasing): better on synthetic, worse on real data. Not promoted.
-* First Boosted wrapper predicted one class: wrong OpenCV output flag (fixed:
-  `DTREES_PREDICT_SUM`). Not a model result.
-
-## Outstanding problems
-
-* C: is nearly full (5.7 GB); browser tests create profiles in %TEMP% on C:.
+`4d879c2` (recordings report unique fps). Pushed: no (see the report for the push attempt).
 
 ## Exact next action
 
-Commit the verified work, then M159 (circle candidate) and M160 (hand state / double fist).
+If interrupted: run the full suite with `--basetemp=build\pytest_tmp_final`, then the camera
+script, then `scripts/build.ps1` (PowerShell) and the self-test; write the validation and report documents
+from `reports/b16a/` (every figure there has been checked against its report file).

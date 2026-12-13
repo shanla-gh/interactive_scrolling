@@ -6,13 +6,31 @@
 |---|---|---|---|---|
 | Brief 015 (`CAMERA_COMPATIBILITY_015.md`) | 30 fps | 30 fps, no repeats | 160×90 downscale equality | daytime |
 | Brief 015.2 (`CV_RESEARCH_LAB_015.md` §11) | 29.8 fps | **15.1 fps** (89 of 180 frames repeats); live benchmark 15.2 | max grey difference ≤ 2 / 160×90 downscale equality | evening room light, 23:20 |
-| Brief 016A | – | – | **bit-exact, full resolution** (`cve/camera_truth.py`) | **not measured**: the webcam was not opened |
+| Brief 016A | – | – | **bit-exact, full resolution** (`cve/camera_truth.py`) | **not measured** (below) |
 
 Not overstated: the 015.2 methods are approximate. A downscaled-equal or "max difference ≤ 2"
 frame is very likely a driver repeat (new sensor frames carry noise everywhere), but a heavily
 denoised still scene in low light could also pass. The 15 fps figure is **plausible, not
-confirmed by an exact method**. Brief 016A did not open the webcam: the Director was not
-present, and capturing the room without them conflicts with the brief's capture rule.
+confirmed by an exact method**.
+
+Brief 016A attempted one in-memory measurement at the end of the run. The brief allows the
+existing camera without the Director, and no frame would have been stored. This environment's
+permission system refused camera access, and it was not retried by any other route (nor
+through the hardware tests). The measurement is ready to run in one command; it stores nothing
+and prints only counts:
+
+```powershell
+.venv\Scripts\python.exe scripts\camera_truth_016.py --seconds 10 --modes "1280x720@30,640x480@30,1280x720@60" --json reports16a\camera_truth.json
+```
+
+It applies the three repeat definitions to the **same** frames:
+
+* bit-exact (016A);
+* maximum grey difference ≤ 2 (015.2);
+* 160×90 downscale equality (015).
+
+It reports the unique fps by each method and the number of frames on which the methods
+disagree, so the methodology question is answered by the same run.
 
 What 016A changed so the question is answered by the first 016B recording:
 
