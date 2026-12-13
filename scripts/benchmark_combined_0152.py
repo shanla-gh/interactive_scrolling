@@ -46,6 +46,13 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seconds", type=float, default=20.0)
     ap.add_argument("--json", type=Path)
+    ap.add_argument(
+        "--replay",
+        action="store_true",
+        help="Brief 016A: a replay camera (public sample photograph moved at 30 fps) instead "
+        "of the physical webcam; Diagnostics on the Tracking tab (camera details with the CVE status) and RGB hand "
+        "feedback acknowledgements in phases C and D",
+    )
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT))
     import psutil
@@ -62,6 +69,7 @@ def main() -> int:
     from interactive_scrolling.ui.main_window import MainWindow
     from interactive_scrolling.vision.camera import OpenCVCamera
     from interactive_scrolling.vision.hand_tracker import MediaPipeHandTracker
+    from interactive_scrolling.vision.landmarks import Handedness
     from interactive_scrolling.vision.model_assets import default_model_path
 
     app = QApplication(sys.argv[:1])
@@ -72,9 +80,43 @@ def main() -> int:
         loop.exec()
 
     settings = AppSettings()
+    camera_factory = OpenCVCamera
+    if args.replay:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import cv2
+
+        from interactive_scrolling.vision.camera import Frame
+        from tracker_lab_016 import Condition, base_frame, sequence
+
+        clip = [
+            cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+            for _, img, _ in sequence(Condition("bench", 140.0, 1.0, False, 2.0), base_frame())
+        ]
+
+        class ReplayCamera:
+            def __init__(self, camera_settings) -> None:  # type: ignore[no-untyped-def]
+                self.actual_width, self.actual_height = 1280, 720
+                self.n, self.next_t = 0, 0.0
+
+            def open(self) -> None:
+                self.next_t = time.perf_counter()
+
+            def read(self):  # type: ignore[no-untyped-def]
+                self.next_t += 1 / 30
+                delay = self.next_t - time.perf_counter()
+                if delay > 0:
+                    time.sleep(delay)
+                self.n += 1
+                image = clip[self.n % len(clip)].copy()
+                return Frame(image_bgr=image, index=self.n - 1, timestamp_ns=time.perf_counter_ns())
+
+            def close(self) -> None:
+                pass
+
+        camera_factory = ReplayCamera
     window = MainWindow(
         settings,
-        camera_factory=OpenCVCamera,
+        camera_factory=camera_factory,
         tracker_factory=lambda: MediaPipeHandTracker(settings.tracking, default_model_path()),
         services=offline_services(),
     )
@@ -120,6 +162,8 @@ def main() -> int:
         end = time.monotonic() + args.seconds
         next_fx = time.monotonic()
         while time.monotonic() < end:
+            if effects and args.replay and time.monotonic() >= next_fx:
+                window.hand_feedback.acknowledge(Handedness.RIGHT)  # RGB hand feedback
             if effects and time.monotonic() >= next_fx:
                 player.on_outcome(
                     ActionOutcome(
@@ -151,6 +195,11 @@ def main() -> int:
     try:
         phase("A_baseline", False)
         window.console.set_expanded(True)
+        if args.replay:
+            tabs = window.console.tabs
+            tabs.setCurrentIndex(
+                next(i for i in range(tabs.count()) if tabs.tabText(i) == "Tracking")
+            )
         phase("B_diagnostics", False)
         phase("C_diagnostics_effects", True)
         voice = subprocess.Popen(
@@ -178,7 +227,10 @@ def main() -> int:
         "seconds_per_phase": args.seconds,
         "phases": results,
         "effect": effect.id,
-        "camera": "physical webcam, real hand landmarker",
+        "camera": "replay of the public sample photograph, real hand landmarker"
+        if args.replay
+        else "physical webcam, real hand landmarker",
+        "rgb_feedback_changes": window.hand_feedback.changes,
     }
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
