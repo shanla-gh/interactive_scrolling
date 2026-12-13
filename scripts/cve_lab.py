@@ -251,6 +251,50 @@ def score_movements(events, seg_frames, mirror: bool) -> MovementScore:  # type:
     return total
 
 
+def run_sessions(dirs: list[Path], names: list[str], degrade_spec: str) -> dict:
+    """Brief 016 research sessions (``research.sessions``): movement-level scores for the
+    ``direction`` prompts, false commands during ``negative`` prompts; ``ambiguous`` and other
+    tasks are excluded here (circles: ``scripts/circle_lab_016.py``)."""
+    from interactive_scrolling.research.sessions import load_session, task_of
+
+    loaded = []
+    for d in dirs:
+        meta, frames = load_session(d)  # refuses holdout sessions
+        loaded.append((d, meta, frames))
+    out: dict = {
+        "sessions": [
+            {"id": d.name, "frames": len(f), "role": m.get("role"), "purpose": m.get("purpose")}
+            for d, m, f in loaded
+        ]
+    }
+    for how in [x.strip() for x in degrade_spec.split(",") if x.strip()]:
+        per: dict = {}
+        for n in names:
+            moves, negatives, negative_s = MovementScore(), 0, 0.0
+            for _, _, frames in loaded:
+                events, segs, _ = run_recording(CANDIDATES[n](), degrade_frames(frames, how), False)
+                for key, seg in segs.items():
+                    task = task_of(key[1])
+                    if task.kind == "direction" and len(seg) >= MIN_SEGMENT_FRAMES:
+                        moves.add(match_movements(label_segment(seg, task.value), events[key]))
+                    elif task.kind == "negative":
+                        negatives += sum(
+                            e.gesture in ("up", "down", "left", "right") for e in events[key]
+                        )
+                        negative_s += (seg[-1]["t_ns"] - seg[0]["t_ns"]) / 1e9
+            per[n] = {
+                "movements": moves.as_dict(),
+                "negative_commands": negatives,
+                "negative_seconds": round(negative_s, 1),
+            }
+            m = per[n]["movements"]
+            print(
+                f"  SESSIONS {how:9s} {n:20s} strokes {m['correct']}/{m['intended']}  misread returns {m['return_misread']}  lock {m['phase_lock_run']}  false in negatives {negatives} ({negative_s:.0f} s)"
+            )
+        out[how] = per
+    return out
+
+
 def table_summary(table: Table) -> dict:
     tot, finger = Cell(), Cell()
     for row, cell in table.rows.items():
@@ -282,6 +326,13 @@ def main() -> int:
     )
     ap.add_argument("--candidates", default="production,phase_lifecycle")
     ap.add_argument("--degrade", default="recorded")
+    ap.add_argument(
+        "--session",
+        action="append",
+        default=[],
+        type=Path,
+        help="a Brief 016 research-recorder folder (D016-xx); holdout sessions are refused",
+    )
     ap.add_argument("--json", type=Path)
     args = ap.parse_args()
     names = [
@@ -344,6 +395,8 @@ def main() -> int:
                 print(
                     f"  {n:20s} {s['correct']:>5d}/{s['expected']:<6d} {s['wrong']:>6d} {s['extra']:>6d} {s['negative_events']:>7d} | finger {fr['correct']}/{fr['expected']} wrong {fr['wrong']} | {m['correct']:>5d}/{m['intended']:<5d} {m['return_misread']:>11d} {m['duplicates']:>4d} {m['phase_lock_run']:>5d} {str(m['latency_p50_s']) + '/' + str(m['latency_p95_s']):>12s} | {per[n]['ms_per_frame']}"
                 )
+    if args.session:
+        result["sessions"] = run_sessions(args.session, names, args.degrade)
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")

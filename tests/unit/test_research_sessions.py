@@ -1,0 +1,122 @@
+"""Brief 016A (M164): D016 research sessions are readable by the research lab."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+import numpy as np
+import pytest
+
+from interactive_scrolling.research.features import segment_examples
+from interactive_scrolling.research.protocols import PROTOCOLS
+from interactive_scrolling.research.recorder import ResearchRecorder
+from interactive_scrolling.research.sessions import (
+    TASKS,
+    ProtectedSessionError,
+    load_session,
+    task_of,
+)
+from interactive_scrolling.research.strokes import label_segment
+from interactive_scrolling.research.synthetic_hand import H, W
+from interactive_scrolling.research.trajectories import Scenario, render, rhythmic
+
+
+@dataclass
+class _Tracking:
+    image_width: int
+    image_height: int
+    hands: tuple = ()
+
+
+@dataclass
+class _Frame:
+    image_rgb: np.ndarray
+    capture_ns: int
+    tracking: _Tracking
+    sample_ns: int | None = None
+    completed_ns: int = 0
+    inference_ms: float | None = 9.0
+    gestures: object = None
+    repeat: bool = False
+
+
+def test_every_protocol_label_has_a_scoring_task() -> None:
+    labels = {s.label for p in PROTOCOLS.values() for s in p.steps}
+    labels |= {"ordinary_activity", "natural_session"} & set(TASKS)
+    missing = sorted(lab for lab in labels if lab not in TASKS)
+    assert missing == []
+    assert task_of("ambiguous").kind == "excluded"
+    with pytest.raises(KeyError):
+        task_of("a_label_nobody_defined")
+
+
+def _record_session(tmp_path, monkeypatch, recording_id: str = "D016-01"):  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    # The recorder drops instead of blocking when its queue is full; this test submits
+    # faster than real time, so the queue holds the whole clip.
+    monkeypatch.setattr("interactive_scrolling.research.recorder.QUEUE_FRAMES", 1000)
+    clock = {"t": 0}
+    rec = ResearchRecorder(
+        tmp_path,
+        "test",
+        consent_video=True,
+        camera={"fps": 30},
+        recording_id=recording_id,
+        clock=lambda: clock["t"],
+    )
+    rec.start()
+    synthetic = render(Scenario("s", "s", rhythmic("up", 3)))
+    image = np.zeros((90, 160, 3), np.uint8)
+    prompt_at = synthetic[10].t_ns
+    for i, f in enumerate(synthetic):
+        if f.t_ns >= prompt_at and clock["t"] < prompt_at:
+            clock["t"] = prompt_at
+            rec.event("prompt", label="intended_up", text="swipe up", seconds=5, step=0)
+        img = image.copy()
+        img[0, 0] = i % 255  # distinct frames
+        assert rec.submit(_Frame(img, f.t_ns, _Tracking(W, H, f.hands), repeat=f.repeat))
+    rec.stop()
+    return tmp_path / recording_id, synthetic, prompt_at
+
+
+def test_a_recorded_session_becomes_lab_frames(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    directory, synthetic, prompt_at = _record_session(tmp_path, monkeypatch)
+    _, frames = load_session(directory)
+    assert len(frames) == len(synthetic)
+    before = [f for f in frames if f["t_ns"] < prompt_at]
+    during = [f for f in frames if f["t_ns"] >= prompt_at]
+    assert {f["label"] for f in before} == {"setup"} and {f["segment"] for f in before} == {-1}
+    assert {f["label"] for f in during} == {"intended_up"} and {f["segment"] for f in during} == {0}
+    # The video file number is kept apart from the prompt number.
+    assert all(f["video_segment"] == 0 for f in frames)
+    # Landmarks survive the round trip closely enough for movement labels and features.
+    moves = label_segment(during, "up")
+    assert [m.move.kind for m in moves] == ["stroke", "return"] * 3
+    examples = segment_examples(during, "up", "D016-01")
+    assert [e.label for e in examples] == [1, 0] * 3
+
+
+def test_holdout_sessions_are_refused(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    directory, _, _ = _record_session(tmp_path, monkeypatch, recording_id="H016-01")
+    (tmp_path / "dataset.json").write_text(
+        json.dumps({"recordings": {"H016-01": {"role": "holdout", "group": "20261215"}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ProtectedSessionError):
+        load_session(directory)
+
+
+def test_the_lab_scores_a_recorded_session(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    from cve_lab import run_sessions
+
+    directory, _, _ = _record_session(tmp_path, monkeypatch)
+    result = run_sessions([directory], ["production", "phase_lifecycle"], "recorded")
+    assert result["sessions"][0]["id"] == "D016-01"
+    for name in ("production", "phase_lifecycle"):
+        moves = result["recorded"][name]["movements"]
+        assert moves["intended"] == 3 and moves["correct"] == 3
