@@ -37,7 +37,7 @@ another checks that up and down series give the same features.
 
 ## 4. Results (`reports/b16a/ml_dev.json`, `ml_dev_aug.json`)
 
-447 decision-point examples (233 strokes, 214 returns) from 6 recordings (14–158 per recording).
+447 decision-point examples (233 strokes, 214 returns) from 6 recordings.
 
 | model | balanced accuracy | stroke recall | return recall | inference |
 |---|---|---|---|---|

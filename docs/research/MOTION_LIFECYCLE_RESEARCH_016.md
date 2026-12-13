@@ -96,7 +96,7 @@ movement labels and each candidate's events, classified by the lab's own matchin
   the candidate's assumptions are false here: "returns are slower" (they are not) and "a
   movement after a rest starts a new phase" (the dwell at the top is a rest).
 * **Rhythm** (`b13_rhythm_up_x6`, right hand): the canonical lock. Production: 0 of 11, every
-  return read as Down (5 misread). PhaseLifecycle: 8 of 11.
+  return read as Down (5 misread). PhaseLifecycle: 8 of 11 (3 misread).
 
 The two styles need opposite answers from the same position signal. Lesson for 016B: the
 synthetic catalogue must include the dwell-then-fast-return style, and no lifecycle rule should
@@ -140,7 +140,7 @@ without a full stop at the turn). Geometry alone does not separate a circle from
 swipe in this data: about 2 false circles per minute at best. Tuning stopped there — more
 tuning on the same development data would fit it.
 
-**Arbitration** (CP 159.2): during 48 synthetic finger-circle revolutions the production engine
+**Arbitration** (CP 159.2): during the 24 synthetic finger-circle clips (48 revolutions), the production engine
 emitted 32 directional swipes. A circle gesture would therefore collide with swipes today.
 Delaying every swipe to wait for a possible circle is excluded by the brief.
 
