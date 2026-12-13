@@ -1,4 +1,3 @@
-
 """Brief 016A (M165): the real pipeline, legacy (before the CVE) vs unified, on identical input.
 
 A replay camera plays the public MediaPipe sample photograph (``tests/.cache/woman_hands.jpg``)

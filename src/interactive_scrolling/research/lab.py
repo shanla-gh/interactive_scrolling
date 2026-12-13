@@ -146,6 +146,8 @@ class MovementScore:
             "phase_lock_run": self.phase_lock_run,
             "latency_p50_s": pct(0.5),
             "latency_p95_s": pct(0.95),
+            "latency_p99_s": pct(0.99),
+            "latency_n": len(lat),
         }
 
 

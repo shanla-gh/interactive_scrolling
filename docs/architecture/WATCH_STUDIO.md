@@ -64,3 +64,29 @@ state travel, inside the encrypted, approved session.
 * No chat in the Watch layout (M146 is a separate P2).
 * No webcam panels.
 * No thumbnails in the queue (the queue shows ids and who added them; titles would need a metadata call this brief does not add).
+
+## Brief 016A: embedding the player in the Studio (M163 study)
+
+Today the official player runs in a WebView2 child process with its own window: robust (a
+browser failure never reaches the camera or gesture pipeline) but not part of the Studio
+layout. Options to put it inside the Studio:
+
+| Option | Assessment |
+|---|---|
+| Re-parent the player process's window into the Studio (`SetParent` across processes) | **rejected**: a fragile window hack (focus, input queues, DPI and z-order problems across processes) |
+| Keep the separate window but move it with the Studio panel (owner window + geometry sync) | possible; moderately fragile (moving, snapping, DPI changes, minimise) |
+| Qt WebEngine widget | embeds naturally, but about +300 MB to the package (`WEBVIEW2_VS_WEBENGINE.md`) |
+| **Host WebView2 in process** (Microsoft's documented Win32 hosting: a `CoreWebView2Controller` whose parent is a Qt widget's window, on Qt's main thread) | **feasible** — probe below; recommended for a 016B prototype |
+
+Probe (`scripts/probe_webview2_hosting_016.py`, local page, no network, no YouTube): with the
+WebView2 SDK pywebview already ships (no new dependency), runtime 159.0.4402.55, a controller
+was created inside a 480×300 Qt widget in **1.09 s**, a page navigated successfully, and the
+controller followed a resize of the widget. Qt's own event loop delivered WebView2's callbacks.
+
+Not yet verified: the official YouTube player in the hosted controller; keyboard focus moving
+between Qt and the page; DPI changes and multiple monitors; the browser process failing
+(`ProcessFailed`) while hosted; .NET start-up cost inside the app process (today the CLR is
+loaded only in the player process); the frozen build.
+
+Recommendation: a 016B prototype behind a setting, the separate window kept as the fallback
+(and as the automatic fallback when hosting fails). Nothing in the app uses hosting today.

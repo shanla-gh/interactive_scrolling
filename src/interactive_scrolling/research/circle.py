@@ -13,8 +13,8 @@ uneven speed, and decides on *signed angular accumulation* around the trajectory
   ``max_aspect``:1, not a line), angular steps mostly in one direction (not a back-and-forth),
   and a duration within bounds;
 * v2 adds a circularity criterion (see ``CircleParams.min_circularity``): v1 accepted the thin
-  loops a real swipe and its return draw (Brief 016A measurement, CIRCLE section of
-  ``TEMPORAL_ML_RESEARCH_016.md``);
+  loops a real swipe and its return draw (Brief 016A measurement,
+  ``MOTION_LIFECYCLE_RESEARCH_016.md`` section 7);
 * after an event the history is cleared: a second event needs a second complete revolution
   (one event per completed cycle).
 
