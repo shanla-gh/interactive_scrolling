@@ -20,7 +20,7 @@ through the hardware tests). The measurement is ready to run in one command; it 
 and prints only counts:
 
 ```powershell
-.venv\Scripts\python.exe scripts\camera_truth_016.py --seconds 10 --modes "1280x720@30,640x480@30,1280x720@60" --json reports16a\camera_truth.json
+.venv\Scripts\python.exe scripts\camera_truth_016.py --seconds 10 --modes "1280x720@30,640x480@30,1280x720@60" --json reports\b16a\camera_truth.json
 ```
 
 It applies the three repeat definitions to the **same** frames:
