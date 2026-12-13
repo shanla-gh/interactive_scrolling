@@ -1627,8 +1627,8 @@ class SettingsWindow(QDialog):
             last = w.research.last_result
             self.research_status.setText(
                 f"Last recording ({last['reason']}): {last.get('frames_written', 0)} frames, "
-                f"{last.get('frames_dropped', 0)} dropped, {last.get('measured_fps')} fps, "
-                f"in {last['dir']}"
+                f"{last.get('frames_dropped', 0)} dropped, {last.get('measured_fps')} fps "
+                f"(unique {last.get('unique_fps', '-')} fps), in {last['dir']}"
             )
         else:
             self.research_status.setText("Not recording.")

@@ -265,6 +265,7 @@ def main() -> int:
         )
         print(
             f"saved {recorder.dir}: {manifest.get('frames_written')} frames written, {manifest.get('frames_dropped')} dropped, {manifest.get('measured_fps')} fps"
+            f" (unique {manifest.get('unique_fps')} fps, {manifest.get('repeated_frames')} exact repeats)"
         )
         QTimer.singleShot(3000, app.quit)
 

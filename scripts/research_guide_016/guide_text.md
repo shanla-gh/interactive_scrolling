@@ -355,3 +355,37 @@ The iPhone takes are optional. Sessions 0, A, B and C are complete without them.
 laptop camera fails entirely, a USB webcam can be used: `--discover` shows its index, and
 `--camera <index>` selects it (with the benchmark run first). The camera used goes in
 `--conditions`. Do not mix cameras within one session.
+
+## 13. Brief 016A compatibility check (13 December 2026)
+
+Nothing in sessions 0, A, B or C changes for you. Brief 016A checked that what you record can
+be analysed by the new tools, and found and fixed one gap.
+
+* **The gap (fixed):** the research lab of Brief 016A read only the older landmark files, and
+  none of this guide's 16 prompt labels (`intended_up`, `circle_cw`, `ambiguous`, …) were known
+  to its scoring table. `research/sessions.py` now reads these recordings directly and maps
+  every label to what it may be scored for; `ambiguous` is never scored; an unknown label stops
+  the analysis instead of being guessed. A test fails if a protocol gains a label without a
+  mapping.
+* **Pilot (synthetic, as in Brief 015):** P00 recorded with `--synthetic` to a scratch folder:
+  640 frames, 0 dropped, `verify` OK, both prompts mapped (`ordinary_activity` → negative,
+  `intended_up` → direction), the lab ran on it. The drawn test scene contains no hand and is a
+  still image, so every frame is an exact repeat: that is the scene, not a camera fault.
+* **The frame-rate check was too weak (fixed):** every card accepted a recording on the
+  *delivered* rate (F ≥ 25). A camera that repeats every other frame delivers 30 fps but only
+  15 new images, and would have passed. Every frame is now checked for being an exact repeat,
+  the script prints `unique U fps` (the app shows it too), and every card now accepts on
+  **U ≥ 25**. The preflight check in step 3 of section 4 is unchanged. Diagnostics → Tracking
+  shows the same measurement live.
+* **One priority changed: D016-05 is now Essential** (+3 min; 63 min in all). Brief 016A built
+  two candidates — Double Fist (0 false events in 19.6 min of old recordings) and circular
+  Refresh — whose next step needs real circles and double fists, and D016-05 is the only
+  recording that has them. Without it, Brief 016B could not evaluate either. With 4 double fists
+  per hand it gives a first look, not a validated rate. No recording was added or removed.
+* **Holdout protection** now also covers these folders: the lab refuses any session registered
+  as holdout (H016-…).
+* **Disk:** drive C: has about **5.7 GB** free today (the guide said about 20 GB). Record to E:
+  only, as written; the tools refuse to start below 5 GB free on the target drive.
+* **Hand colour:** the app's hand overlay now changes colour when an action is confirmed. The
+  prompted recordings run in Test Mode, where the colour does not change (the bones turn dashed
+  instead), so it does not affect the protocols.

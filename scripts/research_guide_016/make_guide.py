@@ -35,9 +35,13 @@ CONNECT_LAPTOP = (
 POSITION = "Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens"
 DISTANCE = "About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand)"
 FRAMING = "Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt"
+# Brief 016A: accept on *unique* images per second; a camera that repeats frames passes a
+# delivered-rate check while the engine sees half the observations.
 FPS_CHECK = (
-    "At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame "
-    "times (not requested). Accept F >= 25 and D <= 1 % of N"
+    "At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. "
+    "F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** "
+    "and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light "
+    "and record again"
 )
 
 
@@ -137,7 +141,7 @@ def protocol_card(
         verification=f"{PY} scripts\\research_dataset_015.py verify {rid}  →  '{rid}: ok'",
         storage=storage(seconds),
         retake=retake
-        or "Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2",
+        or "Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2",
     )
 
 
@@ -295,7 +299,7 @@ def live_card(rid: str, role: str, session: str, light: str) -> None:
         connection=CONNECT_LAPTOP,
         resolution="1280x720 (Settings > Camera, the default)",
         fps="30 (default)",
-        fps_check="Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 %",
+        fps_check="Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps (unique U fps)'. Accept **U >= 25** and D <= 1 %",
         position=POSITION,
         distance=DISTANCE,
         framing=FRAMING,
@@ -424,6 +428,7 @@ TIERS = {
         "D016-01",
         "D016-02",
         "D016-03",
+        "D016-05",  # Brief 016A: the only real circles and double fists
         "D016-N1",
         "D016-S1",
         "H016-01",
@@ -434,7 +439,6 @@ TIERS = {
         "H016-S1",
     ),
     "High value": (
-        "D016-05",
         "D016-06",
         "D016-07",
         "D016-G1",
@@ -450,11 +454,12 @@ TIERS = {
     "Optional": ("D016-04", "V016-G1", "I016-01", "I016-02", "I016-03"),
 }
 TIER_OF = {rid: tier for tier, ids in TIERS.items() for rid in ids}
+TIER_LABEL = {"D016-05": "Essential since Brief 016A"}
 
 
 def render_card(c: dict) -> str:
     lines = [
-        f"#### {c['id']}  ({TIER_OF.get(c['id'], 'Optional')}; session {c['session']}, {c['role']})",
+        f"#### {c['id']}  ({TIER_LABEL.get(c['id'], TIER_OF.get(c['id'], 'Optional'))}; session {c['session']}, {c['role']})",
         "",
         "| Field | Value |",
         "|---|---|",

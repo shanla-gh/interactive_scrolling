@@ -120,3 +120,25 @@ def test_the_lab_scores_a_recorded_session(tmp_path, monkeypatch) -> None:  # ty
     for name in ("production", "phase_lifecycle"):
         moves = result["recorded"][name]["movements"]
         assert moves["intended"] == 3 and moves["correct"] == 3
+
+
+def test_manifest_reports_unique_fps_so_a_padding_camera_cannot_pass_the_fps_check(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """Brief 016A: the guide accepted a recording on the delivered rate alone; a camera that
+    repeats every other frame delivers 30 fps but only 15 new images."""
+    monkeypatch.setattr("interactive_scrolling.research.recorder.MIN_FREE_GB", 0.0)
+    monkeypatch.setattr("interactive_scrolling.research.recorder.QUEUE_FRAMES", 1000)
+    rec = ResearchRecorder(
+        tmp_path, "test", consent_video=True, camera={"fps": 30}, recording_id="D016-00"
+    )
+    rec.start()
+    image = np.zeros((90, 160, 3), np.uint8)
+    period = 1_000_000_000 // 30
+    for i in range(61):  # 2.0 s at 30 fps
+        frame = _Frame(image, 1_000_000_000 + i * period, _Tracking(W, H), repeat=i % 2 == 1)
+        assert rec.submit(frame)
+    manifest = rec.stop()
+    assert manifest["measured_fps"] == pytest.approx(30.0, abs=0.1)
+    assert manifest["repeated_frames"] == 30
+    assert manifest["unique_fps"] == pytest.approx(15.0, abs=0.1)

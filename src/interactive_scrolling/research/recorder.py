@@ -148,6 +148,7 @@ def frame_record(frame, frame_id: int) -> dict:  # type: ignore[no-untyped-def]
 @dataclass
 class _Stats:
     written: int = 0
+    repeats: int = 0  # frames bit-identical to the previous one (Brief 016A)
     dropped: int = 0
     bytes_video: int = 0
     first_ns: int | None = None
@@ -311,6 +312,7 @@ class ResearchRecorder:
                 index_in_segment += 1
                 frames_f.write(json.dumps(record) + "\n")
                 self.stats.written += 1
+                self.stats.repeats += bool(record.get("repeat"))
                 self.stats.first_ns = self.stats.first_ns or t
                 self.stats.last_ns = t
                 if time.monotonic() - last_flush >= 1.0:
@@ -365,6 +367,12 @@ class ResearchRecorder:
             "events": s.events,
             "duration_s": round(duration, 2),
             "measured_fps": round((s.written - 1) / duration, 2) if duration > 0 else None,
+            # Brief 016A: new images per second. A camera that pads its rate repeats frames;
+            # the delivered rate above then overstates what the engine really observes.
+            "repeated_frames": s.repeats,
+            "unique_fps": (
+                round((s.written - s.repeats - 1) / duration, 2) if duration > 0 else None
+            ),
             "segments": s.segments,
             "error": self.error,
             "files": files,

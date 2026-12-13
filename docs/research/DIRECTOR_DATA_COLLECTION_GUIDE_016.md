@@ -59,8 +59,8 @@ recorded on the phone itself; no iPhone driver or app is installed.
 
 | Priority | Recordings | Recording time |
 |---|---|---|
-| Essential | D016-00, D016-01, D016-02, D016-03, D016-N1, D016-S1, H016-01, H016-02, H016-03, H016-N1, H016-N2, H016-S1 | 60 min |
-| High value | D016-05, D016-06, D016-07, D016-G1, D016-G2, H016-04, H016-G1, H016-G2, V016-01, V016-02, V016-03, V016-N1 | 26 min |
+| Essential | D016-00, D016-01, D016-02, D016-03, D016-05, D016-N1, D016-S1, H016-01, H016-02, H016-03, H016-N1, H016-N2, H016-S1 | 63 min |
+| High value | D016-06, D016-07, D016-G1, D016-G2, H016-04, H016-G1, H016-G2, V016-01, V016-02, V016-03, V016-N1 | 23 min |
 | Optional | D016-04, V016-G1, I016-01, I016-02, I016-03 | 10 min |
 
 *Essential* recordings let Brief 016 study the main failure (a missed upward stroke whose
@@ -184,7 +184,7 @@ cd E:\interactive_scrolling
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -201,7 +201,7 @@ cd E:\interactive_scrolling
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-00  →  'D016-00: ok' |
 | 24. Estimated storage | about 118 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 
 ## 5. Session A: development (day 1, light L1, about 90 minutes with breaks)
@@ -256,7 +256,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -273,7 +273,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-01  →  'D016-01: ok' |
 | 24. Estimated storage | about 507 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-02  (Essential; session A, development)
 
@@ -286,7 +286,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -303,7 +303,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-02  →  'D016-02: ok' |
 | 24. Estimated storage | about 456 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-03  (Essential; session A, development)
 
@@ -316,7 +316,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -333,7 +333,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-03  →  'D016-03: ok' |
 | 24. Estimated storage | about 553 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-04  (Optional; session A, development)
 
@@ -346,7 +346,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand); step 4-5 move as prompted |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -363,9 +363,9 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-04  →  'D016-04: ok' |
 | 24. Estimated storage | about 712 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
-#### D016-05  (High value; session A, development)
+#### D016-05  (Essential since Brief 016A; session A, development)
 
 | Field | Value |
 |---|---|
@@ -376,7 +376,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -393,7 +393,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-05  →  'D016-05: ok' |
 | 24. Estimated storage | about 947 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-06  (High value; session A, development)
 
@@ -406,7 +406,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -423,7 +423,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-06  →  'D016-06: ok' |
 | 24. Estimated storage | about 563 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-07  (High value; session A, development)
 
@@ -436,7 +436,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -453,7 +453,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-07  →  'D016-07: ok' |
 | 24. Estimated storage | about 507 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-G1  (High value; session A, development)
 
@@ -466,7 +466,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Face centred and fully visible, both eyes clear of glare; hands not needed |
@@ -483,7 +483,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-G1  →  'D016-G1: ok' |
 | 24. Estimated storage | about 430 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-G2  (High value; session A, development)
 
@@ -496,7 +496,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Face centred and fully visible, both eyes clear of glare; hands not needed |
@@ -513,7 +513,7 @@ During any prompted recording you can press:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify D016-G2  →  'D016-G2: ok' |
 | 24. Estimated storage | about 384 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### D016-N1  (Essential; session A, development)
 
@@ -526,7 +526,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 |
 | 7. Requested FPS | 30 |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -556,7 +556,7 @@ During any prompted recording you can press:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (Settings > Camera, the default) |
 | 7. Requested FPS | 30 (default) |
-| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
+| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps (unique U fps)'. Accept **U >= 25** and D <= 1 % |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -597,7 +597,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -614,7 +614,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify V016-01  →  'V016-01: ok' |
 | 24. Estimated storage | about 507 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### V016-02  (High value; session B, validation)
 
@@ -627,7 +627,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -644,7 +644,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify V016-02  →  'V016-02: ok' |
 | 24. Estimated storage | about 456 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### V016-03  (High value; session B, validation)
 
@@ -657,7 +657,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -674,7 +674,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify V016-03  →  'V016-03: ok' |
 | 24. Estimated storage | about 947 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### V016-G1  (Optional; session B, validation)
 
@@ -687,7 +687,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Face centred and fully visible, both eyes clear of glare; hands not needed |
@@ -704,7 +704,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify V016-G1  →  'V016-G1: ok' |
 | 24. Estimated storage | about 430 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### V016-N1  (High value; session B, validation)
 
@@ -717,7 +717,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 |
 | 7. Requested FPS | 30 |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -760,7 +760,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -777,7 +777,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-01  →  'H016-01: ok' |
 | 24. Estimated storage | about 507 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-02  (Essential; session C, holdout)
 
@@ -790,7 +790,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -807,7 +807,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-02  →  'H016-02: ok' |
 | 24. Estimated storage | about 456 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-03  (Essential; session C, holdout)
 
@@ -820,7 +820,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -837,7 +837,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-03  →  'H016-03: ok' |
 | 24. Estimated storage | about 553 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-04  (High value; session C, holdout)
 
@@ -850,7 +850,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -867,7 +867,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-04  →  'H016-04: ok' |
 | 24. Estimated storage | about 947 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-G1  (High value; session C, holdout)
 
@@ -880,7 +880,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Face centred and fully visible, both eyes clear of glare; hands not needed |
@@ -897,7 +897,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-G1  →  'H016-G1: ok' |
 | 24. Estimated storage | about 430 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-G2  (High value; session C, holdout)
 
@@ -910,7 +910,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (the default) |
 | 7. Requested FPS | 30 (the default; this webcam delivers 30 at most, measured) |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Face centred and fully visible, both eyes clear of glare; hands not needed |
@@ -927,7 +927,7 @@ Order:
 | 22. Output directory | E:\interactive_scrolling\research_recordings |
 | 23. Verification | .venv\Scripts\python.exe scripts\research_dataset_015.py verify H016-G2  →  'H016-G2: ok' |
 | 24. Estimated storage | about 384 MB |
-| 25. Retake only if | Only for a technical failure: camera did not start or froze, measured fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
+| 25. Retake only if | Only for a technical failure: camera did not start or froze, unique fps < 25 or > 1 % dropped, your hand mostly outside the picture, the wrong protocol, an interruption (doorbell, someone walks in). Never because the app missed gestures. Keep the failed take (never delete it) and record the retake with the id plus -r2 |
 
 #### H016-N1  (Essential; session C, holdout)
 
@@ -940,7 +940,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 |
 | 7. Requested FPS | 30 |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -970,7 +970,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 |
 | 7. Requested FPS | 30 |
-| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps'. F is measured from the real frame times (not requested). Accept F >= 25 and D <= 1 % of N |
+| 8. Actual FPS verification | At the end the script prints 'N frames written, D dropped, F fps (unique U fps, R exact repeats)'. F is measured from the real frame times (not requested); U counts only new images. Accept **U >= 25** and D <= 1 % of N. If U is lower the camera is repeating frames (usually too little light): add light and record again |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -1000,7 +1000,7 @@ Order:
 | 5. Connection method | Built in; nothing to connect. Close other apps that use the camera (Teams, Zoom, Camera app). |
 | 6. Requested resolution | 1280x720 (Settings > Camera, the default) |
 | 7. Requested FPS | 30 (default) |
-| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps'. Accept F >= 25 and D <= 1 % |
+| 8. Actual FPS verification | Settings > Advanced > Research recording shows after stopping: 'N frames, D dropped, F fps (unique U fps)'. Accept **U >= 25** and D <= 1 % |
 | 9. Camera position | Laptop on the desk in front of you, screen tilted so the camera looks at your face and chest; nothing in front of the lens |
 | 10. Camera distance | About 50-70 cm from your eyes to the screen (your normal scrolling distance; an arm's length minus a hand) |
 | 11. Framing | Head at the top third; your gesturing hand fully visible at chest height and when raised in front of your shoulder; check in the window's live view before the first prompt |
@@ -1242,10 +1242,17 @@ be analysed by the new tools, and found and fixed one gap.
   640 frames, 0 dropped, `verify` OK, both prompts mapped (`ordinary_activity` → negative,
   `intended_up` → direction), the lab ran on it. The drawn test scene contains no hand and is a
   still image, so every frame is an exact repeat: that is the scene, not a camera fault.
-* **New, exact repeat flag:** every recorded frame now says whether it is bit-identical to the
-  previous one. The preflight check in step 3 of section 4 still applies (≥ 25 unique fps, or
-  add light); after recording, Diagnostics → Tracking in the app shows the same measurement
-  live ("Unique … fps", with a hint when the camera pads).
+* **The frame-rate check was too weak (fixed):** every card accepted a recording on the
+  *delivered* rate (F ≥ 25). A camera that repeats every other frame delivers 30 fps but only
+  15 new images, and would have passed. Every frame is now checked for being an exact repeat,
+  the script prints `unique U fps` (the app shows it too), and every card now accepts on
+  **U ≥ 25**. The preflight check in step 3 of section 4 is unchanged. Diagnostics → Tracking
+  shows the same measurement live.
+* **One priority changed: D016-05 is now Essential** (+3 min; 63 min in all). Brief 016A built
+  two candidates — Double Fist (0 false events in 19.6 min of old recordings) and circular
+  Refresh — whose next step needs real circles and double fists, and D016-05 is the only
+  recording that has them. Without it, Brief 016B could not evaluate either. With 4 double fists
+  per hand it gives a first look, not a validated rate. No recording was added or removed.
 * **Holdout protection** now also covers these folders: the lab refuses any session registered
   as holdout (H016-…).
 * **Disk:** drive C: has about **5.7 GB** free today (the guide said about 20 GB). Record to E:
