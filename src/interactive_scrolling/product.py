@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from functools import cache
 from pathlib import Path
@@ -74,3 +75,12 @@ def app_identity() -> str | None:
 def reset_cache() -> None:
     """For tests: re-read the flags file."""
     _flags.cache_clear()
+
+
+def release_stage(version: str) -> str:
+    """``alpha``, ``beta``, ``release candidate`` or ``release`` from a PEP 440 version string
+    (Brief 016A: 0.16.0a1 is an alpha; the UI said "beta" for every version)."""
+    match = re.search(r"\d(a|b|rc)\d+", version)
+    if match is None:
+        return "release"
+    return {"a": "alpha", "b": "beta", "rc": "release candidate"}[match.group(1)]

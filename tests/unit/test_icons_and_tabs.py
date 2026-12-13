@@ -35,7 +35,7 @@ def test_rows_compact_in_order_and_recover(qtbot) -> None:  # type: ignore[no-un
     host = QWidget()
     qtbot.addWidget(host)
     row = QHBoxLayout(host)
-    version = QLabel("beta 0.15.2b1")
+    version = QLabel("alpha 0.16.0a1")
     buttons = [QPushButton(t) for t in ("Auto Scroll", "Refresh", "Focus view")]
     for b in buttons:
         b.setIcon(icons.icon("refresh", "#ffffff"))

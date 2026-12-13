@@ -52,6 +52,7 @@ from interactive_scrolling.cve.engine import ComputerVisionEngine, status_lines
 from interactive_scrolling.gestures.explain import event_label
 from interactive_scrolling.gestures.types import GestureEvent
 from interactive_scrolling.integrations.youtube.protocol import PLAYBACK_RATES
+from interactive_scrolling.product import release_stage
 from interactive_scrolling.research.recorder import RecorderError
 from interactive_scrolling.research.session import LiveResearchSession
 from interactive_scrolling.services import ControlServices, offline_services
@@ -493,7 +494,7 @@ class MainWindow(QMainWindow):
         brand = self._brand = QLabel("Interactive Scrolling")
         brand.setObjectName("brand")
         layout.addWidget(brand)
-        self.version_label = QLabel(f"beta {__version__}")
+        self.version_label = QLabel(f"{release_stage(__version__)} {__version__}")
         self.version_label.setObjectName("version")
         self.version_label.setToolTip("Beta version. All processing runs on this computer.")
         layout.addWidget(self.version_label)

@@ -63,7 +63,7 @@ from interactive_scrolling.config.settings import (
     WellbeingSettings,
     parse_hand_palette,
 )
-from interactive_scrolling.product import gaze_available
+from interactive_scrolling.product import gaze_available, release_stage
 from interactive_scrolling.ui.settings_dialog import GestureSettingsDialog
 from interactive_scrolling.ui.sliding_toggle import theme_toggle
 from interactive_scrolling.ui.youtube_panel import EXTENSION_DIR
@@ -566,7 +566,8 @@ class SettingsWindow(QDialog):
         layout = page.section("About")
         layout.addWidget(
             hint(
-                f"Interactive Scrolling {__version__} (beta). Not a stable release. All camera "
+                f"Interactive Scrolling {__version__} ({release_stage(__version__)}). Not a "
+                "stable release. All camera "
                 "processing runs on this computer."
             )
         )
